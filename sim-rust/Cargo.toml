@@ -1,0 +1,22 @@
+
+[package]
+name    = "ais_simulator"
+version = "0.1.0"
+edition = "2021"
+
+# ─────────────────────────────────────────────────────
+# Tech Stack: Tech_Stack_And_Rules.md § 2.1
+#   - tokio  : Async runtime (Multi-threaded scheduler)
+#   - serde  : Serialization framework
+#   - serde_json: JSON serializer (Fast path via SIMD on x86)
+#   - rand   : Random number generation for vessel simulation
+#   - log / env_logger: Structured logging (NO print! macro)
+# ─────────────────────────────────────────────────────
+[dependencies]
+tokio      = { version = "1",   features = ["full"] }
+serde      = { version = "1",   features = ["derive"] }
+serde_json = { version = "1" }
+rand       = { version = "0.8" }
+log        = { version = "0.4" }
+env_logger = { version = "0.11" }
+chrono     = { version = "0.4", features = ["clock"] }
