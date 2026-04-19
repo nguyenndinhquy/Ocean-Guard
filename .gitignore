@@ -205,3 +205,43 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Rust
+sim-rust/target/
+
+# Data (QUAN TRỌNG: Không đẩy dữ liệu lên git)
+# Dùng ** để bắt cả file trong subfolder (data/db/, data/seeds/...)
+data/**/*.db
+data/**/*.parquet
+data/**/*.csv
+
+# Geo data — file lớn (50–157 MB), không đẩy lên git
+# Tải về tại: xem README.md § Geo Data
+data/geo/
+
+# IDE
+.vscode/
+.idea/
+gha-creds-*.json
+
+# AI tool configs (Claude Code, Gemini — không đẩy lên git)
+.claude/
+.gemini/
+.github/
+
+# Workspace — AI config, planning, process (không đẩy lên git)
+workspace/
+
+# Tài liệu nội bộ (docs, obsidian, context files)
+docs/
+.obsidian/
+
+# Markdown (trừ README.md public)
+*.md
+!README.md
