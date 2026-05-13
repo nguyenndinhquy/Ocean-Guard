@@ -245,3 +245,10 @@ docs/
 # Markdown (trừ README.md public)
 *.md
 !README.md
+# Added by code-review-graph
+.code-review-graph/
+
+.mcp.json
+CLAUDE.md
+.code-review-graph
+.codex/

@@ -1,75 +1,131 @@
 # =============================================================================
 # ingestor.py — Tầng Extract của pipeline ELT
-#
-# Nhiệm vụ:
-#   Lắng nghe kết nối TCP từ sim-rust, nhận byte stream, tách thành
-#   các JSON Lines, gom đủ batch rồi đẩy qua VmsTransformer → DuckDBWriter.
-#
-#   Cơ chế batching (architecture.md § processor-py):
-#     - Flush khi đủ BATCH_SIZE records (100)
-#     - Flush khi hết BATCH_TIMEOUT_SECS giây (5s) dù chưa đủ batch
-#
-#   Reconnect: chấp nhận kết nối mới sau khi client ngắt (vòng lặp ngoài).
-#
-# Phụ thuộc:
-#   VmsTransformer (transformer.py) — xử lý transform
-#   DuckDBWriter   (storage.py)     — ghi DuckDB
 # =============================================================================
 
 import json
+import threading
 import time
-from socket import socket, AF_INET, SOCK_STREAM
+from socket import socket, AF_INET, SOCK_STREAM, SOL_SOCKET, SO_REUSEADDR
 
 import config
-from transformer import VmsTransformer
 from storage import DuckDBWriter
+from transformer import VmsTransformer
 
 
 class TcpIngestor:
     """
-    TCP server nhận dữ liệu NDJSON từ sim-rust,
-    gom batch và điều phối qua transform → storage.
+    TCP server nhận NDJSON từ sim-rust, gom batch và điều phối
+    qua transform → storage.
     """
 
     def __init__(self, transformer: VmsTransformer, writer: DuckDBWriter) -> None:
         self._transformer = transformer
         self._writer      = writer
+        self._flush_lock  = threading.Lock()
 
     # ── Entry point ───────────────────────────────────────────────────────────
 
     def run(self) -> None:
         """
-        Khởi động TCP server, vòng lặp chấp nhận kết nối liên tục.
-        Mỗi kết nối mới được xử lý bởi _handle_connection().
-
-        TODO: Implement ở đây
+        Khởi động TCP server. Mỗi kết nối được xử lý trong daemon thread riêng
+        — nhiều client (sim-rust) có thể kết nối đồng thời.
         """
-        raise NotImplementedError
+        server = socket(AF_INET, SOCK_STREAM)
+        server.setsockopt(SOL_SOCKET, SO_REUSEADDR, 1)
+        server.bind((config.HOST, config.PORT))
+        server.listen(5)
+        print(f"[ingestor] Listening on {config.HOST}:{config.PORT}", flush=True)
+
+        while True:
+            conn_sock, addr = server.accept()
+            print(f"[ingestor] Connected: {addr}", flush=True)
+            threading.Thread(
+                target=self._handle_connection,
+                args=(conn_sock, addr),
+                daemon=True,
+            ).start()
 
     # ── Connection handler ────────────────────────────────────────────────────
 
     def _handle_connection(self, conn_sock: socket, addr: tuple) -> None:
         """
-        Đọc byte stream từ một client, tách newline, parse JSON,
-        gom vào batch_records.
-
-        Flush batch khi:
-          - len(batch_records) >= config.BATCH_SIZE
-          - Thời gian từ lần flush cuối >= config.BATCH_TIMEOUT_SECS
-
-        Khi client ngắt kết nối (data rỗng): flush batch còn lại rồi return.
-
-        TODO: Implement ở đây
+        Đọc byte stream, tách JSON Lines, gom batch.
+        Flush khi đủ BATCH_SIZE hoặc hết BATCH_TIMEOUT_SECS.
+        Chạy trong daemon thread riêng — tự đóng socket khi xong.
         """
-        raise NotImplementedError
+        batch: list[dict] = []
+        last_flush = time.monotonic()
+        buf = ""
+        conn_sock.settimeout(0.5)
+
+        try:
+            while True:
+                timed_out = False
+                try:
+                    data = conn_sock.recv(8192)
+                except TimeoutError:
+                    timed_out = True
+                    data = b""
+                except OSError:
+                    break
+
+                if data:
+                    buf += data.decode("utf-8", errors="replace")
+
+                    # Tách từng JSON Lines
+                    while "\n" in buf:
+                        line, buf = buf.split("\n", 1)
+                        line = line.strip()
+                        if not line:
+                            continue
+                        try:
+                            batch.append(json.loads(line))
+                        except json.JSONDecodeError:
+                            pass  # bỏ qua dòng hỏng
+                elif timed_out:
+                    # Socket timeout: kiểm tra timeout flush trước khi tiếp tục recv
+                    now = time.monotonic()
+                    if batch and (now - last_flush) >= config.BATCH_TIMEOUT_SECS:
+                        self._flush(batch)
+                        batch = []
+                        last_flush = now
+                    continue
+                else:
+                    # Peer đóng kết nối
+                    break
+
+                now = time.monotonic()
+                if (
+                    len(batch) >= config.BATCH_SIZE
+                    or (now - last_flush) >= config.BATCH_TIMEOUT_SECS
+                ) and batch:
+                    self._flush(batch)
+                    batch = []
+                    last_flush = now
+
+            # Parse nốt dòng JSON cuối không có newline
+            tail = buf.strip()
+            if tail:
+                try:
+                    batch.append(json.loads(tail))
+                except json.JSONDecodeError:
+                    pass
+
+            # Flush phần còn lại khi client ngắt
+            if batch:
+                self._flush(batch)
+        except Exception as exc:
+            print(f"[ingestor] Error from {addr}: {exc}", flush=True)
+        finally:
+            conn_sock.close()
+            print(f"[ingestor] Disconnected: {addr}", flush=True)
 
     # ── Batch flush ───────────────────────────────────────────────────────────
 
     def _flush(self, records: list[dict]) -> None:
-        """
-        Đẩy một batch records qua transformer rồi ghi vào DuckDB.
-        Bỏ qua nếu transformer trả về None (batch rỗng sau validate).
-
-        TODO: Implement ở đây
-        """
-        raise NotImplementedError
+        """Đẩy batch qua transformer rồi ghi vào DuckDB (serialised qua lock)."""
+        with self._flush_lock:
+            df = self._transformer.process(records)
+            if df is not None and not df.is_empty():
+                self._writer.write_batch(df)
+                print(f"[ingestor] Wrote {len(df)} rows to DuckDB", flush=True)

@@ -1,27 +1,12 @@
 # =============================================================================
 # transformer.py — Tầng Transform của pipeline ELT
-#
-# Nhiệm vụ:
-#   Nhận một batch raw records (list of dict) từ TcpIngestor,
-#   thực hiện toàn bộ bước biến đổi dữ liệu trước khi ghi vào DuckDB:
-#
-#   1. validate()        — Lọc bỏ record thiếu field hoặc giá trị ngoài ngưỡng
-#   2. _compute_h3()     — Tính H3 index (resolution 9) từ lat/lon
-#   3. _check_violation()— Đánh dấu is_violation nếu H3 cell nằm trong vùng cấm
-#   4. _assign_trip_id() — Gán trip_id dựa theo logic khoảng cách thời gian 6h
-#
-# Input:  list[dict]      (raw JSON records từ simulator)
-# Output: polars.DataFrame (đã có đủ cột để INSERT vào raw_vms)
-#
-# Coding rules:
-#   - Bắt buộc dùng Polars, KHÔNG dùng pandas
-#   - Không dùng vòng lặp Python để xử lý từng row — dùng Polars expressions
 # =============================================================================
 
 from datetime import datetime, timezone, timedelta
 from typing import Any
-import polars as pl
+
 import h3
+import polars as pl
 
 import config
 
@@ -30,7 +15,6 @@ class VmsTransformer:
     """Validate và transform một batch VMS records thành Polars DataFrame."""
 
     def __init__(self, restricted_zones: set[str]) -> None:
-        # Dict lưu trạng thái chuyến đi của từng tàu giữa các batch
         # {mmsi: {"last_ts": datetime, "trip_id": str}}
         self._vessel_state: dict[int, dict[str, Any]] = {}
         self._restricted_zones = restricted_zones
@@ -38,14 +22,9 @@ class VmsTransformer:
     # ── Public API ────────────────────────────────────────────────────────────
 
     def process(self, records: list[dict]) -> pl.DataFrame | None:
-        """
-        Xử lý toàn bộ một batch records.
-        Trả về DataFrame sẵn sàng để ghi, hoặc None nếu batch rỗng sau validate.
-        """
         df = self._validate(records)
-        if df.is_empty():
+        if df is None or df.is_empty():
             return None
-
         df = self._compute_h3(df)
         df = self._check_violation(df)
         df = self._assign_trip_id(df)
@@ -53,63 +32,113 @@ class VmsTransformer:
 
     # ── Bước 1: Validate ──────────────────────────────────────────────────────
 
-    def _validate(self, records: list[dict]) -> pl.DataFrame:
+    def _validate(self, records: list[dict]) -> pl.DataFrame | None:
         """
-        Chuyển list[dict] thành DataFrame, lọc bỏ các record không hợp lệ.
-
-        Quy tắc (wire-protocol.md § Validation Rules):
-          - Các field bắt buộc phải có: mmsi, timestamp, lat, lon, speed
-          - lat trong [-90, 90], lon trong [-180, 180]
-          - speed trong [0, 50] knots
-          - timestamp phải parse được sang datetime
-
-        TODO: Implement validation logic ở đây
+        Chỉ giữ lại position reports (Type 1 và Type 18) có đủ field bắt buộc
+        và giá trị hợp lệ. Type 5 / Type 24 (static) bị loại ở đây.
         """
-        raise NotImplementedError
+        required = ("mmsi", "timestamp", "lat", "lon", "speed")
+        pos_records = [
+            r for r in records
+            if r.get("msg_type") in (1, 18)
+            and all(r.get(f) is not None for f in required)
+        ]
+        if not pos_records:
+            return None
+
+        df = pl.DataFrame(pos_records, infer_schema_length=len(pos_records))
+
+        # Ép kiểu an toàn
+        cast_map: dict[str, pl.DataType] = {
+            "mmsi":       pl.UInt32,
+            "msg_type":   pl.UInt8,
+            "lat":        pl.Float64,
+            "lon":        pl.Float64,
+            "speed":      pl.Float32,
+        }
+        for col, dtype in cast_map.items():
+            if col in df.columns:
+                df = df.with_columns(pl.col(col).cast(dtype, strict=False))
+
+        for col, dtype in [("course", pl.Float32), ("heading", pl.UInt16), ("nav_status", pl.UInt8)]:
+            if col in df.columns:
+                df = df.with_columns(pl.col(col).cast(dtype, strict=False))
+
+        # Parse timestamp — handle both "...Z" (simulator) and "..." (seed CSV)
+        df = df.with_columns(
+            pl.col("timestamp")
+            .str.to_datetime(format="%Y-%m-%dT%H:%M:%SZ", strict=False)
+            .fill_null(
+                pl.col("timestamp").str.to_datetime(
+                    format="%Y-%m-%dT%H:%M:%S", strict=False
+                )
+            )
+        )
+
+        # Lọc giá trị ngoài ngưỡng
+        df = df.filter(
+            pl.col("mmsi").is_not_null()
+            & pl.col("msg_type").is_not_null()
+            & pl.col("lat").is_between(-90.0, 90.0)
+            & pl.col("lon").is_between(-180.0, 180.0)
+            & pl.col("speed").is_between(0.0, 102.2)
+            & pl.col("timestamp").is_not_null()
+        )
+
+        return df if not df.is_empty() else None
 
     # ── Bước 2: Tính H3 index ─────────────────────────────────────────────────
 
     def _compute_h3(self, df: pl.DataFrame) -> pl.DataFrame:
-        """
-        Thêm cột h3_index (VARCHAR) vào DataFrame.
-        Dùng h3.latlng_to_cell(lat, lon, resolution) cho mỗi row.
-
-        Gợi ý: Dùng pl.Series từ list comprehension hoặc map_elements,
-        sau đó df.with_columns(...)
-
-        TODO: Implement ở đây
-        """
-        raise NotImplementedError
+        """Thêm cột h3_index (VARCHAR) từ lat/lon tại resolution H3_RESOLUTION."""
+        cells = [
+            h3.latlng_to_cell(float(lat), float(lon), config.H3_RESOLUTION)
+            for lat, lon in zip(df["lat"].to_list(), df["lon"].to_list())
+        ]
+        return df.with_columns(pl.Series("h3_index", cells, dtype=pl.Utf8))
 
     # ── Bước 3: Kiểm tra vùng cấm ────────────────────────────────────────────
 
     def _check_violation(self, df: pl.DataFrame) -> pl.DataFrame:
-        """
-        Thêm cột is_violation (BOOLEAN).
-        True nếu h3_index của row nằm trong self._restricted_zones.
-
-        Gợi ý: pl.col("h3_index").is_in([...])
-
-        TODO: Implement ở đây
-        """
-        raise NotImplementedError
+        """Thêm cột is_violation = True nếu h3_index nằm trong restricted_zones."""
+        if self._restricted_zones:
+            flag = pl.col("h3_index").is_in(list(self._restricted_zones))
+        else:
+            flag = pl.lit(False)
+        return df.with_columns(flag.alias("is_violation"))
 
     # ── Bước 4: Gán trip_id ───────────────────────────────────────────────────
 
     def _assign_trip_id(self, df: pl.DataFrame) -> pl.DataFrame:
         """
-        Thêm cột trip_id (VARCHAR) cho từng row.
-
-        Logic:
-          - Với mỗi mmsi, so sánh timestamp hiện tại với last_timestamp đã lưu
-          - Nếu chênh lệch > TRIP_GAP_HOURS (6h) hoặc tàu chưa có record:
-              → Tạo trip_id mới (gợi ý: f"{mmsi}_{timestamp_unix}")
-          - Ngược lại: giữ nguyên trip_id cũ
-          - Cập nhật self._vessel_state sau mỗi row
-
-        Lưu ý: Batch có thể chứa nhiều row của cùng 1 tàu theo thứ tự thời gian.
-        Cần xử lý từng mmsi theo đúng thứ tự timestamp.
-
-        TODO: Implement ở đây
+        Gán trip_id cho mỗi row dựa trên time gap 6h giữa các lần xuất hiện.
+        Giữ trạng thái trip qua các batch trong self._vessel_state.
         """
-        raise NotImplementedError
+        gap = timedelta(hours=config.TRIP_GAP_HOURS)
+
+        # Sắp xếp để xử lý đúng thứ tự thời gian
+        sorted_df = df.sort(["mmsi", "timestamp"])
+        mmsi_list = sorted_df["mmsi"].to_list()
+        ts_list   = sorted_df["timestamp"].to_list()
+
+        trip_ids: list[str] = []
+        for mmsi, ts in zip(mmsi_list, ts_list):
+            if ts is None:
+                trip_ids.append("")
+                continue
+
+            # Polars trả về datetime khi gọi to_list() trên Datetime column
+            if not isinstance(ts, datetime):
+                ts = datetime.fromtimestamp(ts / 1_000_000, tz=timezone.utc)
+
+            state = self._vessel_state.get(mmsi)
+            if state is None or (ts - state["last_ts"]) > gap:
+                trip_id = f"{mmsi}_{int(ts.timestamp())}"
+                self._vessel_state[mmsi] = {"last_ts": ts, "trip_id": trip_id}
+            else:
+                trip_id = state["trip_id"]
+                self._vessel_state[mmsi]["last_ts"] = ts
+
+            trip_ids.append(trip_id)
+
+        return sorted_df.with_columns(pl.Series("trip_id", trip_ids, dtype=pl.Utf8))

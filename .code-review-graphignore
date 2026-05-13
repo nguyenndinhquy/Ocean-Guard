@@ -1,0 +1,6 @@
+generated/**
+*.generated.ts
+vendor/**
+node_modules/**
+dist/**
+.next/**

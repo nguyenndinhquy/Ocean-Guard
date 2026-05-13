@@ -9,9 +9,13 @@
 # =============================================================================
 
 import os
+import json
+
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # ── Đường dẫn DuckDB ──────────────────────────────────────────────────────────
-DB_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "db", "ocean_guard.db")
+DB_PATH    = os.path.join(_ROOT, "data", "db", "ocean_guard.db")
+ZONES_JSON = os.path.join(_ROOT, "data", "seeds", "restricted_zones_h3.json")
 
 # ── Bản đồ ────────────────────────────────────────────────────────────────────
 ARROW_LEN_DEG = 0.06        # ~6 km — độ dài mũi tên hướng đi trên bản đồ
@@ -32,3 +36,22 @@ STATUS_HEX: dict[str, str] = {
     "IUU Suspect": "#E24B4A",
     "Anchored":    "#888780",
 }
+
+# ── Màu nền badge ─────────────────────────────────────────────────────────────
+STATUS_BG: dict[str, str] = {
+    "Underway":    "#EBF3FD",
+    "Fishing":     "#FDF0EB",
+    "IUU Suspect": "#FCEAEA",
+    "Anchored":    "#F2F2F3",
+}
+
+# ── Vùng cấm H3 (res-7, ~5km hex) ───────────────────────────────────────────
+# 3 vùng: Vịnh Bắc Bộ + Hoàng Sa + Trường Sa — 37,445 cells tổng
+def _load_zones() -> set[str]:
+    try:
+        with open(ZONES_JSON, encoding="utf-8") as f:
+            return set(json.load(f)["all_cells"])
+    except FileNotFoundError:
+        return set()
+
+RESTRICTED_ZONES: set[str] = _load_zones()
