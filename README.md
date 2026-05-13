@@ -6,7 +6,6 @@
 
 ```
 sim-rust ──(TCP :5000)──► processor-py ──► DuckDB ──► dashboard (Streamlit)
-                                                  └──► blockchain/ (stub)
 ```
 
 | Component | Công nghệ | Vai trò |

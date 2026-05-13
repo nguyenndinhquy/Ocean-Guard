@@ -1,12 +1,11 @@
-// =============================================================================
 // config.rs — Hằng số cấu hình simulator
+// Biên giới địa lý dựa theo dashboard/zones.py (UNCLOS, Marine Regions data):
+//   SEA_EXTENT: lon 99–122°E, lat 3–22.5°N  (Biển Đông + Vịnh Bắc Bộ + Vịnh TL)
+//   UNCLOS phân loại: nội thủy → lãnh hải (12nm) → tiếp giáp (24nm) → EEZ (200nm)
 //
-// Nhiệm vụ:
-//   Tập trung tất cả hằng số cấu hình: địa chỉ server, số lượng tàu,
-//   tham số reconnect, giới hạn vùng biển hoạt động.
-//   Các module khác dùng `use crate::config::*` hoặc import trực tiếp.
-//
-// Code hiện tại: main.rs lines 30–41 (chuyển sang đây)
+// Ngư trường: nằm trong vùng EEZ Việt Nam (12–200 hải lý).
+// Cảng cá: nội thủy / lãnh hải (≤12 hải lý tính từ đường cơ sở).
+// Vùng cấm Vịnh Bắc Bộ: vùng chồng lấn EEZ Việt Nam–Trung Quốc → restricted zone.
 // =============================================================================
 
 /// Địa chỉ TCP server mặc định (processor-py)
@@ -19,8 +18,76 @@ pub const DEFAULT_VESSEL_COUNT: u32 = 10;
 pub const RECONNECT_BASE_SECS: u64 = 1;
 pub const RECONNECT_CAP_SECS: u64  = 30;
 
-/// Vùng hoạt động — Biển Đông, ngoài khơi Vũng Tàu / Côn Đảo
-pub const LAT_MIN: f64 = 8.5;
-pub const LAT_MAX: f64 = 11.5;
-pub const LON_MIN: f64 = 105.5;
-pub const LON_MAX: f64 = 109.5;
+// ─────────────────────────────────────────────────────────────────────────────
+// VÙNG HOẠT ĐỘNG — bao phủ toàn bộ vùng biển Việt Nam
+// Căn chỉnh với zones.py SEA_EXTENT: lon 99–122°E, lat 3–22.5°N
+// Giới hạn thực tế: khu vực tàu cá Việt Nam hoạt động chính (không transit xa)
+// ─────────────────────────────────────────────────────────────────────────────
+#[allow(dead_code)]
+pub const LAT_MIN: f64 =  7.0;
+#[allow(dead_code)]
+pub const LAT_MAX: f64 = 17.0;
+#[allow(dead_code)]
+pub const LON_MIN: f64 = 103.0;
+#[allow(dead_code)]
+pub const LON_MAX: f64 = 114.0;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// NGƯ TRƯỜNG (trong EEZ Việt Nam — zone_type = "eez")
+// Toạ độ xác minh nằm trong vùng EEZ theo dữ liệu eez_v12.gpkg của zones.py
+// zones.py: build_zone_hex_df() sẽ phân loại H3 hex tại các vị trí này = "eez"
+// ─────────────────────────────────────────────────────────────────────────────
+/// (lat, lon, tên) — tất cả nằm trong EEZ Việt Nam
+pub const FISHING_GROUNDS: &[(f64, f64, &str)] = &[
+    ( 8.8, 107.0, "Ngu truong Con Dao"),         // EEZ — Đông Nam Bộ
+    (10.5, 108.8, "Ngu truong Binh Thuan"),       // EEZ — Bình Thuận
+    (12.5, 109.5, "Ngu truong Nam Trung Bo"),     // EEZ — Khánh Hoà
+    ( 9.5, 104.0, "Ngu truong Kien Giang"),       // EEZ — Vịnh Thái Lan
+    (10.0, 107.5, "Ngu truong Vung Tau"),         // EEZ — Bà Rịa–Vũng Tàu
+    (14.5, 111.0, "Ngu truong Quang Ngai"),       // EEZ — Quảng Ngãi (gần Hoàng Sa)
+];
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CẢNG CÁ (nội thủy / lãnh hải — zone_type = "internal_waters" / "territorial_sea")
+// zones.py: build_zone_hex_df() sẽ phân loại H3 hex tại các vị trí này ≤ 12nm
+// ─────────────────────────────────────────────────────────────────────────────
+/// (lat, lon, tên cảng)
+pub const HOME_PORTS: &[(f64, f64, &str)] = &[
+    (10.35, 107.07, "Vung Tau"),          // cảng cá Vũng Tàu
+    (10.02, 105.07, "Rach Gia"),          // cảng cá Rạch Giá
+    (10.94, 108.09, "Phan Thiet"),        // cảng cá Phan Thiết
+    ( 8.68, 105.12, "Ca Mau"),            // cảng cá Cà Mau
+    (15.87, 108.33, "Da Nang"),           // cảng cá Đà Nẵng
+    (13.77, 109.23, "Quy Nhon"),          // cảng cá Quy Nhơn
+];
+
+// ─────────────────────────────────────────────────────────────────────────────
+// VIOLATOR SCRIPTED (MMSI 574000099)
+//
+// Vùng cấm: Vịnh Bắc Bộ — vùng chồng lấn EEZ Việt Nam–Trung Quốc.
+// Theo zones.py, build_zone_hex_df() phân loại hex ở tọa độ này = "eez"
+// nhưng processor đánh dấu thêm is_restricted=True dựa trên polygon riêng.
+// Biên giới khớp với Hiệp định phân định VBB 2000 (109.5°E là đường phân định).
+// ─────────────────────────────────────────────────────────────────────────────
+pub const VIOLATOR_MMSI:  u32 = 574_000_099;
+
+/// Vùng cấm khai thác — Vịnh Bắc Bộ (phía Đông 109.5°E)
+pub const RESTR_LAT_MIN: f64 = 20.0;
+pub const RESTR_LAT_MAX: f64 = 21.5;
+pub const RESTR_LON_MIN: f64 = 109.5;
+pub const RESTR_LON_MAX: f64 = 110.5;
+
+/// Điểm xuất phát của violator (cảng nhỏ phía Nam vùng cấm)
+pub const VIOLATOR_HOME: (f64, f64) = (19.4, 109.0);
+
+/// Ngư trường mục tiêu của violator (giữa vùng cấm)
+pub const VIOLATOR_GROUND: (f64, f64) = (20.8, 110.0);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CHUYỂN ĐỘNG
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// 1 knot trong 1 tick (30s Class B) tính theo độ kinh/vĩ (flat-earth).
+/// 1 knot = 1.852 km/h. Trong 30s: 1.852×30/3600 ≈ 0.01543 km.
+/// 1° ≈ 111 km → 0.01543/111 ≈ 0.000139°/knot/tick.
+pub const KNOT_DEG_PER_TICK: f64 = 0.000_14;

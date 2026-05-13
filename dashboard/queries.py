@@ -1,17 +1,4 @@
-# =============================================================================
-# queries.py — Truy vấn DuckDB cho Dashboard
-#
-# Nhiệm vụ:
-#   Tập trung toàn bộ SQL query và logic đọc dữ liệu từ DuckDB.
-#   Dashboard chỉ gọi các hàm ở đây, không viết SQL trực tiếp trong main.py.
-#
-#   Chiến lược đọc:
-#     - Mở kết nối read_only=True
-#     - Retry tối đa 3 lần (DuckDB có thể bị lock bởi processor)
-#     - Trả về DataFrame rỗng nếu DB chưa tồn tại hoặc lỗi
-#
-# Code hiện tại: main.py lines 85–116 (chuyển sang đây)
-# =============================================================================
+"""queries.py — Toàn bộ DuckDB queries cho Dashboard."""
 
 import os
 import time
@@ -21,30 +8,130 @@ import pandas as pd
 
 import config
 
+_MAX_RETRIES = 3
+_RETRY_DELAY = 0.3
+
+
+def _connect() -> duckdb.DuckDBPyConnection:
+    return duckdb.connect(config.DB_PATH, read_only=True)
+
 
 def load_latest_vessels() -> pd.DataFrame:
-    """
-    Truy vấn vị trí mới nhất của tất cả tàu từ bảng raw_vms.
-
-    Query dùng ROW_NUMBER() OVER (PARTITION BY mmsi ORDER BY timestamp DESC)
-    để lấy 1 record cuối cùng mỗi tàu.
-
-    Trả về DataFrame với các cột:
-      mmsi, lat, lon, speed, timestamp, heading, nav_status, is_violation
-
-    Code hiện tại: main.py lines 85–109 (chuyển sang đây)
-    """
-    # TODO: Chuyển hàm load_vessels() từ main.py sang đây
-    raise NotImplementedError
+    """Vị trí mới nhất của mỗi tàu (ROW_NUMBER OVER mmsi)."""
+    if not os.path.exists(config.DB_PATH):
+        return pd.DataFrame()
+    for _ in range(_MAX_RETRIES):
+        try:
+            conn = _connect()
+            df = conn.execute("""
+                SELECT mmsi, lat, lon, speed, timestamp,
+                       heading, nav_status, is_violation, h3_index
+                FROM (
+                    SELECT *,
+                        ROW_NUMBER() OVER (PARTITION BY mmsi ORDER BY timestamp DESC) AS rn
+                    FROM raw_vms
+                )
+                WHERE rn = 1
+            """).fetchdf()
+            conn.close()
+            if "heading"      not in df.columns: df["heading"]      = 511
+            if "nav_status"   not in df.columns: df["nav_status"]   = 0
+            if "is_violation" not in df.columns: df["is_violation"] = False
+            if "h3_index"     not in df.columns: df["h3_index"]     = None
+            df["is_fishing"] = df["nav_status"] == 7
+            return df
+        except Exception:
+            time.sleep(_RETRY_DELAY)
+    return pd.DataFrame()
 
 
 def _resolve_status(row: dict) -> str:
-    """
-    Xác định trạng thái hiển thị của tàu từ các field AIS.
+    """IUU Suspect > Fishing > Anchored > Underway."""
+    if row.get("is_violation"):                               return "IUU Suspect"
+    if row.get("is_fishing") or row.get("nav_status") == 7:  return "Fishing"
+    if row.get("nav_status") == 1:                           return "Anchored"
+    return "Underway"
 
-    Ưu tiên: IUU Suspect > Fishing > Anchored > Underway
 
-    Code hiện tại: main.py lines 112–116 (chuyển sang đây)
-    """
-    # TODO: Chuyển hàm _status() từ main.py sang đây
-    raise NotImplementedError
+def load_active_violations() -> pd.DataFrame:
+    """Tàu vi phạm trong 10 phút gần nhất, tối đa 20 bản ghi."""
+    if not os.path.exists(config.DB_PATH):
+        return pd.DataFrame()
+    for _ in range(_MAX_RETRIES):
+        try:
+            conn = _connect()
+            df = conn.execute("""
+                SELECT mmsi, lat, lon, speed, trip_id, timestamp
+                FROM raw_vms
+                WHERE is_violation = TRUE
+                  AND timestamp >= now() - INTERVAL '10 minutes'
+                ORDER BY timestamp DESC
+                LIMIT 20
+            """).fetchdf()
+            conn.close()
+            return df
+        except Exception:
+            time.sleep(_RETRY_DELAY)
+    return pd.DataFrame()
+
+
+def load_vessel_trip(mmsi: int) -> dict:
+    """Thông tin chuyến đi hiện tại của tàu (trip_id gần nhất)."""
+    if not os.path.exists(config.DB_PATH):
+        return {}
+    for _ in range(_MAX_RETRIES):
+        try:
+            conn = _connect()
+            row = conn.execute("""
+                SELECT trip_id,
+                       MIN(timestamp)        AS start_time,
+                       MAX(timestamp)        AS end_time,
+                       COUNT(*)              AS points,
+                       SUM(is_violation::INT) AS violations
+                FROM raw_vms
+                WHERE mmsi = ?
+                  AND trip_id = (
+                      SELECT trip_id FROM raw_vms
+                      WHERE mmsi = ?
+                      ORDER BY timestamp DESC LIMIT 1
+                  )
+                GROUP BY trip_id
+            """, [mmsi, mmsi]).fetchone()
+            conn.close()
+            if row:
+                return {
+                    "trip_id":    row[0],
+                    "start_time": str(row[1])[:16] if row[1] else "N/A",
+                    "end_time":   str(row[2])[:16] if row[2] else "N/A",
+                    "points":     row[3],
+                    "violations": int(row[4] or 0),
+                }
+            return {}
+        except Exception:
+            time.sleep(_RETRY_DELAY)
+    return {}
+
+
+def load_vessel_trail(mmsi: int, limit: int = 100) -> pd.DataFrame:
+    """Các điểm tracking gần nhất của một tàu, trả về theo thứ tự thời gian."""
+    if not os.path.exists(config.DB_PATH):
+        return pd.DataFrame()
+    for _ in range(_MAX_RETRIES):
+        try:
+            conn = _connect()
+            df = conn.execute("""
+                SELECT lat, lon, speed, heading, nav_status, timestamp, trip_id
+                FROM (
+                    SELECT lat, lon, speed, heading, nav_status, timestamp, trip_id
+                    FROM raw_vms
+                    WHERE mmsi = ?
+                    ORDER BY timestamp DESC
+                    LIMIT ?
+                )
+                ORDER BY timestamp ASC
+            """, [mmsi, limit]).fetchdf()
+            conn.close()
+            return df
+        except Exception:
+            time.sleep(_RETRY_DELAY)
+    return pd.DataFrame()

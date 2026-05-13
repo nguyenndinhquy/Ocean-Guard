@@ -51,14 +51,15 @@ pub struct StaticVoyageData {
 /// Gửi bởi tàu nhỏ / tàu cá: 30s mọi trạng thái
 #[derive(Serialize)]
 pub struct PositionReportB {
-    pub msg_type:  u8,
-    pub mmsi:      u32,
-    pub timestamp: String,
-    pub lat:       f64,
-    pub lon:       f64,
-    pub speed:     f32,
-    pub course:    f32,
-    pub heading:   u16,
+    pub msg_type:   u8,
+    pub mmsi:       u32,
+    pub timestamp:  String,
+    pub lat:        f64,
+    pub lon:        f64,
+    pub speed:      f32,
+    pub course:     f32,
+    pub heading:    u16,
+    pub nav_status: u8,  // AIS ITU-R M.1371 — processor dùng để detect fishing violation
 }
 
 /// Type 24 Part A — Class B Static Data (tên tàu)
@@ -80,4 +81,21 @@ pub struct StaticDataBPartB {
     pub timestamp: String,
     pub ship_type: u8,
     pub call_sign: String,
+}
+
+/// msg_type 99 — Zone Boundary Alert (nội bộ Ocean Guard)
+/// Phát sinh khi tàu vào / ra khỏi một vùng biển phân loại theo UNCLOS.
+/// Tương ứng zone_type do zones.py (dashboard) phân loại qua H3 hex.
+#[derive(Serialize)]
+pub struct ZoneAlert {
+    pub msg_type:  u8,     // = 99
+    pub mmsi:      u32,
+    pub timestamp: String,
+    pub lat:       f64,
+    pub lon:       f64,
+    /// "entered" hoặc "exited"
+    pub event:     String,
+    /// zone_type khớp với cột zone_type của build_zone_hex_df() trong zones.py:
+    /// "restricted" | "eez" | "contiguous_zone" | "territorial_sea" | "internal_waters"
+    pub zone_type: String,
 }

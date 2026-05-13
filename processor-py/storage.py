@@ -1,18 +1,5 @@
 # =============================================================================
 # storage.py — Tầng Load của pipeline ELT
-#
-# Nhiệm vụ:
-#   Quản lý toàn bộ tương tác với DuckDB:
-#
-#   1. init_schema() — Tạo bảng raw_vms nếu chưa tồn tại (bao gồm các cột derived)
-#   2. write_batch() — Nhận Polars DataFrame, ghi vào DuckDB
-#
-# Chiến lược file lock:
-#   Mở kết nối → ghi → đóng ngay sau mỗi batch
-#   để Dashboard (read_only) không bị block lâu.
-#
-# Input:  polars.DataFrame (từ VmsTransformer)
-# Output: ghi vào data/db/ocean_guard.db
 # =============================================================================
 
 import duckdb
@@ -30,35 +17,92 @@ class DuckDBWriter:
 
     def init_schema(self) -> None:
         """
-        Tạo bảng raw_vms với đầy đủ cột nếu chưa tồn tại.
-
-        Schema (system_spec.md § Tables):
-          mmsi         UINTEGER
-          timestamp    TIMESTAMP
-          lat          DOUBLE
-          lon          DOUBLE
-          speed        FLOAT
-          h3_index     VARCHAR      ← derived
-          trip_id      VARCHAR      ← derived
-          is_violation BOOLEAN      ← derived
-          ingest_time  TIMESTAMP    ← thời điểm processor nhận được record
-
-        TODO: Implement CREATE TABLE IF NOT EXISTS ở đây
+        Tạo bảng raw_vms + vessels_registry nếu chưa tồn tại.
+        Tự động thêm cột mới nếu bảng cũ thiếu (schema migration).
         """
-        raise NotImplementedError
+        conn = duckdb.connect(self._db_path)
+        try:
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS raw_vms (
+                    mmsi         UINTEGER   NOT NULL,
+                    msg_type     UTINYINT,
+                    timestamp    TIMESTAMP  NOT NULL,
+                    lat          DOUBLE     NOT NULL,
+                    lon          DOUBLE     NOT NULL,
+                    speed        FLOAT,
+                    course       FLOAT,
+                    heading      USMALLINT,
+                    nav_status   UTINYINT,
+                    h3_index     VARCHAR,
+                    trip_id      VARCHAR,
+                    is_violation BOOLEAN    DEFAULT FALSE,
+                    ingest_time  TIMESTAMP  DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+
+            # Index để tăng tốc dashboard query (ROW_NUMBER PARTITION BY mmsi ORDER BY timestamp)
+            conn.execute("""
+                CREATE INDEX IF NOT EXISTS idx_mmsi_ts
+                ON raw_vms (mmsi, timestamp DESC)
+            """)
+
+            # Bảng tra cứu tĩnh từ Global Fishing Watch vietnam_vessels.csv
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS vessels_registry (
+                    mmsi             UINTEGER PRIMARY KEY,
+                    vessel_class     VARCHAR,
+                    length_m         FLOAT,
+                    engine_power_kw  FLOAT,
+                    tonnage_gt       FLOAT,
+                    active_hours     FLOAT,
+                    fishing_hours    FLOAT
+                )
+            """)
+
+            # Migration: thêm cột nếu schema cũ thiếu
+            existing = {r[0] for r in conn.execute("DESCRIBE raw_vms").fetchall()}
+            new_cols = [
+                ("msg_type",     "UTINYINT"),
+                ("course",       "FLOAT"),
+                ("heading",      "USMALLINT"),
+                ("nav_status",   "UTINYINT"),
+                ("h3_index",     "VARCHAR"),
+                ("trip_id",      "VARCHAR"),
+                ("is_violation", "BOOLEAN"),
+            ]
+            for col, col_type in new_cols:
+                if col not in existing:
+                    conn.execute(
+                        f"ALTER TABLE raw_vms ADD COLUMN IF NOT EXISTS {col} {col_type}"
+                    )
+        finally:
+            conn.close()
 
     # ── Write ─────────────────────────────────────────────────────────────────
 
     def write_batch(self, df: pl.DataFrame) -> None:
         """
-        Ghi một Polars DataFrame vào bảng raw_vms.
-
-        Chiến lược: mở kết nối mới → INSERT → đóng ngay
-        để nhả file lock cho Dashboard đọc giữa các batch.
-
-        Gợi ý: DuckDB có thể đọc trực tiếp từ Polars DataFrame
-        thông qua con/register hoặc INSERT INTO ... SELECT * FROM df
-
-        TODO: Implement ở đây
+        Ghi Polars DataFrame vào raw_vms.
+        Mở kết nối → INSERT → đóng ngay để nhả lock cho Dashboard.
         """
-        raise NotImplementedError
+        if df.is_empty():
+            return
+
+        # Chỉ chèn các cột có trong cả DataFrame lẫn schema bảng
+        table_cols = {
+            "mmsi", "msg_type", "timestamp", "lat", "lon",
+            "speed", "course", "heading", "nav_status",
+            "h3_index", "trip_id", "is_violation",
+        }
+        cols_to_insert = [c for c in df.columns if c in table_cols]
+        df_insert = df.select(cols_to_insert)
+
+        conn = duckdb.connect(self._db_path)
+        try:
+            conn.register("_batch", df_insert)
+            col_list = ", ".join(cols_to_insert)
+            conn.execute(
+                f"INSERT INTO raw_vms ({col_list}) SELECT {col_list} FROM _batch"
+            )
+        finally:
+            conn.close()
