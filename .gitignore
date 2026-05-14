@@ -220,6 +220,8 @@ sim-rust/target/
 data/**/*.db
 data/**/*.parquet
 data/**/*.csv
+data/db/
+outputs/
 
 # Geo data — file lớn (50–157 MB), không đẩy lên git
 # Tải về tại: xem README.md § Geo Data
