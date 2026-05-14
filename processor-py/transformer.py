@@ -14,10 +14,11 @@ import config
 class VmsTransformer:
     """Validate và transform một batch VMS records thành Polars DataFrame."""
 
-    def __init__(self, restricted_zones: set[str]) -> None:
+    def __init__(self, restricted_zones: set[str], water_cells: set[str]) -> None:
         # {mmsi: {"last_ts": datetime, "trip_id": str}}
         self._vessel_state: dict[int, dict[str, Any]] = {}
         self._restricted_zones = restricted_zones
+        self._water_cells = water_cells
 
     # ── Public API ────────────────────────────────────────────────────────────
 
@@ -27,6 +28,7 @@ class VmsTransformer:
             return None
         df = self._compute_h3(df)
         df = self._check_violation(df)
+        df = self._check_outside_zone(df)
         df = self._assign_trip_id(df)
         return df
 
@@ -106,6 +108,26 @@ class VmsTransformer:
         else:
             flag = pl.lit(False)
         return df.with_columns(flag.alias("is_violation"))
+
+    # ── Bước 3b: Kiểm tra ngoài vùng giám sát ───────────────────────────────
+
+    def _check_outside_zone(self, df: pl.DataFrame) -> pl.DataFrame:
+        """is_outside_zone = không trong water_cells VÀ không trong restricted_zones.
+
+        Restricted cells được ưu tiên thành is_violation; chỉ khi ngoài cả hai
+        mask mới đánh dấu outside_zone (tàu thực sự ngoài vùng giám sát VN).
+        """
+        if self._water_cells:
+            in_water = pl.col("h3_index").is_in(list(self._water_cells))
+            if self._restricted_zones:
+                in_restr = pl.col("h3_index").is_in(list(self._restricted_zones))
+            else:
+                in_restr = pl.lit(False)
+            flag = ~in_water & ~in_restr
+        else:
+            # Mask chưa được load → không đánh dấu outside (permissive fallback)
+            flag = pl.lit(False)
+        return df.with_columns(flag.alias("is_outside_zone"))
 
     # ── Bước 4: Gán trip_id ───────────────────────────────────────────────────
 

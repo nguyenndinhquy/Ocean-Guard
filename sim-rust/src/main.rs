@@ -20,11 +20,17 @@ mod config;
 mod messages;
 mod simulator;
 mod vessel;
+mod water_mask;
 
-use config::{DEFAULT_SERVER_ADDR, DEFAULT_VESSEL_COUNT, VIOLATOR_MMSI};
+use config::{
+    DEFAULT_INITIAL_SPREAD_DEG, DEFAULT_SERVER_ADDR, DEFAULT_START_AT_SEA_RATIO,
+    DEFAULT_TICK_INTERVAL_SCALE, DEFAULT_VESSEL_COUNT, VIOLATOR_MMSI,
+};
 use log::{error, info};
 use simulator::{simulate_vessel, simulate_violator_vessel};
 use std::env;
+use std::sync::Arc;
+use water_mask::WaterMask;
 
 #[tokio::main]
 async fn main() {
@@ -40,15 +46,44 @@ async fn main() {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(42);
+    let start_at_sea_ratio: f64 = env::var("START_AT_SEA_RATIO")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(DEFAULT_START_AT_SEA_RATIO)
+        .clamp(0.0, 1.0);
+    let initial_spread_deg: f64 = env::var("INITIAL_SPREAD_DEG")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(DEFAULT_INITIAL_SPREAD_DEG)
+        .clamp(0.05, 2.0);
+    let tick_interval_scale: f64 = env::var("TICK_INTERVAL_SCALE")
+        .ok()
+        .and_then(|v| v.parse::<f64>().ok())
+        .map(|v| v.clamp(0.05, 2.0))
+        .unwrap_or(DEFAULT_TICK_INTERVAL_SCALE);
+
+    // Load water mask (../data/seeds/ relative to sim-rust/ working dir)
+    let mask_path = env::var("WATER_MASK_PATH")
+        .unwrap_or_else(|_| "../data/seeds/vietnam_water_h3_res7.json".to_string());
+    let mask = Arc::new(WaterMask::load(&mask_path));
+    if mask.is_empty() {
+        info!("Water mask: disabled (file not found) — vessels not snapped to water");
+    } else {
+        info!("Water mask: {} H3 res-7 cells loaded ({})", mask.len(), mask_path);
+    }
 
     info!(
         "=== Ocean Guard AIS Simulator ===\n\
-         Target  : {}\n\
-         Vessels : {} + 1 violator (MMSI={})\n\
-         Seed    : {} (set SIM_SEED=<n> for reproducible runs)\n\
-         Fleet   : 55% Trawler | 30% Gillnet | 10% SquidBoat | 5% Patrol\n\
-         Types   : 1 (Pos A), 5 (Static A), 18 (Pos B), 24 (Static B)",
-        server_addr, vessel_count, VIOLATOR_MMSI, seed
+         Target         : {}\n\
+         Vessels        : {} + 1 violator (MMSI={})\n\
+         Seed           : {} (set SIM_SEED=<n> for reproducible runs)\n\
+         AtSea ratio    : {:.2} (START_AT_SEA_RATIO)\n\
+         Spread deg     : {:.2} (INITIAL_SPREAD_DEG)\n\
+         Tick scale     : {:.2}x (TICK_INTERVAL_SCALE)\n\
+         Fleet          : 55% Trawler | 30% Gillnet | 10% SquidBoat | 5% Patrol\n\
+         Types          : 1 (Pos A), 5 (Static A), 18 (Pos B), 24 (Static B)",
+        server_addr, vessel_count, VIOLATOR_MMSI, seed,
+        start_at_sea_ratio, initial_spread_deg, tick_interval_scale
     );
 
     // Spawn 1 Tokio task cho mỗi tàu (MMSI prefix 574 = VN, ITU)
@@ -56,13 +91,19 @@ async fn main() {
     for i in 1..=vessel_count {
         let mmsi = 574_000_000 + i;
         let addr = server_addr.clone();
-        handles.push(tokio::spawn(simulate_vessel(mmsi, i - 1, addr, seed)));
+        handles.push(tokio::spawn(simulate_vessel(
+            mmsi, i - 1, addr, seed,
+            start_at_sea_ratio, initial_spread_deg, tick_interval_scale,
+            Arc::clone(&mask),
+        )));
     }
 
     // Violator scripted — kiểm tra e2e violation detection
     handles.push(tokio::spawn(simulate_violator_vessel(
         server_addr.clone(),
         seed,
+        tick_interval_scale,
+        Arc::clone(&mask),
     )));
 
     let abort_handles: Vec<_> = handles.iter().map(|h| h.abort_handle()).collect();

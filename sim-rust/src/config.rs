@@ -48,17 +48,20 @@ pub const FISHING_GROUNDS: &[(f64, f64, &str)] = &[
 ];
 
 // ─────────────────────────────────────────────────────────────────────────────
-// CẢNG CÁ (nội thủy / lãnh hải — zone_type = "internal_waters" / "territorial_sea")
-// zones.py: build_zone_hex_df() sẽ phân loại H3 hex tại các vị trí này ≤ 12nm
+// ĐIỂM NEO / LUỒNG NGOÀI KHƠI GẦN CẢNG
+//
+// Không dùng đúng tọa độ cảng trên đất liền, vì dashboard vẽ AIS position report
+// như vị trí tàu trên mặt nước. Các điểm dưới đây được đẩy ra vùng nước ven bờ
+// gần cảng tương ứng để tàu AtPort/Moored không xuất hiện trên đất.
 // ─────────────────────────────────────────────────────────────────────────────
-/// (lat, lon, tên cảng)
+/// (lat, lon, tên cảng gần nhất)
 pub const HOME_PORTS: &[(f64, f64, &str)] = &[
-    (10.35, 107.07, "Vung Tau"),          // cảng cá Vũng Tàu
-    (10.02, 105.07, "Rach Gia"),          // cảng cá Rạch Giá
-    (10.94, 108.09, "Phan Thiet"),        // cảng cá Phan Thiết
-    ( 8.68, 105.12, "Ca Mau"),            // cảng cá Cà Mau
-    (15.87, 108.33, "Da Nang"),           // cảng cá Đà Nẵng
-    (13.77, 109.23, "Quy Nhon"),          // cảng cá Quy Nhơn
+    (10.25, 107.24, "Vung Tau"),          // ngoài khơi Vũng Tàu
+    ( 9.98, 104.86, "Rach Gia"),          // vùng nước phía Tây Rạch Giá
+    (10.78, 108.34, "Phan Thiet"),        // ngoài khơi Phan Thiết
+    ( 8.52, 104.92, "Ca Mau"),            // vùng nước Nam/Tây Nam Cà Mau
+    (16.12, 108.38, "Da Nang"),           // ngoài khơi Đà Nẵng
+    (13.70, 109.36, "Quy Nhon"),          // ngoài khơi Quy Nhơn
 ];
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -91,3 +94,19 @@ pub const VIOLATOR_GROUND: (f64, f64) = (20.8, 110.0);
 /// 1 knot = 1.852 km/h. Trong 30s: 1.852×30/3600 ≈ 0.01543 km.
 /// 1° ≈ 111 km → 0.01543/111 ≈ 0.000139°/knot/tick.
 pub const KNOT_DEG_PER_TICK: f64 = 0.000_14;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// KHỞI TẠO PHÂN TÁN ĐỘI TÀU
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Tỉ lệ tàu bắt đầu ngoài biển (không phải ở cảng) khi simulator khởi động.
+/// Override bằng env var START_AT_SEA_RATIO (0.0–1.0).
+pub const DEFAULT_START_AT_SEA_RATIO: f64 = 0.7;
+
+/// Bán kính jitter ngẫu nhiên quanh ngư trường khi tàu bắt đầu ở pha Fishing (độ).
+/// Override bằng env var INITIAL_SPREAD_DEG.
+pub const DEFAULT_INITIAL_SPREAD_DEG: f64 = 0.5;
+
+/// Hệ số tốc độ gửi tick: 1.0 = bình thường (30s Class B), 0.2 = ~6s (demo nhanh).
+/// Override bằng env var TICK_INTERVAL_SCALE (clamp 0.05–2.0).
+pub const DEFAULT_TICK_INTERVAL_SCALE: f64 = 1.0;

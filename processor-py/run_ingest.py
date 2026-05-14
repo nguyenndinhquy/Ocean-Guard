@@ -25,9 +25,10 @@ def main() -> None:
     print(f"[BATCH] Batch   : {config.BATCH_SIZE} records / {config.BATCH_TIMEOUT_SECS}s")
     print(f"[H3]    H3 res  : {config.H3_RESOLUTION}")
     print(f"[ZONES] Zones   : {len(config.RESTRICTED_ZONES)} restricted H3 cells")
+    print(f"[WATER] Mask    : {len(config.WATER_CELLS)} water H3 cells")
 
     writer      = DuckDBWriter(config.DB_PATH)
-    transformer = VmsTransformer(config.RESTRICTED_ZONES)
+    transformer = VmsTransformer(config.RESTRICTED_ZONES, config.WATER_CELLS)
     ingestor    = TcpIngestor(transformer, writer)
 
     print(f"\n⏳ Đang chờ kết nối từ sim-rust tại {config.HOST}:{config.PORT}...\n")
