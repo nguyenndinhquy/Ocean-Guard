@@ -16,6 +16,7 @@ use crate::config::{
     RESTR_LAT_MAX, RESTR_LAT_MIN, RESTR_LON_MAX, RESTR_LON_MIN,
     VIOLATOR_GROUND, VIOLATOR_HOME, VIOLATOR_MMSI,
 };
+use crate::water_mask::WaterMask;
 use crate::messages::{
     PositionReportA, PositionReportB,
     StaticDataBPartA, StaticDataBPartB, StaticVoyageData, ZoneAlert,
@@ -192,7 +193,16 @@ impl VesselState {
 
     /// Khởi tạo tàu thường theo fleet composition:
     ///   55% Trawler / 30% Gillnet / 10% SquidBoat / 5% Patrol
-    pub fn new(mmsi: u32, index: u32, rng: &mut impl Rng) -> Self {
+    ///
+    /// `start_at_sea_ratio`: tỉ lệ tàu bắt đầu ngoài biển (0.0–1.0).
+    /// `initial_spread_deg`: bán kính jitter quanh ngư trường khi bắt đầu ở Fishing (độ).
+    pub fn new(
+        mmsi:               u32,
+        index:              u32,
+        rng:                &mut impl Rng,
+        start_at_sea_ratio: f64,
+        initial_spread_deg: f64,
+    ) -> Self {
         let fleet_roll = rng.gen_range(0..100u8);
         let fishing_style = match fleet_roll {
             0..=54  => FishingStyle::Trawler,
@@ -209,10 +219,109 @@ impl VesselState {
         let ground_idx = rng.gen_range(0..FISHING_GROUNDS.len());
         let port_idx   = rng.gen_range(0..HOME_PORTS.len());
         let (home_lat, home_lon, _) = HOME_PORTS[port_idx];
+        let (gnd_lat, gnd_lon, _)  = FISHING_GROUNDS[ground_idx];
 
-        // Tàu bắt đầu tại cảng
-        let start_ticks: u32 = rng.gen_range(0..30);
-        let phase = VesselPhase::AtPort { duration_ticks: start_ticks };
+        // Quyết định pha khởi đầu: start_at_sea_ratio % tàu bắt đầu ngoài biển
+        let at_sea = rng.gen_bool(start_at_sea_ratio.clamp(0.0, 1.0));
+
+        // Chọn pha biển: 0=TransitToGround, 1=Fishing, 2=TransitToPort
+        // Patrol không có Fishing pha → luôn chọn Transit
+        let sea_phase_kind: u8 = if at_sea {
+            if fishing_style == FishingStyle::Patrol {
+                if rng.gen_bool(0.6) { 0 } else { 2 }
+            } else {
+                let r = rng.gen_range(0u8..100);
+                if r < 20 { 0 } else if r < 80 { 1 } else { 2 }
+            }
+        } else {
+            3 // AtPort
+        };
+
+        let transit_speed = |rng: &mut dyn rand::RngCore| -> f32 {
+            if fishing_style == FishingStyle::Patrol {
+                rng.gen_range(15.0_f32..20.0)
+            } else {
+                rng.gen_range(8.0_f32..12.0)
+            }
+        };
+
+        let (lat, lon, speed, nav_status, phase, prev_zone) = match sea_phase_kind {
+            // ── TransitToGround: vị trí ngẫu nhiên dọc tuyến cảng→ngư trường ──
+            0 => {
+                let progress: f64 = rng.gen_range(0.1_f64..0.9);
+                let jlat: f64 = rng.gen_range(-initial_spread_deg * 0.3..initial_spread_deg * 0.3);
+                let jlon: f64 = rng.gen_range(-initial_spread_deg * 0.3..initial_spread_deg * 0.3);
+                let init_lat = home_lat + progress * (gnd_lat - home_lat) + jlat;
+                let init_lon = home_lon + progress * (gnd_lon - home_lon) + jlon;
+                let sp = transit_speed(rng);
+                (
+                    init_lat, init_lon, sp,
+                    NavStatus::Underway,
+                    VesselPhase::TransitToGround { target_lat: gnd_lat, target_lon: gnd_lon, speed: sp },
+                    ZoneType::Eez,
+                )
+            }
+
+            // ── Fishing: vị trí gần ngư trường với jitter ─────────────────────
+            1 => {
+                let jlat: f64 = rng.gen_range(-initial_spread_deg..initial_spread_deg);
+                let jlon: f64 = rng.gen_range(-initial_spread_deg..initial_spread_deg);
+                // Mỗi tàu có tâm ngư trường riêng (offset nhỏ) để tránh dồn cụm
+                let center_lat = (gnd_lat + jlat * 0.5).clamp(3.0, 22.5);
+                let center_lon = (gnd_lon + jlon * 0.5).clamp(99.0, 122.0);
+                let init_lat   = (gnd_lat + jlat).clamp(3.0, 22.5);
+                let init_lon   = (gnd_lon + jlon).clamp(99.0, 122.0);
+                let duration   = rng.gen_range(20u32..80);
+                let entry_angle = rng.gen_range(0.0_f64..std::f64::consts::TAU);
+                let (sp, nav) = match fishing_style {
+                    FishingStyle::Trawler   => (rng.gen_range(1.5_f32..4.0), NavStatus::Fishing),
+                    FishingStyle::Gillnet   => (rng.gen_range(0.0_f32..0.5), NavStatus::Anchor),
+                    FishingStyle::SquidBoat => (rng.gen_range(0.0_f32..0.3), NavStatus::Fishing),
+                    FishingStyle::Patrol    => unreachable!("Patrol remapped to Transit above"),
+                };
+                (
+                    init_lat, init_lon, sp,
+                    nav,
+                    VesselPhase::Fishing {
+                        center_lat,
+                        center_lon,
+                        loop_radius_deg: 0.08,
+                        loop_angle:      entry_angle,
+                        duration_ticks:  duration,
+                        ticks_elapsed:   0,
+                    },
+                    ZoneType::Eez,
+                )
+            }
+
+            // ── TransitToPort: vị trí ngẫu nhiên dọc tuyến ngư trường→cảng ───
+            2 => {
+                let progress: f64 = rng.gen_range(0.1_f64..0.9);
+                let jlat: f64 = rng.gen_range(-initial_spread_deg * 0.3..initial_spread_deg * 0.3);
+                let jlon: f64 = rng.gen_range(-initial_spread_deg * 0.3..initial_spread_deg * 0.3);
+                let init_lat = gnd_lat + progress * (home_lat - gnd_lat) + jlat;
+                let init_lon = gnd_lon + progress * (home_lon - gnd_lon) + jlon;
+                let sp = transit_speed(rng);
+                (
+                    init_lat, init_lon, sp,
+                    NavStatus::Underway,
+                    VesselPhase::TransitToPort { home_lat, home_lon, speed: sp },
+                    ZoneType::Eez,
+                )
+            }
+
+            // ── AtPort (30%) ────────────────────────────────────────────────────
+            _ => {
+                let start_ticks: u32 = rng.gen_range(0..30);
+                (
+                    home_lat, home_lon,
+                    0.0_f32,
+                    NavStatus::Moored,
+                    VesselPhase::AtPort { duration_ticks: start_ticks },
+                    ZoneType::TerritorialSea,
+                )
+            }
+        };
 
         let imo = match class {
             VesselClass::A => rng.gen_range(7_000_000u32..9_999_999),
@@ -250,17 +359,17 @@ impl VesselState {
             call_sign,
             destination: DESTINATIONS[dest_idx].to_string(),
             draught,
-            lat: home_lat,
-            lon: home_lon,
-            speed: 0.0,
+            lat,
+            lon,
+            speed,
             course: rng.gen_range(0.0_f32..360.0),
-            nav_status: NavStatus::Moored,
+            nav_status,
             phase,
             home_lat,
             home_lon,
             ground_idx,
             position_count: 0,
-            prev_zone: ZoneType::TerritorialSea,  // bắt đầu tại cảng
+            prev_zone,
             drift_bearing: rng.gen_range(0.0_f64..std::f64::consts::TAU),
         }
     }
@@ -311,9 +420,10 @@ impl VesselState {
 
     /// Một bước mô phỏng: cập nhật vị trí, chuyển phase, phát hiện vượt biên giới.
     /// Trả về `Some(ZoneEvent)` nếu tàu vừa vào/ra khỏi một vùng biển.
-    pub fn tick(&mut self, rng: &mut impl Rng) -> Option<ZoneEvent> {
+    pub fn tick(&mut self, rng: &mut impl Rng, mask: &WaterMask) -> Option<ZoneEvent> {
         let new_phase = self.step(rng);
         self.phase = new_phase;
+        self.snap_if_land(mask);
         self.position_count += 1;
 
         // Phát hiện vượt biên giới vùng biển
@@ -536,6 +646,21 @@ impl VesselState {
                     VesselPhase::TransitToPort { home_lat, home_lon, speed }
                 }
             }
+        }
+    }
+
+    // ── Water-mask snapping ──────────────────────────────────────────────────
+
+    /// Snap self.lat/lon to the nearest water cell when the vessel drifts onto
+    /// land.  Violator (MMSI 574000099) is exempt so IUU scenarios still work.
+    fn snap_if_land(&mut self, mask: &WaterMask) {
+        if self.mmsi == VIOLATOR_MMSI {
+            return;
+        }
+        if !mask.is_water(self.lat, self.lon) {
+            let (lat, lon) = mask.snap_to_nearest_water(self.lat, self.lon);
+            self.lat = lat;
+            self.lon = lon;
         }
     }
 

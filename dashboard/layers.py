@@ -24,32 +24,55 @@ def prepare_vessel_data(df_raw: pd.DataFrame) -> tuple[list[dict], list[dict]]:
     """Chuyển DataFrame sang vessels list và arrow_data list."""
     vessels: list[dict] = []
     arrow_data: list[dict] = []
+    seen_positions: dict[tuple[float, float], int] = {}
     for _, row in df_raw.iterrows():
+        lat = float(row["lat"])
+        lon = float(row["lon"])
         heading = int(row["heading"]) if pd.notna(row["heading"]) else 511
         h3_index = row.get("h3_index")
         h3_text = str(h3_index) if pd.notna(h3_index) and str(h3_index) else "N/A"
         status  = queries._resolve_status({
-            "is_violation": bool(row.get("is_violation", False)),
-            "is_fishing":   bool(row.get("is_fishing",   False)),
-            "nav_status":   int(row.get("nav_status", 0)),
+            "is_outside_zone": bool(row.get("is_outside_zone", False)),
+            "is_violation":    bool(row.get("is_violation",    False)),
+            "is_fishing":      bool(row.get("is_fishing",      False)),
+            "nav_status":      int(row.get("nav_status", 0)),
+            "speed":           float(row.get("speed") or 0),
         })
+        pos_key = (round(lat, 4), round(lon, 4))
+        pos_idx = seen_positions.get(pos_key, 0)
+        seen_positions[pos_key] = pos_idx + 1
+
+        # Nhiều tàu demo bắt đầu cùng một cảng nên chồng đúng một pixel.
+        # Chỉ tách vị trí render, không thay đổi lat/lon thật trong DB/tooltip.
+        if pos_idx:
+            angle = (pos_idx * 137.508) % 360.0
+            radius = 0.004 + 0.002 * (pos_idx % 4)
+            display_lat = lat + radius * math.cos(math.radians(angle))
+            display_lon = lon + radius * math.sin(math.radians(angle))
+        else:
+            display_lat = lat
+            display_lon = lon
+
         vessels.append({
-            "mmsi":         int(row["mmsi"]),
-            "lat":          float(row["lat"]),
-            "lon":          float(row["lon"]),
-            "speed":        round(float(row["speed"]), 1),
-            "heading":      heading,
-            "nav_status":   int(row.get("nav_status", 0)),
-            "is_fishing":   bool(row.get("is_fishing", False)),
-            "is_violation": bool(row.get("is_violation", False)),
-            "h3_index":     h3_text,
-            "timestamp":    str(row["timestamp"])[:19].replace("T", " "),
-            "status":       status,
-            "color":        config.STATUS_COLOR[status],
+            "mmsi":            int(row["mmsi"]),
+            "lat":             lat,
+            "lon":             lon,
+            "display_lat":     display_lat,
+            "display_lon":     display_lon,
+            "speed":           round(float(row["speed"]), 1),
+            "heading":         heading,
+            "nav_status":      int(row.get("nav_status", 0)),
+            "is_fishing":      bool(row.get("is_fishing",      False)),
+            "is_violation":    bool(row.get("is_violation",    False)),
+            "is_outside_zone": bool(row.get("is_outside_zone", False)),
+            "h3_index":        h3_text,
+            "timestamp":       str(row["timestamp"])[:19].replace("T", " "),
+            "status":          status,
+            "color":           config.STATUS_COLOR[status],
         })
         arrow_data.append({
-            "src": [float(row["lon"]), float(row["lat"])],
-            "dst": _arrow_end(float(row["lat"]), float(row["lon"]), heading),
+            "src": [display_lon, display_lat],
+            "dst": _arrow_end(display_lat, display_lon, heading),
         })
     return vessels, arrow_data
 
@@ -59,11 +82,11 @@ def build_vessel_layer(vessels: list[dict]) -> pdk.Layer:
         "ScatterplotLayer",
         id="vessels",
         data=vessels,
-        get_position="[lon, lat]",
+        get_position="[display_lon, display_lat]",
         get_fill_color="color",
-        get_line_color=[255, 255, 255],
-        get_radius=3500,
-        radius_min_pixels=5,
+        get_line_color=[20, 30, 45, 200],
+        get_radius=3000,
+        radius_min_pixels=4,
         radius_max_pixels=9,
         line_width_min_pixels=1,
         pickable=True,
@@ -79,11 +102,11 @@ def build_selected_ring(sel_vessel: dict) -> pdk.Layer:
         "ScatterplotLayer",
         id="vessel_ring",
         data=[sel_vessel],
-        get_position="[lon, lat]",
+        get_position="[display_lon, display_lat]",
         get_fill_color=[0, 0, 0, 0],
         get_line_color=[30, 30, 30, 200],
-        get_radius=6000,
-        radius_min_pixels=8,
+        get_radius=5000,
+        radius_min_pixels=7,
         radius_max_pixels=13,
         pickable=False,
         stroked=True,
@@ -97,20 +120,30 @@ def prepare_vessel_trail_data(df_trail: pd.DataFrame) -> tuple[list[dict], list[
     if df_trail.empty:
         return [], []
 
+    has_viol_col = "is_violation" in df_trail.columns
     trail_points: list[dict] = []
+    any_violation = False
     total = max(len(df_trail) - 1, 1)
     for idx, row in enumerate(df_trail.itertuples(index=False)):
         alpha = int(45 + 140 * idx / total)
+        is_viol = bool(getattr(row, "is_violation", False)) if has_viol_col else False
+        if is_viol:
+            any_violation = True
+        base = [200, 40, 40] if is_viol else [25, 95, 170]
         trail_points.append({
             "lon": float(row.lon),
             "lat": float(row.lat),
             "timestamp": str(row.timestamp)[:19].replace("T", " "),
             "speed": round(float(row.speed or 0), 1),
-            "color": [25, 95, 170, alpha],
+            "color": base + [alpha],
         })
 
     path = [[p["lon"], p["lat"]] for p in trail_points]
-    trail_path = [{"path": path}] if len(path) >= 2 else []
+    if len(path) >= 2:
+        path_color = [200, 40, 40, 190] if any_violation else [25, 95, 170, 190]
+        trail_path = [{"path": path, "color": path_color}]
+    else:
+        trail_path = []
     return trail_path, trail_points
 
 
@@ -122,7 +155,7 @@ def build_selected_trail_layer(trail_path: list[dict]) -> pdk.Layer | None:
         id="selected_vessel_trail",
         data=trail_path,
         get_path="path",
-        get_color=[25, 95, 170, 190],
+        get_color="color",
         get_width=900,
         width_min_pixels=2,
         width_max_pixels=4,
@@ -233,12 +266,12 @@ def build_restricted_zones_layer(zone_cells: set[str]) -> pdk.Layer | None:
         id="restricted_zones",
         data=data,
         get_hexagon="hex_id",
-        get_fill_color=[220, 40, 40, 70],
-        get_line_color=[220, 40, 40, 160],
+        get_fill_color=[220, 40, 40, 46],
+        get_line_color=[220, 40, 40, 80],
         extruded=False,
         filled=True,
-        stroked=True,
-        line_width_min_pixels=1,
+        stroked=False,
+        line_width_min_pixels=0,
         opacity=1.0,
         pickable=False,
     )

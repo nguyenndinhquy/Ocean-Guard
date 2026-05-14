@@ -8,8 +8,10 @@
 
 use crate::config::{RECONNECT_BASE_SECS, RECONNECT_CAP_SECS};
 use crate::vessel::VesselState;
+use crate::water_mask::WaterMask;
 use log::{error, info, warn};
 use rand::{SeedableRng, rngs::StdRng};
+use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::AsyncWriteExt;
 use tokio::net::TcpStream;
@@ -20,14 +22,18 @@ use tokio::time::sleep;
 // ─────────────────────────────────────────────────────────────────────────────
 
 pub async fn simulate_vessel(
-    mmsi:         u32,
-    vessel_index: u32,
-    server_addr:  String,
-    seed:         u64,
+    mmsi:                u32,
+    vessel_index:        u32,
+    server_addr:         String,
+    seed:                u64,
+    start_at_sea_ratio:  f64,
+    initial_spread_deg:  f64,
+    tick_interval_scale: f64,
+    mask:                Arc<WaterMask>,
 ) {
     // Seed XOR mmsi → mỗi tàu có bộ ngẫu nhiên riêng, reproducible
     let mut rng   = StdRng::seed_from_u64(seed ^ mmsi as u64);
-    let mut state = VesselState::new(mmsi, vessel_index, &mut rng);
+    let mut state = VesselState::new(mmsi, vessel_index, &mut rng, start_at_sea_ratio, initial_spread_deg);
     let mut backoff_secs = RECONNECT_BASE_SECS;
 
     info!(
@@ -62,7 +68,7 @@ pub async fn simulate_vessel(
 
         // ── SEND LOOP ─────────────────────────────────────────────────────────
         'send: loop {
-            let zone_event = state.tick(&mut rng);
+            let zone_event = state.tick(&mut rng, &mask);
 
             let interval_ms = state.send_interval_ms();
 
@@ -113,7 +119,8 @@ pub async fn simulate_vessel(
                 }
             }
 
-            sleep(Duration::from_millis(interval_ms)).await;
+            let sleep_ms = ((interval_ms as f64) * tick_interval_scale).round() as u64;
+            sleep(Duration::from_millis(sleep_ms.max(500))).await;
         }
     }
 }
@@ -122,7 +129,12 @@ pub async fn simulate_vessel(
 // SIMULATE VIOLATOR VESSEL (MMSI 574000099)
 // ─────────────────────────────────────────────────────────────────────────────
 
-pub async fn simulate_violator_vessel(server_addr: String, seed: u64) {
+pub async fn simulate_violator_vessel(
+    server_addr:         String,
+    seed:                u64,
+    tick_interval_scale: f64,
+    mask:                Arc<WaterMask>,
+) {
     use crate::config::VIOLATOR_MMSI;
 
     let mut rng   = StdRng::seed_from_u64(seed ^ VIOLATOR_MMSI as u64);
@@ -157,7 +169,7 @@ pub async fn simulate_violator_vessel(server_addr: String, seed: u64) {
         };
 
         'send: loop {
-            let zone_event = state.tick(&mut rng);
+            let zone_event = state.tick(&mut rng, &mask);
 
             let (pos_json, _pos_type) = match state.build_position_report() {
                 Ok(pair) => pair,
@@ -211,7 +223,8 @@ pub async fn simulate_violator_vessel(server_addr: String, seed: u64) {
                 }
             }
 
-            sleep(Duration::from_millis(state.send_interval_ms())).await;
+            let v_sleep_ms = ((state.send_interval_ms() as f64) * tick_interval_scale).round() as u64;
+            sleep(Duration::from_millis(v_sleep_ms.max(500))).await;
         }
     }
 }

@@ -23,30 +23,33 @@ AUTO_REFRESH_MS = 5_000     # Tự động refresh dashboard mỗi 5 giây
 
 # ── Màu sắc trạng thái tàu (RGB) ─────────────────────────────────────────────
 STATUS_COLOR: dict[str, list[int]] = {
-    "Underway":    [55,  138, 221],
-    "Fishing":     [216,  90,  48],
-    "IUU Suspect": [226,  75,  74],
-    "Anchored":    [136, 135, 128],
+    "Underway":     [55,  138, 221],
+    "Fishing":      [216,  90,  48],
+    "IUU Suspect":  [226,  75,  74],
+    "Anchored":     [136, 135, 128],
+    "Outside Zone": [149,  74, 214],   # tím — ngoài vùng giám sát VN
 }
 
 # ── Màu HEX cho sidebar ───────────────────────────────────────────────────────
 STATUS_HEX: dict[str, str] = {
-    "Underway":    "#3789DD",
-    "Fishing":     "#D85A30",
-    "IUU Suspect": "#E24B4A",
-    "Anchored":    "#888780",
+    "Underway":     "#3789DD",
+    "Fishing":      "#D85A30",
+    "IUU Suspect":  "#E24B4A",
+    "Anchored":     "#888780",
+    "Outside Zone": "#9550D6",
 }
 
 # ── Màu nền badge ─────────────────────────────────────────────────────────────
 STATUS_BG: dict[str, str] = {
-    "Underway":    "#EBF3FD",
-    "Fishing":     "#FDF0EB",
-    "IUU Suspect": "#FCEAEA",
-    "Anchored":    "#F2F2F3",
+    "Underway":     "#EBF3FD",
+    "Fishing":      "#FDF0EB",
+    "IUU Suspect":  "#FCEAEA",
+    "Anchored":     "#F2F2F3",
+    "Outside Zone": "#F3EEFA",
 }
 
 # ── Vùng cấm H3 (res-7, ~5km hex) ───────────────────────────────────────────
-# 3 vùng: Vịnh Bắc Bộ + Hoàng Sa + Trường Sa — 37,445 cells tổng
+# 3 vùng: Vịnh Bắc Bộ + Hoàng Sa + Trường Sa
 def _load_zones() -> set[str]:
     try:
         with open(ZONES_JSON, encoding="utf-8") as f:

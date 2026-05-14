@@ -35,8 +35,9 @@ class DuckDBWriter:
                     nav_status   UTINYINT,
                     h3_index     VARCHAR,
                     trip_id      VARCHAR,
-                    is_violation BOOLEAN    DEFAULT FALSE,
-                    ingest_time  TIMESTAMP  DEFAULT CURRENT_TIMESTAMP
+                    is_violation    BOOLEAN    DEFAULT FALSE,
+                    is_outside_zone BOOLEAN    DEFAULT FALSE,
+                    ingest_time     TIMESTAMP  DEFAULT CURRENT_TIMESTAMP
                 )
             """)
 
@@ -62,13 +63,14 @@ class DuckDBWriter:
             # Migration: thêm cột nếu schema cũ thiếu
             existing = {r[0] for r in conn.execute("DESCRIBE raw_vms").fetchall()}
             new_cols = [
-                ("msg_type",     "UTINYINT"),
-                ("course",       "FLOAT"),
-                ("heading",      "USMALLINT"),
-                ("nav_status",   "UTINYINT"),
-                ("h3_index",     "VARCHAR"),
-                ("trip_id",      "VARCHAR"),
-                ("is_violation", "BOOLEAN"),
+                ("msg_type",        "UTINYINT"),
+                ("course",          "FLOAT"),
+                ("heading",         "USMALLINT"),
+                ("nav_status",      "UTINYINT"),
+                ("h3_index",        "VARCHAR"),
+                ("trip_id",         "VARCHAR"),
+                ("is_violation",    "BOOLEAN"),
+                ("is_outside_zone", "BOOLEAN"),
             ]
             for col, col_type in new_cols:
                 if col not in existing:
@@ -92,7 +94,7 @@ class DuckDBWriter:
         table_cols = {
             "mmsi", "msg_type", "timestamp", "lat", "lon",
             "speed", "course", "heading", "nav_status",
-            "h3_index", "trip_id", "is_violation",
+            "h3_index", "trip_id", "is_violation", "is_outside_zone",
         }
         cols_to_insert = [c for c in df.columns if c in table_cols]
         df_insert = df.select(cols_to_insert)

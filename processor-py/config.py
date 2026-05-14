@@ -19,9 +19,10 @@ PORT = 5000
 # ── DuckDB ────────────────────────────────────────────────────────────────────
 # Đường dẫn tương đối từ thư mục processor-py/
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DB_PATH         = os.path.join(_ROOT, "data", "db", "ocean_guard.db")
-VESSELS_CSV     = os.path.join(_ROOT, "data", "seeds", "vietnam_vessels.csv")
-ZONES_JSON      = os.path.join(_ROOT, "data", "seeds", "restricted_zones_h3.json")
+DB_PATH          = os.path.join(_ROOT, "data", "db", "ocean_guard.db")
+VESSELS_CSV      = os.path.join(_ROOT, "data", "seeds", "vietnam_vessels.csv")
+ZONES_JSON       = os.path.join(_ROOT, "data", "seeds", "restricted_zones_h3.json")
+WATER_MASK_JSON  = os.path.join(_ROOT, "data", "seeds", "vietnam_water_h3_res7.json")
 
 # ── Batching ──────────────────────────────────────────────────────────────────
 # Ghi vào DB khi đủ BATCH_SIZE bản ghi HOẶC hết BATCH_TIMEOUT_SECS giây
@@ -46,6 +47,20 @@ def _load_restricted_zones() -> set[str]:
         return set()
 
 RESTRICTED_ZONES: set[str] = _load_restricted_zones()
+
+
+def _load_water_cells() -> set[str]:
+    try:
+        with open(WATER_MASK_JSON, encoding="utf-8") as f:
+            data = json.load(f)
+        cells = set(data["all_cells"])
+        print(f"[config] Loaded {len(cells):,} water mask H3 cells (res {data['resolution']})")
+        return cells
+    except FileNotFoundError:
+        print(f"[config] WARNING: {WATER_MASK_JSON} not found — WATER_CELLS empty")
+        return set()
+
+WATER_CELLS: set[str] = _load_water_cells()
 
 # ── Trip Logic ────────────────────────────────────────────────────────────────
 # Nếu tàu không có tín hiệu quá TRIP_GAP_HOURS → bắt đầu chuyến đi mới
