@@ -9,6 +9,22 @@ import config
 import queries
 
 
+def _b(v) -> bool:
+    """Chuyển giá trị có thể là pandas.NA/None sang bool an toàn."""
+    try:
+        return bool(v)
+    except (TypeError, ValueError):
+        return False
+
+
+def _na(v):
+    """Chuyển NaN/NA (từ LEFT JOIN miss) sang None để dict không chứa float nan."""
+    try:
+        return None if pd.isna(v) else v
+    except (TypeError, ValueError):
+        return v
+
+
 def _arrow_end(lat: float, lon: float, heading: int) -> list[float]:
     """Tính điểm đầu mũi tên từ heading; trả về gốc nếu heading=511."""
     if heading == 511:
@@ -32,9 +48,9 @@ def prepare_vessel_data(df_raw: pd.DataFrame) -> tuple[list[dict], list[dict]]:
         h3_index = row.get("h3_index")
         h3_text = str(h3_index) if pd.notna(h3_index) and str(h3_index) else "N/A"
         status  = queries._resolve_status({
-            "is_outside_zone": bool(row.get("is_outside_zone", False)),
-            "is_violation":    bool(row.get("is_violation",    False)),
-            "is_fishing":      bool(row.get("is_fishing",      False)),
+            "is_outside_zone": _b(row.get("is_outside_zone")),
+            "is_violation":    _b(row.get("is_violation")),
+            "is_fishing":      _b(row.get("is_fishing")),
             "nav_status":      int(row.get("nav_status", 0)),
             "speed":           float(row.get("speed") or 0),
         })
@@ -62,13 +78,20 @@ def prepare_vessel_data(df_raw: pd.DataFrame) -> tuple[list[dict], list[dict]]:
             "speed":           round(float(row["speed"]), 1),
             "heading":         heading,
             "nav_status":      int(row.get("nav_status", 0)),
-            "is_fishing":      bool(row.get("is_fishing",      False)),
-            "is_violation":    bool(row.get("is_violation",    False)),
-            "is_outside_zone": bool(row.get("is_outside_zone", False)),
+            "is_fishing":      _b(row.get("is_fishing")),
+            "is_violation":    _b(row.get("is_violation")),
+            "is_outside_zone": _b(row.get("is_outside_zone")),
             "h3_index":        h3_text,
             "timestamp":       str(row["timestamp"])[:19].replace("T", " "),
             "status":          status,
             "color":           config.STATUS_COLOR[status],
+            # registry fields — _na() converts LEFT JOIN NaN miss → None
+            "vessel_class":    _na(row.get("vessel_class")),
+            "length_m":        _na(row.get("length_m")),
+            "engine_power_kw": _na(row.get("engine_power_kw")),
+            "tonnage_gt":      _na(row.get("tonnage_gt")),
+            "active_hours":    _na(row.get("active_hours")),
+            "fishing_hours":   _na(row.get("fishing_hours")),
         })
         arrow_data.append({
             "src": [display_lon, display_lat],
@@ -126,7 +149,7 @@ def prepare_vessel_trail_data(df_trail: pd.DataFrame) -> tuple[list[dict], list[
     total = max(len(df_trail) - 1, 1)
     for idx, row in enumerate(df_trail.itertuples(index=False)):
         alpha = int(45 + 140 * idx / total)
-        is_viol = bool(getattr(row, "is_violation", False)) if has_viol_col else False
+        is_viol = _b(getattr(row, "is_violation", False)) if has_viol_col else False
         if is_viol:
             any_violation = True
         base = [200, 40, 40] if is_viol else [25, 95, 170]
