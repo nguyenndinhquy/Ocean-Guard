@@ -1,7 +1,7 @@
 """Ocean Guard — AIS Vessel Monitoring Dashboard."""
 
-import html as _html
-from datetime import datetime, timezone
+import html
+import logging
 
 import pydeck as pdk
 import streamlit as st
@@ -11,27 +11,9 @@ import config
 import layers
 import queries
 from geo_layers import build_geo_boundary_layers
-from zones import build_zone_hex_df, LEGEND
+from zones import build_zone_hex_df
 
-# Ánh xạ trạng thái nội bộ (EN) ↔ nhãn hiển thị (VI)
-_STATUS_VI: dict[str, str] = {
-    "Underway":     "Hành trình",
-    "Fishing":      "Đánh cá",
-    "IUU Suspect":  "Nghi IUU",
-    "Anchored":     "Neo đậu",
-    "Outside Zone": "Ngoài vùng",
-}
-_STATUS_EN: dict[str, str] = {v: k for k, v in _STATUS_VI.items()}
-
-# Bộ lọc nhanh: nhãn hiển thị → danh sách trạng thái nội bộ (rỗng = không lọc)
-_QUICK_FILTER: dict[str, list[str]] = {
-    "Tất cả":         [],
-    "Đang di chuyển": ["Underway"],
-    "Đang đánh bắt":  ["Fishing"],
-    "Nghi vi phạm":   ["IUU Suspect"],
-    "Neo đậu":        ["Anchored"],
-    "Ngoài vùng":     ["Outside Zone"],
-}
+logger = logging.getLogger(__name__)
 
 # ── Page config ────────────────────────────────────────────────────────────────
 st.set_page_config(
@@ -43,7 +25,20 @@ st.set_page_config(
 # ── CSS ────────────────────────────────────────────────────────────────────────
 st.markdown("""
 <style>
-#MainMenu, footer, header { visibility: hidden; }
+#MainMenu, footer { visibility: hidden; }
+header[data-testid="stHeader"] {
+    background: transparent !important;
+    box-shadow: none !important;
+}
+header[data-testid="stHeader"] [data-testid="stToolbar"],
+header[data-testid="stHeader"] [data-testid="stDecoration"],
+header[data-testid="stHeader"] [data-testid="stStatusWidget"] {
+    visibility: hidden !important;
+}
+[data-testid="collapsedControl"] {
+    visibility: visible !important;
+    z-index: 1000 !important;
+}
 [data-testid="stAppViewContainer"] { background: #f5f6f8; }
 [data-testid="stMain"]             { background: #f5f6f8; }
 [data-testid="stBottom"]           { display: none !important; }
@@ -53,6 +48,7 @@ st.markdown("""
 /* ── Sidebar ── */
 section[data-testid="stSidebar"] {
     background: #ffffff !important;
+    width: 320px !important;
     min-width: 320px !important;
     max-width: 320px !important;
     border-right: 1px solid #d9dee7;
@@ -60,9 +56,22 @@ section[data-testid="stSidebar"] {
     color: #111827;
     z-index: 5;
 }
+section[data-testid="stSidebar"][aria-expanded="false"] {
+    width: 0 !important;
+    min-width: 0 !important;
+    max-width: 0 !important;
+    border-right: 0 !important;
+    box-shadow: none !important;
+}
 section[data-testid="stSidebar"] [data-testid="stSidebarContent"],
 section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {
     background: #ffffff !important;
+    width: 320px !important;
+    min-width: 320px !important;
+    max-width: 320px !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    transform: none !important;
 }
 section[data-testid="stSidebar"] > div:first-child {
     padding: 20px 18px 80px;
@@ -239,6 +248,54 @@ REGIONS: dict[str, dict] = {
     },
 }
 
+# ── Time-window options ────────────────────────────────────────────────────────
+_TIME_WINDOW_MINUTES: dict[str, int] = {
+    "Last 5 minutes":  5,
+    "Last 30 minutes": 30,
+    "Last 1 hour":     60,
+    "Last 24 hours":   1440,
+}
+
+# Maps sidebar status-filter label → internal vessel status list used for filtering
+_STATUS_FILTER_MAP: dict[str, list[str]] = {
+    "All":       [],
+    "Active":    ["Underway"],
+    "Fishing":   ["Fishing"],
+    "Violation": ["IUU Suspect"],
+}
+
+
+def init_session_state() -> None:
+    """Initialise all session-state keys exactly once per browser session."""
+    defaults: dict = {
+        "time_window":      "Last 1 hour",
+        "status_filter":    "All",
+        "search_mmsi":      None,
+        "selected_mmsi":    None,
+        "layer_vessels":    True,
+        "layer_h3":         True,
+        "layer_boundaries": True,
+        "layer_restricted": True,
+        "layer_track":      False,
+        "track_data":       None,
+        # internal / map state
+        "view_override":    None,
+        "_vs":              None,
+        "_request_track":   False,
+    }
+    for key, value in defaults.items():
+        if key not in st.session_state:
+            st.session_state[key] = value
+
+    # Migrate pre-refactor key name so existing browser sessions don't break
+    if "sel_mmsi" in st.session_state:
+        st.session_state.setdefault("selected_mmsi", st.session_state.pop("sel_mmsi"))
+    for _obsolete in ("quick_filter", "mmsi_text", "map_region"):
+        st.session_state.pop(_obsolete, None)
+
+
+init_session_state()
+
 # ── Auto-refresh ───────────────────────────────────────────────────────────────
 st_autorefresh(interval=config.AUTO_REFRESH_MS, key="ais_refresh")
 
@@ -262,468 +319,231 @@ vessels_all, arrow_data_all = (
     layers.prepare_vessel_data(df_raw) if not df_raw.empty else ([], [])
 )
 
-# ── Fleet summary (unfiltered) ─────────────────────────────────────────────────
-total_v    = len(vessels_all)
-fishing_v  = sum(1 for v in vessels_all if v["status"] == "Fishing")
-iuu_v      = sum(1 for v in vessels_all if v["status"] == "IUU Suspect")
-anchored_v = sum(1 for v in vessels_all if v["status"] == "Anchored")
-underway_v = sum(1 for v in vessels_all if v["status"] == "Underway")
-outside_v  = sum(1 for v in vessels_all if v["status"] == "Outside Zone")
-# Tàu đang có tốc độ (speed > 0.3 kn), bao gồm cả đánh bắt đang di chuyển
-active_v   = sum(1 for v in vessels_all if v["speed"] > 0.3)
+# ── Sidebar ────────────────────────────────────────────────────────────────────
+def render_sidebar(
+    fleet_summary: dict,
+    vessels_all: list[dict],
+    sel_vessel_data: dict | None,
+) -> None:
+    """Render the sidebar with 5 sections. Writes to st.session_state only — no DuckDB calls."""
+
+    # ── Section 1: LIVE OVERVIEW ──────────────────────────────────────────────
+    with st.sidebar.expander("LIVE OVERVIEW", expanded=True):
+        col1, col2 = st.columns(2)
+        col1.metric("Total vessels",     fleet_summary["total"])
+        col2.metric("Active vessels",    fleet_summary["active"])
+        col3, col4 = st.columns(2)
+        col3.metric("Fishing vessels",   fleet_summary["fishing"])
+        col4.metric("Violation vessels", fleet_summary["violation"])
+        if fleet_summary["last_updated"]:
+            st.caption(f"Last updated: {fleet_summary['last_updated']}")
+
+    # ── Section 2: FILTERS ────────────────────────────────────────────────────
+    with st.sidebar.expander("FILTERS", expanded=True):
+        st.radio(
+            "Vessel Status",
+            ["All", "Active", "Fishing", "Violation"],
+            key="status_filter",
+        )
+        st.selectbox(
+            "Time Window",
+            list(_TIME_WINDOW_MINUTES.keys()),
+            key="time_window",
+        )
+        if st.button("🔄 Refresh", key="btn_refresh", use_container_width=True):
+            st.rerun()
+
+    # ── Section 3: SEARCH ─────────────────────────────────────────────────────
+    with st.sidebar.expander("SEARCH", expanded=True):
+        searched = st.number_input(
+            "Search by MMSI",
+            min_value=574_000_000,
+            max_value=574_999_999,
+            step=1,
+            value=None,
+            key="_mmsi_widget",
+            placeholder="574000000",
+        )
+        col_go, col_clear = st.columns(2)
+        with col_go:
+            if st.button("Search", key="btn_mmsi_search", use_container_width=True):
+                if searched is not None:
+                    mmsi_int = int(searched)
+                    found = next((v for v in vessels_all if v["mmsi"] == mmsi_int), None)
+                    if found:
+                        st.session_state["search_mmsi"]  = mmsi_int
+                        st.session_state["selected_mmsi"] = mmsi_int
+                        st.session_state["view_override"] = {
+                            "lat": found["lat"], "lon": found["lon"], "zoom": 11,
+                        }
+                    else:
+                        st.toast(f"MMSI {mmsi_int} not found", icon="⚠️")
+        with col_clear:
+            if st.button("✕ Clear", key="btn_mmsi_clear", use_container_width=True):
+                st.session_state["search_mmsi"]   = None
+                st.session_state["selected_mmsi"] = None
+
+    # ── Section 4: MAP LAYERS ─────────────────────────────────────────────────
+    with st.sidebar.expander("MAP LAYERS", expanded=False):
+        st.checkbox("Vessel markers",      key="layer_vessels")
+        st.checkbox("H3 density heatmap",  key="layer_h3")
+        st.checkbox("Maritime boundaries", key="layer_boundaries")
+        st.checkbox("Restricted zones",    key="layer_restricted")
+
+        no_vessel_selected = st.session_state.get("selected_mmsi") is None
+        st.checkbox(
+            "Selected vessel track",
+            key="layer_track",
+            disabled=no_vessel_selected,
+        )
+        if no_vessel_selected:
+            st.caption("Select a vessel first")
+
+    # ── Section 5: SELECTED VESSEL ────────────────────────────────────────────
+    with st.sidebar.expander("SELECTED VESSEL", expanded=sel_vessel_data is not None):
+        if sel_vessel_data is None:
+            st.info("Click a vessel on the map to view details")
+        else:
+            v = sel_vessel_data
+            status  = queries._resolve_status(v)
+            hex_c   = config.STATUS_HEX.get(status, "#111827")
+            bg_c    = config.STATUS_BG.get(status, "#f0f1f3")
+
+            def _fmt_reg(val, unit: str = "", precision: int = 1) -> str:
+                if val is None:
+                    return "N/A"
+                try:
+                    f = float(val)
+                    import math
+                    return "N/A" if math.isnan(f) else f"{f:.{precision}f}{unit}"
+                except (TypeError, ValueError):
+                    return "N/A"
+
+            reg_rows = ""
+            if v.get("vessel_class"):
+                reg_rows = (
+                    f"<div class='og-row'><span class='og-row-label'>Type</span>"
+                    f"<span class='og-row-value'>{html.escape(str(v['vessel_class']))}</span></div>"
+                    f"<div class='og-row'><span class='og-row-label'>Length</span>"
+                    f"<span class='og-row-value'>{_fmt_reg(v.get('length_m'), ' m')}</span></div>"
+                    f"<div class='og-row'><span class='og-row-label'>Engine</span>"
+                    f"<span class='og-row-value'>{_fmt_reg(v.get('engine_power_kw'), ' kW', 0)}</span></div>"
+                    f"<div class='og-row'><span class='og-row-label'>Tonnage</span>"
+                    f"<span class='og-row-value'>{_fmt_reg(v.get('tonnage_gt'), ' GT', 0)}</span></div>"
+                    f"<div class='og-row'><span class='og-row-label'>Active hrs</span>"
+                    f"<span class='og-row-value'>{_fmt_reg(v.get('active_hours'), ' h', 0)}</span></div>"
+                    f"<div class='og-row'><span class='og-row-label'>Fishing hrs</span>"
+                    f"<span class='og-row-value'>{_fmt_reg(v.get('fishing_hours'), ' h', 0)}</span></div>"
+                )
+
+            st.markdown(
+                f"<div class='og-card'>"
+                f"<div class='og-card-mmsi'>MMSI {v['mmsi']}</div>"
+                f"<div class='og-row'><span class='og-row-label'>Speed</span>"
+                f"<span class='og-row-value'>{v['speed']} kn</span></div>"
+                f"<div class='og-row'><span class='og-row-label'>Nav status</span>"
+                f"<span class='og-row-value'>{v['nav_status']}</span></div>"
+                f"<div class='og-row'><span class='og-row-label'>H3 index</span>"
+                f"<span class='og-row-value' style='font-size:10px;'>{v['h3_index']}</span></div>"
+                f"<div class='og-row'><span class='og-row-label'>Violation</span>"
+                f"<span class='og-row-value'>"
+                f"{'Yes' if v.get('is_violation') else 'None'}"
+                f"</span></div>"
+                f"<div class='og-row'><span class='og-row-label'>Last seen</span>"
+                f"<span class='og-row-value' style='font-size:10px;'>{v['timestamp']}</span></div>"
+                f"{reg_rows}"
+                f"<div class='og-status-badge' style='color:{hex_c};background:{bg_c};'>"
+                f"{status}</div>"
+                f"</div>",
+                unsafe_allow_html=True,
+            )
+
+            col_track, col_cls = st.columns(2)
+            with col_track:
+                if st.button(
+                    "🗺 Show track",
+                    key="btn_show_track",
+                    use_container_width=True,
+                ):
+                    # Deferred: actual query runs in the main body after this returns
+                    st.session_state["_request_track"] = True
+                    st.rerun()
+            with col_cls:
+                if st.button(
+                    "✕ Clear selection",
+                    key="btn_clear_sel",
+                    use_container_width=True,
+                ):
+                    st.session_state["selected_mmsi"] = None
+                    st.session_state["layer_track"]   = False
+                    st.session_state["track_data"]    = None
+                    st.rerun()
 
 
-def _parse_ts(ts_str: str) -> datetime | None:
-    try:
-        return datetime.strptime(ts_str, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
-    except Exception:
-        return None
+# ── Live data queries (upstream of sidebar so metrics are ready) ───────────────
+_tw_minutes: int = _TIME_WINDOW_MINUTES.get(
+    st.session_state.get("time_window", "Last 1 hour"), 60
+)
+fleet_summary: dict = queries.load_fleet_summary(_tw_minutes)
 
-
-# Tàu mất tín hiệu: timestamp cũ hơn MAX timestamp trong fleet ≥ 10 phút
-_fleet_ts = [dt for v in vessels_all if (dt := _parse_ts(v["timestamp"])) is not None]
-_max_ts    = max(_fleet_ts) if _fleet_ts else None
-stale_v    = (
-    sum(
-        1 for v in vessels_all
-        if (dt := _parse_ts(v["timestamp"])) is not None
-        and (_max_ts - dt).total_seconds() > 600
-    )
-    if _max_ts else 0
+# ── Resolve selected vessel from in-memory list ────────────────────────────────
+_sel_mmsi: int | None = st.session_state.get("selected_mmsi")
+sel_vessel_data: dict | None = next(
+    (v for v in vessels_all if v["mmsi"] == _sel_mmsi), None
 )
 
-# ── Render helpers ─────────────────────────────────────────────────────────────
-def _render_fleet_summary() -> None:
-    """Thẻ tình trạng theo dõi: 5 chỉ số nghiệp vụ chính."""
-    rows = [
-        ("Tàu đang theo dõi",       total_v,   "#111827", "#f0f1f3"),
-        ("Đang di chuyển",          active_v,  config.STATUS_HEX["Underway"],     config.STATUS_BG["Underway"]),
-        ("Đang đánh bắt",           fishing_v, config.STATUS_HEX["Fishing"],      config.STATUS_BG["Fishing"]),
-        ("Nghi vấn / vi phạm",      iuu_v,     config.STATUS_HEX["IUU Suspect"],  config.STATUS_BG["IUU Suspect"]),
-        ("Ngoài vùng giám sát",     outside_v, config.STATUS_HEX["Outside Zone"], config.STATUS_BG["Outside Zone"]),
-        ("Mất tín hiệu (>10 phút)", stale_v,   "#9ca3af",                         "#f5f5f6"),
-    ]
-    html_rows = ""
-    for label, count, color, _bg in rows:
-        weight = "800" if count > 0 else "500"
-        html_rows += (
-            f"<div class='og-row'>"
-            f"<span class='og-row-label'>{label}</span>"
-            f"<span style='font-size:14px;font-weight:{weight};color:{color};'>{count}</span>"
-            f"</div>"
-        )
-    st.markdown(f"<div class='og-card'>{html_rows}</div>", unsafe_allow_html=True)
+# ── Deferred track load (triggered by "Show track" button in Section 5) ────────
+if st.session_state.pop("_request_track", False) and _sel_mmsi:
+    _df_trail = queries.load_vessel_trail(_sel_mmsi, limit=300)
+    st.session_state["track_data"]  = _df_trail
+    st.session_state["layer_track"] = True
 
+# ── Render sidebar ─────────────────────────────────────────────────────────────
+render_sidebar(fleet_summary, vessels_all, sel_vessel_data)
 
-def _render_alert_center(df_viol) -> None:
-    if df_viol.empty:
-        st.markdown(
-            "<div style='font-size:11px;color:#b8bcc8;'>Không có vi phạm</div>",
-            unsafe_allow_html=True,
-        )
-        return
-    rows_html = ""
-    for _, vrow in df_viol.iterrows():
-        spd = round(float(vrow.get("speed", 0)), 1)
-        rows_html += (
-            f"<div class='og-violation-item'>"
-            f"<span style='color:#C41C1C;font-size:13px;'>●</span>"
-            f"<span style='font-weight:600;color:#0d1117;'>{int(vrow['mmsi'])}</span>"
-            f"<span style='color:#8a8f9e;margin-left:auto;'>{spd} kn</span>"
-            f"</div>"
-        )
-    st.markdown(f"<div>{rows_html}</div>", unsafe_allow_html=True)
+# ── Apply status filter ────────────────────────────────────────────────────────
+_status_filter: list[str] = _STATUS_FILTER_MAP.get(
+    st.session_state.get("status_filter", "All"), []
+)
 
-
-def _render_outside_zone_center(df_outside) -> None:
-    if df_outside.empty:
-        st.markdown(
-            "<div style='font-size:11px;color:#b8bcc8;'>Không có tàu ngoài vùng</div>",
-            unsafe_allow_html=True,
-        )
-        return
-    rows_html = ""
-    for _, vrow in df_outside.iterrows():
-        spd  = round(float(vrow.get("speed", 0)), 1)
-        lat  = round(float(vrow.get("lat",   0)), 4)
-        lon  = round(float(vrow.get("lon",   0)), 4)
-        ts   = str(vrow.get("timestamp", ""))[:16]
-        rows_html += (
-            f"<div class='og-violation-item'>"
-            f"<span style='color:#9550D6;font-size:13px;'>●</span>"
-            f"<span style='font-weight:600;color:#0d1117;'>{int(vrow['mmsi'])}</span>"
-            f"<span style='color:#8a8f9e;font-size:10px;margin-left:4px;'>"
-            f"{lat},{lon}</span>"
-            f"<span style='color:#8a8f9e;margin-left:auto;'>{spd} kn</span>"
-            f"</div>"
-            f"<div style='font-size:10px;color:#b0b4be;padding:0 0 4px 20px;'>{ts}</div>"
-        )
-    st.markdown(f"<div>{rows_html}</div>", unsafe_allow_html=True)
-
-
-def _render_vessel_detail(sel_vessel: dict | None) -> None:
-    if not sel_vessel:
-        st.markdown(
-            "<div style='font-size:12px;color:#b8bcc8;line-height:1.6;'>"
-            "Nhấn vào tàu trên bản đồ<br>để xem chi tiết."
-            "</div>",
-            unsafe_allow_html=True,
-        )
-        return
-
-    hex_c  = config.STATUS_HEX[sel_vessel["status"]]
-    bg_c   = config.STATUS_BG[sel_vessel["status"]]
-    nav_labels = {0: "Hành trình", 1: "Neo đậu", 5: "Cập bến", 7: "Đánh cá"}
-    nav_text   = nav_labels.get(sel_vessel["nav_status"], str(sel_vessel["nav_status"]))
-    hdg_text   = f"{sel_vessel['heading']}°" if sel_vessel["heading"] != 511 else "N/A"
-
-    ts_safe  = _html.escape(sel_vessel["timestamp"])
-    h3_safe  = _html.escape(sel_vessel["h3_index"])
-
-    trip_info = queries.load_vessel_trip(sel_vessel["mmsi"])
-    trip_row  = (
-        f"<div class='og-row'>"
-        f"<span class='og-row-label'>Chuyến đi</span>"
-        f"<span class='og-row-value' style='font-size:10px;'>{_html.escape(str(trip_info['trip_id']))}</span></div>"
-        f"<div class='og-row'>"
-        f"<span class='og-row-label'>Số điểm</span>"
-        f"<span class='og-row-value'>{int(trip_info['points'])}</span></div>"
-        if trip_info else ""
-    )
-
-    status_vi = _STATUS_VI.get(sel_vessel["status"], sel_vessel["status"])
-
-    st.markdown(
-        f"<div class='og-card'>"
-        f"<div class='og-card-mmsi'>MMSI {int(sel_vessel['mmsi'])}</div>"
-        f"<div class='og-row'><span class='og-row-label'>Tốc độ</span>"
-        f"<span class='og-row-value'>{sel_vessel['speed']} kn</span></div>"
-        f"<div class='og-row'><span class='og-row-label'>Hướng đi</span>"
-        f"<span class='og-row-value'>{hdg_text}</span></div>"
-        f"<div class='og-row'><span class='og-row-label'>Trạng thái</span>"
-        f"<span class='og-row-value'>{nav_text}</span></div>"
-        f"<div class='og-row'><span class='og-row-label'>Cập nhật cuối</span>"
-        f"<span class='og-row-value'>{ts_safe}</span></div>"
-        f"<div class='og-row'><span class='og-row-label'>Ô H3</span>"
-        f"<span class='og-row-value' style='font-size:10px;'>{h3_safe}</span></div>"
-        f"{trip_row}"
-        f"<div class='og-status-badge' style='color:{hex_c};background:{bg_c};'>"
-        f"{status_vi}</div>"
-        f"</div>",
-        unsafe_allow_html=True,
-    )
-
-
-def _render_analytics() -> None:
-    st.markdown("<div class='og-label'>Phân tích đội tàu</div>", unsafe_allow_html=True)
-    if total_v == 0:
-        st.markdown(
-            "<div style='font-size:11px;color:#b8bcc8;'>Không có dữ liệu</div>",
-            unsafe_allow_html=True,
-        )
-        return
-
-    breakdown = [
-        ("Hành trình",  underway_v, config.STATUS_HEX["Underway"]),
-        ("Đánh cá",     fishing_v,  config.STATUS_HEX["Fishing"]),
-        ("Nghi IUU",    iuu_v,      config.STATUS_HEX["IUU Suspect"]),
-        ("Neo đậu",     anchored_v, config.STATUS_HEX["Anchored"]),
-        ("Ngoài vùng",  outside_v,  config.STATUS_HEX["Outside Zone"]),
-    ]
-    bars_html = ""
-    for label, count, color in breakdown:
-        if count == 0:
-            continue
-        pct = int(100 * count / total_v)
-        bars_html += (
-            f"<div style='margin-bottom:6px;'>"
-            f"<div style='display:flex;justify-content:space-between;"
-            f"font-size:11px;margin-bottom:2px;'>"
-            f"<span style='color:#3d4148;'>{label}</span>"
-            f"<span style='color:#8a8f9e;'>{count} ({pct}%)</span></div>"
-            f"<div style='background:#eeeff1;border-radius:3px;height:4px;'>"
-            f"<div style='width:{pct}%;background:{color};"
-            f"height:4px;border-radius:3px;'></div></div></div>"
-        )
-    st.markdown(bars_html, unsafe_allow_html=True)
-
-    # Top active vessels by speed (fishing + IUU)
-    active = sorted(
-        [v for v in vessels_all if v["status"] in ("Fishing", "IUU Suspect")],
-        key=lambda x: x["speed"],
-        reverse=True,
-    )[:5]
-    if active:
-        st.markdown("<div class='og-divider'></div>", unsafe_allow_html=True)
-        st.markdown("<div class='og-label'>Tàu tốc độ cao</div>", unsafe_allow_html=True)
-        rows_html = ""
-        for v in active:
-            status_color = config.STATUS_HEX[v["status"]]
-            rows_html += (
-                f"<div class='og-row'>"
-                f"<span style='color:#0d1117;font-weight:500;font-size:11px;'>{v['mmsi']}</span>"
-                f"<span style='color:{status_color};font-weight:600;font-size:11px;'>"
-                f"{v['speed']} kn</span></div>"
-            )
-        st.markdown(f"<div class='og-card'>{rows_html}</div>", unsafe_allow_html=True)
-
-
-def _render_system_status() -> None:
-    db = queries.load_db_status()
-
-    if not db["exists"]:
-        st.markdown(
-            "<div style='font-size:11px;color:#C41C1C;background:#FCEAEA;"
-            "padding:7px 9px;border-radius:6px;border:1px solid #f0b4b4;'>"
-            "⚠ Không tìm thấy cơ sở dữ liệu.<br>Khởi động <code>processor-py</code> trước."
-            "</div>",
-            unsafe_allow_html=True,
-        )
-        return
-
-    if db["last_update"] is None:
-        st.markdown(
-            "<div style='font-size:11px;color:#92400e;background:#fffbeb;"
-            "padding:7px 9px;border-radius:6px;border:1px solid #fcd34d;'>"
-            "⚠ CSDL tồn tại nhưng rỗng.<br>Kiểm tra pipeline xử lý."
-            "</div>",
-            unsafe_allow_html=True,
-        )
-    else:
-        st.markdown(
-            f"<div class='og-card'>"
-            f"<div class='og-row'><span class='og-row-label'>Trạng thái</span>"
-            f"<span class='og-row-value' style='color:#16a34a;'>● Hoạt động</span></div>"
-            f"<div class='og-row'><span class='og-row-label'>Bản ghi</span>"
-            f"<span class='og-row-value'>{db['record_count']:,}</span></div>"
-            f"<div class='og-row'><span class='og-row-label'>Dung lượng</span>"
-            f"<span class='og-row-value'>{db['size_mb']} MB</span></div>"
-            f"<div class='og-row'><span class='og-row-label'>Ghi cuối</span>"
-            f"<span class='og-row-value' style='font-size:10px;'>{db['last_update']}</span></div>"
-            f"</div>",
-            unsafe_allow_html=True,
-        )
-
-    st.markdown(
-        f"<div style='font-size:10px;color:#c0c4cc;margin-top:8px;'>"
-        f"Tự làm mới · {config.AUTO_REFRESH_MS // 1000}s · ITU-R M.1371"
-        f"</div>",
-        unsafe_allow_html=True,
-    )
-
-
-def _on_region_change() -> None:
-    """Xoá view_override khi người dùng chọn vùng mới."""
-    st.session_state.pop("view_override", None)
-
-
-# ── Sidebar ────────────────────────────────────────────────────────────────────
-with st.sidebar:
-
-    # ── Nhận dạng hệ thống ───────────────────────────────────────────────────
-    iuu_badge = (
-        f"<span style='display:inline-block;margin-left:6px;background:#FCEAEA;"
-        f"color:#C41C1C;font-size:10px;font-weight:700;padding:1px 6px;"
-        f"border-radius:8px;border:1px solid #f0b4b4;vertical-align:middle;'>"
-        f"{iuu_v} nghi vi phạm</span>"
-        if iuu_v else ""
-    )
-    outside_badge = (
-        f"<span style='display:inline-block;margin-left:4px;background:#F3EEFA;"
-        f"color:#9550D6;font-size:10px;font-weight:700;padding:1px 6px;"
-        f"border-radius:8px;border:1px solid #d9b8f5;vertical-align:middle;'>"
-        f"{outside_v} ngoài vùng</span>"
-        if outside_v else ""
-    )
-    st.markdown(
-        "<div style='display:flex;align-items:center;gap:8px;margin-bottom:4px;'>"
-        "<span style='font-size:20px;'>⚓</span>"
-        "<div style='flex:1;'>"
-        "<div style='font-size:15px;font-weight:600;color:#0d1117;letter-spacing:-0.2px;'>"
-        f"Ocean Guard{iuu_badge}{outside_badge}</div>"
-        "<div style='font-size:10px;color:#a0a4ae;margin-top:1px;'>Giám sát tàu biển AIS</div>"
-        "</div></div>",
-        unsafe_allow_html=True,
-    )
-    st.markdown("<div class='og-divider'></div>", unsafe_allow_html=True)
-
-    # ── Tình trạng theo dõi (luôn hiển thị) ──────────────────────────────────
-    st.markdown("<div class='og-label'>Tình trạng theo dõi</div>", unsafe_allow_html=True)
-    _render_fleet_summary()
-    st.markdown("<div class='og-divider'></div>", unsafe_allow_html=True)
-
-    # ── Bộ lọc nhanh (luôn hiển thị) ─────────────────────────────────────────
-    st.markdown("<div class='og-label'>Bộ lọc nhanh</div>", unsafe_allow_html=True)
-    _qf_choice = st.radio(
-        "Lọc nhanh",
-        list(_QUICK_FILTER.keys()),
-        index=0,
-        label_visibility="collapsed",
-        key="quick_filter",
-        horizontal=False,
-    )
-    status_filter: list[str] = _QUICK_FILTER[_qf_choice]
-    _shown_count = len([
-        v for v in vessels_all
-        if not status_filter or v["status"] in status_filter
-    ])
-    if status_filter:
-        st.markdown(
-            f"<div style='font-size:10px;color:#a0a4ae;margin:-2px 0 4px 2px;'>"
-            f"Hiển thị {_shown_count} / {total_v} tàu</div>",
-            unsafe_allow_html=True,
-        )
-    st.markdown("<div class='og-divider'></div>", unsafe_allow_html=True)
-
-    # ── Tìm tàu theo MMSI (luôn hiển thị) ────────────────────────────────────
-    st.markdown("<div class='og-label'>Tìm tàu theo MMSI</div>", unsafe_allow_html=True)
-    with st.form("mmsi_search", clear_on_submit=False):
-        col_in, col_btn = st.columns([3, 1])
-        with col_in:
-            search_input = st.text_input(
-                "MMSI", placeholder="574012345",
-                label_visibility="collapsed", key="mmsi_text",
-            )
-        with col_btn:
-            go = st.form_submit_button("Tìm", use_container_width=True)
-
-    # ── Xử lý tìm kiếm MMSI trước khi render các panel phụ thuộc ─────────────
-    if go and search_input:
-        try:
-            mmsi_int = int(search_input.strip())
-            found    = next((v for v in vessels_all if v["mmsi"] == mmsi_int), None)
-            if found:
-                st.session_state["sel_mmsi"]      = mmsi_int
-                st.session_state["view_override"] = {
-                    "lat": found["lat"], "lon": found["lon"], "zoom": 11,
-                }
-            else:
-                st.toast(f"MMSI {mmsi_int} không tìm thấy", icon="⚠️")
-        except ValueError:
-            st.toast("MMSI không hợp lệ — chỉ nhập số", icon="⚠️")
-
-    st.markdown("<div class='og-divider'></div>", unsafe_allow_html=True)
-
-    # ── Cảnh báo vi phạm ─────────────────────────────────────────────────────
-    df_violations = queries.load_active_violations()
-    alert_label   = (
-        f"Cảnh báo vi phạm ({len(df_violations)})"
-        if not df_violations.empty else "Cảnh báo vi phạm"
-    )
-    with st.expander(alert_label, expanded=bool(iuu_v)):
-        _render_alert_center(df_violations)
-
-    # ── Tàu ngoài vùng giám sát ───────────────────────────────────────────────
-    df_outside     = queries.load_outside_zone_vessels()
-    outside_label  = (
-        f"Tàu ngoài vùng ({len(df_outside)})"
-        if not df_outside.empty else "Tàu ngoài vùng"
-    )
-    with st.expander(outside_label, expanded=bool(outside_v)):
-        _render_outside_zone_center(df_outside)
-
-    # ── Lớp bản đồ & Khu vực ─────────────────────────────────────────────────
-    with st.expander("Lớp bản đồ & Khu vực", expanded=False):
-        show_zones      = st.toggle("Vùng biển (H3)",             value=True)
-        show_eez        = st.toggle("Ranh giới EEZ (200 hải lý)", value=True)
-        show_heading    = st.toggle("Mũi tên hướng đi",           value=True)
-        show_h3         = st.toggle("Mật độ đánh cá (H3)",        value=False)
-        show_restricted = st.toggle("Vùng cấm (H3 xấp xỉ)",      value=False)
-        show_trail      = st.toggle("Vệt di chuyển tàu",          value=True)
-        if show_restricted:
-            st.markdown(
-                "<div style='font-size:11px;color:#6b7280;margin:-2px 0 4px 2px;line-height:1.45;'>"
-                "Ranh giới là ô H3 xấp xỉ, không phải đường viền mượt."
-                "</div>",
-                unsafe_allow_html=True,
-            )
-
-        st.markdown("<div class='og-divider'></div>", unsafe_allow_html=True)
-        st.markdown("<div class='og-label'>Chuyển đến vùng</div>", unsafe_allow_html=True)
-        region_name = st.selectbox(
-            "region",
-            list(REGIONS.keys()),
-            index=0,
-            label_visibility="collapsed",
-            key="map_region",
-            on_change=_on_region_change,
-        )
-        _rdesc = REGIONS[region_name].get("desc", "")
-        if _rdesc:
-            st.markdown(
-                f"<div style='font-size:10px;color:#a0a4ae;margin:-2px 0 6px 2px;"
-                f"line-height:1.5;'>{_rdesc}</div>",
-                unsafe_allow_html=True,
-            )
-
-        if show_zones:
-            st.markdown("<div class='og-divider'></div>", unsafe_allow_html=True)
-            st.markdown("<div class='og-label'>Chú giải vùng biển</div>", unsafe_allow_html=True)
-            legend_html = ""
-            for _, meta in LEGEND.items():
-                legend_html += (
-                    f"<div style='display:flex;align-items:flex-start;gap:8px;"
-                    f"padding:3px 0;font-size:11px;'>"
-                    f"<div style='width:10px;height:10px;border-radius:2px;margin-top:2px;"
-                    f"flex-shrink:0;background:{meta['color']};'></div>"
-                    f"<span style='color:#3d4148;line-height:1.4;'>{meta['label']}</span>"
-                    f"</div>"
-                )
-            if show_restricted and config.RESTRICTED_ZONES:
-                legend_html += (
-                    "<div style='display:flex;align-items:flex-start;gap:8px;"
-                    "padding:3px 0;font-size:11px;'>"
-                    "<div style='width:10px;height:10px;border-radius:2px;margin-top:2px;"
-                    "flex-shrink:0;background:#DC2828;opacity:0.55;'></div>"
-                    "<span style='color:#3d4148;line-height:1.4;'>Vùng cấm (ô H3)</span>"
-                    "</div>"
-                )
-            st.markdown(legend_html, unsafe_allow_html=True)
-
-    # ── Chi tiết tàu ─────────────────────────────────────────────────────────
-    sel_mmsi   = st.session_state.get("sel_mmsi")
-    sel_vessel = next((v for v in vessels_all if v["mmsi"] == sel_mmsi), None)
-    with st.expander("Chi tiết tàu", expanded=bool(sel_vessel)):
-        _render_vessel_detail(sel_vessel)
-
-    # ── Thống kê ─────────────────────────────────────────────────────────────
-    with st.expander("Thống kê", expanded=False):
-        _render_analytics()
-
-    # ── Trạng thái hệ thống ───────────────────────────────────────────────────
-    with st.expander("Trạng thái hệ thống", expanded=False):
-        _render_system_status()
-
-# ── Apply status filter ───────────────────────────────────────────────────────
-if status_filter:
-    filtered_pairs = [
+if _status_filter:
+    _filtered = [
         (v, a) for v, a in zip(vessels_all, arrow_data_all)
-        if v["status"] in status_filter
+        if v["status"] in _status_filter
     ]
-    vessels    = [v for v, _ in filtered_pairs]
-    arrow_data = [a for _, a in filtered_pairs]
+    vessels    = [v for v, _ in _filtered]
+    arrow_data = [a for _, a in _filtered]
 else:
     vessels    = vessels_all
     arrow_data = arrow_data_all
 
 # When a vessel is filtered out its dot is gone — suppress ring and trail too.
 sel_vessel_on_map = (
-    sel_vessel
-    if sel_vessel and (not status_filter or sel_vessel["status"] in status_filter)
+    sel_vessel_data
+    if sel_vessel_data and (
+        not _status_filter or sel_vessel_data["status"] in _status_filter
+    )
     else None
 )
 
 # ── Trail for selected vessel ─────────────────────────────────────────────────
+# Track data is populated by "Show track" button (deferred load above).
 trail_path:   list[dict] = []
 trail_points: list[dict] = []
-if sel_vessel_on_map and show_trail:
-    df_trail = queries.load_vessel_trail(sel_vessel_on_map["mmsi"], limit=300)
-    trail_path, trail_points = layers.prepare_vessel_trail_data(df_trail)
+_track_df = st.session_state.get("track_data")
+if (
+    st.session_state.get("layer_track")
+    and _track_df is not None
+    and not _track_df.empty
+):
+    trail_path, trail_points = layers.prepare_vessel_trail_data(_track_df)
 
 # ── Build map layers ──────────────────────────────────────────────────────────
 map_layers: list = []
 
-if show_zones and zone_hexes:
+_show_boundaries = st.session_state.get("layer_boundaries", True)
+
+if _show_boundaries and zone_hexes:
     map_layers.append(pdk.Layer(
         "H3HexagonLayer",
         id="fishing_grounds",
@@ -739,7 +559,7 @@ if show_zones and zone_hexes:
         pickable=False,
     ))
 
-if show_restricted:
+if st.session_state.get("layer_restricted", True):
     lyr = layers.build_restricted_zones_layer(config.RESTRICTED_ZONES)
     if lyr:
         map_layers.append(lyr)
@@ -754,32 +574,38 @@ if trail_points:
     if lyr:
         map_layers.append(lyr)
 
-if vessels:
+if st.session_state.get("layer_vessels", True) and vessels:
     map_layers.append(layers.build_vessel_layer(vessels))
 
 if sel_vessel_on_map:
     map_layers.append(layers.build_selected_ring(sel_vessel_on_map))
 
-if show_eez and eez_paths:
+if _show_boundaries and eez_paths:
     map_layers.append(layers.build_eez_layer(eez_paths))
 
-if show_heading and arrow_data:
+if arrow_data:
     map_layers.append(layers.build_heading_layer(arrow_data))
 
-if show_h3 and not df_raw.empty:
+if st.session_state.get("layer_h3", True) and not df_raw.empty:
     lyr = layers.build_h3_density_layer(df_raw)
     if lyr:
         map_layers.append(lyr)
 
-# ── Resolve view state (MMSI search overrides region selector) ────────────────
-view_override = st.session_state.get("view_override")
-if view_override:
-    view_lat, view_lon, view_zoom = (
-        view_override["lat"], view_override["lon"], view_override["zoom"]
-    )
+# ── Resolve view state ─────────────────────────────────────────────────────────
+# Priority: MMSI search override → cached pan/zoom → region default.
+# Caching in session_state preserves map position across auto-refreshes.
+_view_override = st.session_state.get("view_override")
+if _view_override:
+    view_lat  = _view_override["lat"]
+    view_lon  = _view_override["lon"]
+    view_zoom = _view_override["zoom"]
+    st.session_state["_vs"] = (view_lat, view_lon, view_zoom)
+elif st.session_state.get("_vs"):
+    view_lat, view_lon, view_zoom = st.session_state["_vs"]
 else:
-    _v = REGIONS[region_name]
-    view_lat, view_lon, view_zoom = _v["lat"], _v["lon"], _v["zoom"]
+    _default = REGIONS["Biển Đông (toàn cảnh)"]
+    view_lat, view_lon, view_zoom = _default["lat"], _default["lon"], _default["zoom"]
+    st.session_state["_vs"] = (view_lat, view_lon, view_zoom)
 
 # ── Deck ──────────────────────────────────────────────────────────────────────
 deck = pdk.Deck(
@@ -825,7 +651,9 @@ sel_objects = chart.selection.objects if chart and chart.selection else {}
 hits = sel_objects.get("vessels", [])
 if hits:
     clicked_mmsi = hits[0].get("mmsi")
-    if st.session_state.get("sel_mmsi") != clicked_mmsi:
-        st.session_state["sel_mmsi"] = clicked_mmsi
+    if st.session_state.get("selected_mmsi") != clicked_mmsi:
+        st.session_state["selected_mmsi"] = clicked_mmsi
+        st.session_state["layer_track"]   = False
+        st.session_state["track_data"]    = None
         st.session_state.pop("view_override", None)
         st.rerun()

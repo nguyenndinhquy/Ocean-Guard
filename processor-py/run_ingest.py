@@ -17,6 +17,7 @@ import config
 from storage import DuckDBWriter
 from transformer import VmsTransformer
 from ingestor import TcpIngestor
+from init_vessels_registry import ensure_vessels_registry
 
 
 def main() -> None:
@@ -28,6 +29,7 @@ def main() -> None:
     print(f"[WATER] Mask    : {len(config.WATER_CELLS)} water H3 cells")
 
     writer      = DuckDBWriter(config.DB_PATH)
+    ensure_vessels_registry()
     transformer = VmsTransformer(config.RESTRICTED_ZONES, config.WATER_CELLS)
     ingestor    = TcpIngestor(transformer, writer)
 

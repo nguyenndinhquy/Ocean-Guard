@@ -17,21 +17,25 @@ def _connect() -> duckdb.DuckDBPyConnection:
 
 
 def load_latest_vessels() -> pd.DataFrame:
-    """Vị trí mới nhất của mỗi tàu (ROW_NUMBER OVER mmsi)."""
+    """Vị trí mới nhất của mỗi tàu (ROW_NUMBER OVER mmsi), JOIN thêm vessels_registry."""
     if not os.path.exists(config.DB_PATH):
         return pd.DataFrame()
     for _ in range(_MAX_RETRIES):
         try:
             conn = _connect()
             df = conn.execute("""
-                SELECT mmsi, lat, lon, speed, timestamp,
-                       heading, nav_status, is_violation, is_outside_zone, h3_index
+                SELECT pos.mmsi, pos.lat, pos.lon, pos.speed, pos.timestamp,
+                       pos.heading, pos.nav_status, pos.is_violation, pos.is_outside_zone,
+                       pos.h3_index,
+                       v.vessel_class, v.length_m, v.engine_power_kw,
+                       v.tonnage_gt, v.active_hours, v.fishing_hours
                 FROM (
                     SELECT *,
                         ROW_NUMBER() OVER (PARTITION BY mmsi ORDER BY timestamp DESC) AS rn
                     FROM raw_vms
-                )
-                WHERE rn = 1
+                ) pos
+                LEFT JOIN vessels_registry v ON pos.mmsi = v.mmsi
+                WHERE pos.rn = 1
             """).fetchdf()
             conn.close()
             if "heading"         not in df.columns: df["heading"]         = 511
@@ -39,6 +43,10 @@ def load_latest_vessels() -> pd.DataFrame:
             if "is_violation"    not in df.columns: df["is_violation"]    = False
             if "is_outside_zone" not in df.columns: df["is_outside_zone"] = False
             if "h3_index"        not in df.columns: df["h3_index"]        = None
+            for col in ("vessel_class", "length_m", "engine_power_kw",
+                        "tonnage_gt", "active_hours", "fishing_hours"):
+                if col not in df.columns:
+                    df[col] = None
             df["is_fishing"] = df["nav_status"] == 7
             return df
         except Exception:
@@ -54,6 +62,59 @@ def _resolve_status(row: dict) -> str:
     if row.get("nav_status") in (1, 5):                      return "Anchored"
     if float(row.get("speed") or 0) < 0.5:                   return "Anchored"
     return "Underway"
+
+
+def load_fleet_summary(time_window_minutes: int) -> dict:
+    """Aggregate per-MMSI fleet counts for the LIVE OVERVIEW sidebar section.
+
+    Deduplicates to one row per MMSI (latest timestamp) before counting so a
+    vessel that sent N pings in the window is not counted N times.
+
+    Returns keys: total, active, fishing, violation, last_updated (str | None).
+    Returns a zeros-dict when the DB is unavailable.
+    """
+    empty: dict = {
+        "total": 0, "active": 0, "fishing": 0, "violation": 0, "last_updated": None
+    }
+    if not os.path.exists(config.DB_PATH):
+        return empty
+    interval_expr = f"INTERVAL '{int(time_window_minutes)} minutes'"
+    for _ in range(_MAX_RETRIES):
+        try:
+            conn = _connect()
+            row = conn.execute(f"""
+                WITH latest AS (
+                    SELECT mmsi, speed, nav_status, is_violation, timestamp,
+                           ROW_NUMBER() OVER (
+                               PARTITION BY mmsi ORDER BY timestamp DESC
+                           ) AS rn
+                    FROM raw_vms
+                    WHERE timestamp >= now() - {interval_expr}
+                )
+                SELECT
+                    COUNT(*)                                     AS total,
+                    COUNT(*) FILTER (WHERE speed > 0.3)         AS active,
+                    COUNT(*) FILTER (WHERE nav_status = 7)      AS fishing,
+                    COUNT(*) FILTER (WHERE is_violation = TRUE)  AS violation,
+                    MAX(timestamp)                               AS last_updated
+                FROM latest
+                WHERE rn = 1
+            """).fetchone()
+            conn.close()
+            if row:
+                return {
+                    "total":        int(row[0] or 0),
+                    "active":       int(row[1] or 0),
+                    "fishing":      int(row[2] or 0),
+                    "violation":    int(row[3] or 0),
+                    "last_updated": (
+                        str(row[4])[:16].replace("T", " ") if row[4] else None
+                    ),
+                }
+            return empty
+        except Exception:
+            time.sleep(_RETRY_DELAY)
+    return empty
 
 
 def load_active_violations() -> pd.DataFrame:
