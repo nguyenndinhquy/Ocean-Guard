@@ -24,20 +24,63 @@ mod water_mask;
 
 use config::{
     DEFAULT_INITIAL_SPREAD_DEG, DEFAULT_SERVER_ADDR, DEFAULT_START_AT_SEA_RATIO,
-    DEFAULT_TICK_INTERVAL_SCALE, DEFAULT_VESSEL_COUNT, VIOLATOR_MMSI,
+    DEFAULT_TICK_INTERVAL_SCALE, DEFAULT_VESSELS_CSV_PATH, DEFAULT_VESSEL_COUNT, VIOLATOR_MMSI,
 };
 use log::{error, info};
+use rand::{rngs::StdRng, seq::SliceRandom, SeedableRng};
 use simulator::{simulate_vessel, simulate_violator_vessel};
+use std::collections::HashSet;
 use std::env;
+use std::io::BufRead;
 use std::sync::Arc;
 use water_mask::WaterMask;
+
+/// Đọc CSV, deduplicate MMSI (first occurrence per line), loại violator, shuffle bằng seed.
+/// Trả Vec rỗng nếu file không đọc được → caller fallback về MMSI sequential.
+fn load_mmsi_from_csv(path: &str, violator_mmsi: u32, seed: u64) -> Vec<u32> {
+    let file = match std::fs::File::open(path) {
+        Ok(f) => f,
+        Err(e) => {
+            info!(
+                "CSV seed not found at '{}' ({}) — using sequential MMSIs",
+                path, e
+            );
+            return Vec::new();
+        }
+    };
+    let reader = std::io::BufReader::new(file);
+    let mut lines = reader.lines();
+    let _ = lines.next(); // skip header
+
+    let mut seen: HashSet<u32> = HashSet::new();
+    let mut mmsis: Vec<u32> = Vec::new();
+    for line in lines.map_while(Result::ok) {
+        // CSV header: " mmsi,year,..." — trim leading space on first column
+        let mut parts = line.splitn(3, ',');
+        let mmsi_str = parts.next().unwrap_or("").trim();
+        if let Ok(mmsi) = mmsi_str.parse::<u32>() {
+            if mmsi != violator_mmsi && seen.insert(mmsi) {
+                mmsis.push(mmsi);
+            }
+        }
+    }
+
+    let mut rng = StdRng::seed_from_u64(seed);
+    mmsis.shuffle(&mut rng);
+    info!(
+        "CSV seed: {} unique MMSIs loaded from '{}' (seed={})",
+        mmsis.len(),
+        path,
+        seed
+    );
+    mmsis
+}
 
 #[tokio::main]
 async fn main() {
     env_logger::init();
 
-    let server_addr = env::var("SERVER_ADDR")
-        .unwrap_or_else(|_| DEFAULT_SERVER_ADDR.to_string());
+    let server_addr = env::var("SERVER_ADDR").unwrap_or_else(|_| DEFAULT_SERVER_ADDR.to_string());
     let vessel_count: u32 = env::var("VESSEL_COUNT")
         .ok()
         .and_then(|v| v.parse().ok())
@@ -69,8 +112,17 @@ async fn main() {
     if mask.is_empty() {
         info!("Water mask: disabled (file not found) — vessels not snapped to water");
     } else {
-        info!("Water mask: {} H3 res-7 cells loaded ({})", mask.len(), mask_path);
+        info!(
+            "Water mask: {} H3 res-7 cells loaded ({})",
+            mask.len(),
+            mask_path
+        );
     }
+
+    // Load MMSI pool từ CSV (deterministic với SIM_SEED, fallback sequential nếu CSV lỗi)
+    let csv_path =
+        env::var("VESSELS_CSV_PATH").unwrap_or_else(|_| DEFAULT_VESSELS_CSV_PATH.to_string());
+    let mmsi_pool = load_mmsi_from_csv(&csv_path, VIOLATOR_MMSI, seed);
 
     info!(
         "=== Ocean Guard AIS Simulator ===\n\
@@ -82,18 +134,37 @@ async fn main() {
          Tick scale     : {:.2}x (TICK_INTERVAL_SCALE)\n\
          Fleet          : 55% Trawler | 30% Gillnet | 10% SquidBoat | 5% Patrol\n\
          Types          : 1 (Pos A), 5 (Static A), 18 (Pos B), 24 (Static B)",
-        server_addr, vessel_count, VIOLATOR_MMSI, seed,
-        start_at_sea_ratio, initial_spread_deg, tick_interval_scale
+        server_addr,
+        vessel_count,
+        VIOLATOR_MMSI,
+        seed,
+        start_at_sea_ratio,
+        initial_spread_deg,
+        tick_interval_scale
     );
 
-    // Spawn 1 Tokio task cho mỗi tàu (MMSI prefix 574 = VN, ITU)
+    // Spawn 1 Tokio task cho mỗi tàu — dùng MMSI thật từ CSV nếu có, fallback sequential
     let mut handles = Vec::new();
     for i in 1..=vessel_count {
-        let mmsi = 574_000_000 + i;
+        let candidate = mmsi_pool
+            .get((i - 1) as usize)
+            .copied()
+            .unwrap_or(574_000_000 + i);
+        // Skip violator MMSI trong cả 2 mode (CSV pool đã lọc, fallback sequential cần guard)
+        let mmsi: u32 = if candidate == VIOLATOR_MMSI {
+            candidate + 1
+        } else {
+            candidate
+        };
         let addr = server_addr.clone();
         handles.push(tokio::spawn(simulate_vessel(
-            mmsi, i - 1, addr, seed,
-            start_at_sea_ratio, initial_spread_deg, tick_interval_scale,
+            mmsi,
+            i - 1,
+            addr,
+            seed,
+            start_at_sea_ratio,
+            initial_spread_deg,
+            tick_interval_scale,
             Arc::clone(&mask),
         )));
     }

@@ -20,14 +20,14 @@ use serde::Serialize;
 /// Gửi bởi tàu SOLAS (lớn): 10s khi hành trình, 3 phút khi neo đậu
 #[derive(Serialize)]
 pub struct PositionReportA {
-    pub msg_type:   u8,
-    pub mmsi:       u32,
-    pub timestamp:  String,
-    pub lat:        f64,
-    pub lon:        f64,
-    pub speed:      f32,
-    pub course:     f32,
-    pub heading:    u16,
+    pub msg_type: u8,
+    pub mmsi: u32,
+    pub timestamp: String,
+    pub lat: f64,
+    pub lon: f64,
+    pub speed: f32,
+    pub course: f32,
+    pub heading: u16,
     pub nav_status: u8,
 }
 
@@ -35,49 +35,49 @@ pub struct PositionReportA {
 /// Gửi bởi Class A mỗi 6 phút
 #[derive(Serialize)]
 pub struct StaticVoyageData {
-    pub msg_type:    u8,
-    pub mmsi:        u32,
-    pub timestamp:   String,
-    pub imo:         u32,
-    pub call_sign:   String,
+    pub msg_type: u8,
+    pub mmsi: u32,
+    pub timestamp: String,
+    pub imo: u32,
+    pub call_sign: String,
     pub vessel_name: String,
-    pub ship_type:   u8,
+    pub ship_type: u8,
     pub destination: String,
-    pub draught:     f32,
-    pub eta:         String,
+    pub draught: f32,
+    pub eta: String,
 }
 
 /// Type 18 — Standard Class B CS Position Report
 /// Gửi bởi tàu nhỏ / tàu cá: 30s mọi trạng thái
 #[derive(Serialize)]
 pub struct PositionReportB {
-    pub msg_type:   u8,
-    pub mmsi:       u32,
-    pub timestamp:  String,
-    pub lat:        f64,
-    pub lon:        f64,
-    pub speed:      f32,
-    pub course:     f32,
-    pub heading:    u16,
-    pub nav_status: u8,  // AIS ITU-R M.1371 — processor dùng để detect fishing violation
+    pub msg_type: u8,
+    pub mmsi: u32,
+    pub timestamp: String,
+    pub lat: f64,
+    pub lon: f64,
+    pub speed: f32,
+    pub course: f32,
+    pub heading: u16,
+    pub nav_status: u8, // AIS ITU-R M.1371 — processor dùng để detect fishing violation
 }
 
 /// Type 24 Part A — Class B Static Data (tên tàu)
 #[derive(Serialize)]
 pub struct StaticDataBPartA {
-    pub msg_type:    u8,
-    pub part:        u8,
-    pub mmsi:        u32,
-    pub timestamp:   String,
+    pub msg_type: u8,
+    pub part: u8,
+    pub mmsi: u32,
+    pub timestamp: String,
     pub vessel_name: String,
 }
 
 /// Type 24 Part B — Class B Static Data (loại tàu + callsign)
 #[derive(Serialize)]
 pub struct StaticDataBPartB {
-    pub msg_type:  u8,
-    pub part:      u8,
-    pub mmsi:      u32,
+    pub msg_type: u8,
+    pub part: u8,
+    pub mmsi: u32,
     pub timestamp: String,
     pub ship_type: u8,
     pub call_sign: String,
@@ -88,13 +88,13 @@ pub struct StaticDataBPartB {
 /// Tương ứng zone_type do zones.py (dashboard) phân loại qua H3 hex.
 #[derive(Serialize)]
 pub struct ZoneAlert {
-    pub msg_type:  u8,     // = 99
-    pub mmsi:      u32,
+    pub msg_type: u8, // = 99
+    pub mmsi: u32,
     pub timestamp: String,
-    pub lat:       f64,
-    pub lon:       f64,
+    pub lat: f64,
+    pub lon: f64,
     /// "entered" hoặc "exited"
-    pub event:     String,
+    pub event: String,
     /// zone_type khớp với cột zone_type của build_zone_hex_df() trong zones.py:
     /// "restricted" | "eez" | "contiguous_zone" | "territorial_sea" | "internal_waters"
     pub zone_type: String,
