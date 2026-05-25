@@ -16,7 +16,7 @@ pub const DEFAULT_VESSEL_COUNT: u32 = 10;
 
 /// Exponential back-off: base 1s, cap 30s (wire-protocol.md § Reconnection)
 pub const RECONNECT_BASE_SECS: u64 = 1;
-pub const RECONNECT_CAP_SECS: u64  = 30;
+pub const RECONNECT_CAP_SECS: u64 = 30;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // VÙNG HOẠT ĐỘNG — bao phủ toàn bộ vùng biển Việt Nam
@@ -24,7 +24,7 @@ pub const RECONNECT_CAP_SECS: u64  = 30;
 // Giới hạn thực tế: khu vực tàu cá Việt Nam hoạt động chính (không transit xa)
 // ─────────────────────────────────────────────────────────────────────────────
 #[allow(dead_code)]
-pub const LAT_MIN: f64 =  7.0;
+pub const LAT_MIN: f64 = 7.0;
 #[allow(dead_code)]
 pub const LAT_MAX: f64 = 17.0;
 #[allow(dead_code)]
@@ -39,12 +39,12 @@ pub const LON_MAX: f64 = 114.0;
 // ─────────────────────────────────────────────────────────────────────────────
 /// (lat, lon, tên) — tất cả nằm trong EEZ Việt Nam
 pub const FISHING_GROUNDS: &[(f64, f64, &str)] = &[
-    ( 8.8, 107.0, "Ngu truong Con Dao"),         // EEZ — Đông Nam Bộ
-    (10.5, 108.8, "Ngu truong Binh Thuan"),       // EEZ — Bình Thuận
-    (12.5, 109.5, "Ngu truong Nam Trung Bo"),     // EEZ — Khánh Hoà
-    ( 9.5, 104.0, "Ngu truong Kien Giang"),       // EEZ — Vịnh Thái Lan
-    (10.0, 107.5, "Ngu truong Vung Tau"),         // EEZ — Bà Rịa–Vũng Tàu
-    (14.5, 111.0, "Ngu truong Quang Ngai"),       // EEZ — Quảng Ngãi (gần Hoàng Sa)
+    (8.8, 107.0, "Ngu truong Con Dao"),       // EEZ — Đông Nam Bộ
+    (10.5, 108.8, "Ngu truong Binh Thuan"),   // EEZ — Bình Thuận
+    (12.5, 109.5, "Ngu truong Nam Trung Bo"), // EEZ — Khánh Hoà
+    (9.5, 104.0, "Ngu truong Kien Giang"),    // EEZ — Vịnh Thái Lan
+    (10.0, 107.5, "Ngu truong Vung Tau"),     // EEZ — Bà Rịa–Vũng Tàu
+    (14.5, 111.0, "Ngu truong Quang Ngai"),   // EEZ — Quảng Ngãi (gần Hoàng Sa)
 ];
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -56,12 +56,12 @@ pub const FISHING_GROUNDS: &[(f64, f64, &str)] = &[
 // ─────────────────────────────────────────────────────────────────────────────
 /// (lat, lon, tên cảng gần nhất)
 pub const HOME_PORTS: &[(f64, f64, &str)] = &[
-    (10.25, 107.24, "Vung Tau"),          // ngoài khơi Vũng Tàu
-    ( 9.98, 104.86, "Rach Gia"),          // vùng nước phía Tây Rạch Giá
-    (10.78, 108.34, "Phan Thiet"),        // ngoài khơi Phan Thiết
-    ( 8.52, 104.92, "Ca Mau"),            // vùng nước Nam/Tây Nam Cà Mau
-    (16.12, 108.38, "Da Nang"),           // ngoài khơi Đà Nẵng
-    (13.70, 109.36, "Quy Nhon"),          // ngoài khơi Quy Nhơn
+    (10.25, 107.24, "Vung Tau"),   // ngoài khơi Vũng Tàu
+    (9.98, 104.86, "Rach Gia"),    // vùng nước phía Tây Rạch Giá
+    (10.78, 108.34, "Phan Thiet"), // ngoài khơi Phan Thiết
+    (8.52, 104.92, "Ca Mau"),      // vùng nước Nam/Tây Nam Cà Mau
+    (16.12, 108.38, "Da Nang"),    // ngoài khơi Đà Nẵng
+    (13.70, 109.36, "Quy Nhon"),   // ngoài khơi Quy Nhơn
 ];
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -72,7 +72,7 @@ pub const HOME_PORTS: &[(f64, f64, &str)] = &[
 // nhưng processor đánh dấu thêm is_restricted=True dựa trên polygon riêng.
 // Biên giới khớp với Hiệp định phân định VBB 2000 (109.5°E là đường phân định).
 // ─────────────────────────────────────────────────────────────────────────────
-pub const VIOLATOR_MMSI:  u32 = 574_000_099;
+pub const VIOLATOR_MMSI: u32 = 574_000_099;
 
 /// Vùng cấm khai thác — Vịnh Bắc Bộ (phía Đông 109.5°E)
 pub const RESTR_LAT_MIN: f64 = 20.0;
@@ -80,8 +80,9 @@ pub const RESTR_LAT_MAX: f64 = 21.5;
 pub const RESTR_LON_MIN: f64 = 109.5;
 pub const RESTR_LON_MAX: f64 = 110.5;
 
-/// Điểm xuất phát của violator (cảng nhỏ phía Nam vùng cấm)
-pub const VIOLATOR_HOME: (f64, f64) = (19.4, 109.0);
+/// Điểm xuất phát của violator — Vịnh Bắc Bộ, phía Tây Nam vùng cấm.
+/// Toạ độ xác minh nằm trong water mask res-7 (tâm H3 cell).
+pub const VIOLATOR_HOME: (f64, f64) = (20.2799, 108.2417);
 
 /// Ngư trường mục tiêu của violator (giữa vùng cấm)
 pub const VIOLATOR_GROUND: (f64, f64) = (20.8, 110.0);
@@ -110,3 +111,7 @@ pub const DEFAULT_INITIAL_SPREAD_DEG: f64 = 0.5;
 /// Hệ số tốc độ gửi tick: 1.0 = bình thường (30s Class B), 0.2 = ~6s (demo nhanh).
 /// Override bằng env var TICK_INTERVAL_SCALE (clamp 0.05–2.0).
 pub const DEFAULT_TICK_INTERVAL_SCALE: f64 = 1.0;
+
+/// Đường dẫn mặc định đến vietnam_vessels.csv (tương đối từ thư mục sim-rust/).
+/// Override bằng env var VESSELS_CSV_PATH.
+pub const DEFAULT_VESSELS_CSV_PATH: &str = "../data/seeds/vietnam_vessels.csv";

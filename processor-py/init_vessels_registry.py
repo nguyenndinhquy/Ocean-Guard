@@ -69,5 +69,20 @@ def load_vessels_registry() -> None:
         conn.close()
 
 
+def ensure_vessels_registry() -> None:
+    """Idempotent: chỉ load CSV nếu bảng vessels_registry đang rỗng."""
+    conn = duckdb.connect(DB_PATH)
+    try:
+        count = conn.execute("SELECT COUNT(*) FROM vessels_registry").fetchone()[0]
+    finally:
+        conn.close()  # đóng trước để tránh DuckDB write-lock conflict
+
+    if count == 0:
+        print("[init] vessels_registry rỗng — đang load từ CSV...")
+        load_vessels_registry()
+    else:
+        print(f"[init] vessels_registry đã có {count:,} tàu — bỏ qua")
+
+
 if __name__ == "__main__":
     load_vessels_registry()

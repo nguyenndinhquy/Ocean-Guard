@@ -19,14 +19,15 @@ impl WaterMask {
             Ok(m) => m,
             Err(e) => {
                 log::warn!("Water mask not loaded ({}): vessel snapping disabled", e);
-                Self { cells: HashSet::new() }
+                Self {
+                    cells: HashSet::new(),
+                }
             }
         }
     }
 
     fn try_load(path: &str) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
-        let data = std::fs::read_to_string(path)
-            .map_err(|e| format!("cannot read {path}: {e}"))?;
+        let data = std::fs::read_to_string(path).map_err(|e| format!("cannot read {path}: {e}"))?;
         let val: serde_json::Value = serde_json::from_str(&data)?;
         let arr = val["all_cells"]
             .as_array()
@@ -59,7 +60,7 @@ impl WaterMask {
         }
         match cell_at(lat, lon) {
             Some(c) => self.cells.contains(&u64::from(c)),
-            None    => false,
+            None => false,
         }
     }
 
@@ -69,7 +70,7 @@ impl WaterMask {
     pub fn snap_to_nearest_water(&self, lat: f64, lon: f64) -> (f64, f64) {
         let origin = match cell_at(lat, lon) {
             Some(c) => c,
-            None    => return (lat, lon),
+            None => return (lat, lon),
         };
         for k in 0u32..=50 {
             let disk: Vec<CellIndex> = origin.grid_disk(k);
@@ -115,7 +116,10 @@ mod tests {
     fn known_port_is_water() {
         let m = load_mask();
         // Vũng Tàu offshore (HOME_PORTS[0])
-        assert!(m.is_water(10.25, 107.24), "Vung Tau offshore should be water");
+        assert!(
+            m.is_water(10.25, 107.24),
+            "Vung Tau offshore should be water"
+        );
     }
 
     #[test]
@@ -137,6 +141,51 @@ mod tests {
         let m = load_mask();
         // Hanoi → snap should give a water cell
         let (lat, lon) = m.snap_to_nearest_water(21.03, 105.83);
-        assert!(m.is_water(lat, lon), "Snapped position ({lat},{lon}) should be water");
+        assert!(
+            m.is_water(lat, lon),
+            "Snapped position ({lat},{lon}) should be water"
+        );
+    }
+
+    #[test]
+    fn all_home_ports_are_water() {
+        use crate::config::HOME_PORTS;
+        let m = load_mask();
+        for (lat, lon, name) in HOME_PORTS {
+            assert!(
+                m.is_water(*lat, *lon),
+                "HOME_PORT '{name}' ({lat},{lon}) should be water — update coordinates in config.rs"
+            );
+        }
+    }
+
+    #[test]
+    fn all_fishing_grounds_are_water() {
+        use crate::config::FISHING_GROUNDS;
+        let m = load_mask();
+        for (lat, lon, name) in FISHING_GROUNDS {
+            assert!(
+                m.is_water(*lat, *lon),
+                "FISHING_GROUND '{name}' ({lat},{lon}) should be water — update coordinates in config.rs"
+            );
+        }
+    }
+
+    #[test]
+    fn violator_home_and_ground_are_water() {
+        use crate::config::{VIOLATOR_GROUND, VIOLATOR_HOME};
+        let m = load_mask();
+        assert!(
+            m.is_water(VIOLATOR_HOME.0, VIOLATOR_HOME.1),
+            "VIOLATOR_HOME ({},{}) should be water",
+            VIOLATOR_HOME.0,
+            VIOLATOR_HOME.1
+        );
+        assert!(
+            m.is_water(VIOLATOR_GROUND.0, VIOLATOR_GROUND.1),
+            "VIOLATOR_GROUND ({},{}) should be water",
+            VIOLATOR_GROUND.0,
+            VIOLATOR_GROUND.1
+        );
     }
 }
