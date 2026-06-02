@@ -123,9 +123,26 @@ class TcpIngestor:
     # ── Batch flush ───────────────────────────────────────────────────────────
 
     def _flush(self, records: list[dict]) -> None:
-        """Đẩy batch qua transformer rồi ghi vào DuckDB (serialised qua lock)."""
+        """Tách batch thành 3 nhóm (positions / static / zone events) rồi ghi DuckDB."""
         with self._flush_lock:
-            df = self._transformer.process(records)
-            if df is not None and not df.is_empty():
-                self._writer.write_batch(df)
-                print(f"[ingestor] Wrote {len(df)} rows to DuckDB", flush=True)
+            pos_df      = self._transformer.process(records)
+            static_recs = self._transformer.process_static(records)
+            zone_recs   = self._transformer.process_zone_events(records)
+
+            n_pos = n_static = n_zone = 0
+            if pos_df is not None and not pos_df.is_empty():
+                self._writer.write_batch(pos_df)
+                n_pos = len(pos_df)
+            if static_recs:
+                self._writer.write_static_batch(static_recs)
+                n_static = len(static_recs)
+            if zone_recs:
+                self._writer.write_zone_events(zone_recs)
+                n_zone = len(zone_recs)
+
+            if n_pos or n_static or n_zone:
+                print(
+                    f"[ingestor] Wrote pos={n_pos} static={n_static} "
+                    f"zone={n_zone} to DuckDB",
+                    flush=True,
+                )

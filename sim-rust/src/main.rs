@@ -105,9 +105,20 @@ async fn main() {
         .map(|v| v.clamp(0.05, 2.0))
         .unwrap_or(DEFAULT_TICK_INTERVAL_SCALE);
 
-    // Load water mask (../data/seeds/ relative to sim-rust/ working dir)
-    let mask_path = env::var("WATER_MASK_PATH")
-        .unwrap_or_else(|_| "../data/seeds/vietnam_water_h3_res7.json".to_string());
+    // Load water mask — try multiple candidate paths so the simulator works
+    // whether launched from `sim-rust/` (cargo run) or from the repo root.
+    let mask_path = env::var("WATER_MASK_PATH").unwrap_or_else(|_| {
+        let candidates = [
+            "../data/seeds/vietnam_water_h3_res7.json", // run from sim-rust/
+            "data/seeds/vietnam_water_h3_res7.json",    // run from repo root
+        ];
+        candidates
+            .iter()
+            .find(|p| std::path::Path::new(p).exists())
+            .copied()
+            .unwrap_or(candidates[0])
+            .to_string()
+    });
     let mask = Arc::new(WaterMask::load(&mask_path));
     if mask.is_empty() {
         info!("Water mask: disabled (file not found) — vessels not snapped to water");

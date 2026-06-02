@@ -215,26 +215,49 @@ __pycache__/
 # Rust
 sim-rust/target/
 
-# Data (QUAN TRỌNG: Không đẩy dữ liệu lên git)
-# Dùng ** để bắt cả file trong subfolder (data/db/, data/seeds/...)
+# Data / database / seed artifacts
+# Không đẩy dữ liệu thô, seed nội bộ, DB runtime, hoặc file trung gian dung lượng lớn.
+data/db/
+data/seeds/
+data/geo/
 data/**/*.db
+data/**/*.duckdb
+data/**/*.sqlite
+data/**/*.sqlite3
+data/**/*.wal
+data/**/*.db-wal
+data/**/*.db-shm
 data/**/*.parquet
 data/**/*.csv
-data/db/
+data/**/*.json
+data/**/*.geojson
+data/**/*.gpkg
+data/**/*.shp
+data/**/*.shx
+data/**/*.dbf
+data/**/*.prj
+data/**/*.cpg
+data/**/*.sbn
+data/**/*.sbx
 outputs/
-
-# Geo data — file lớn (50–157 MB), không đẩy lên git
-# Tải về tại: xem README.md § Geo Data
-data/geo/
 
 # IDE
 .vscode/
 .idea/
 gha-creds-*.json
 
-# AI tool configs (Claude Code, Gemini — không đẩy lên git)
+# AI tool configs and LLM context (không đẩy prompt/context nội bộ lên git)
 .claude/
 .gemini/
+.codex/
+.cursor/
+.continue/
+.aider*
+.mcp.json
+CLAUDE.md
+AGENTS.local.md
+llms/
+workspace/llms/
 .github/
 
 # Workspace — AI config, planning, process (không đẩy lên git)
@@ -244,13 +267,9 @@ workspace/
 docs/
 .obsidian/
 
-# Markdown (trừ README.md public)
+# Markdown
 *.md
-!README.md
 # Added by code-review-graph
 .code-review-graph/
 
-.mcp.json
-CLAUDE.md
 .code-review-graph
-.codex/

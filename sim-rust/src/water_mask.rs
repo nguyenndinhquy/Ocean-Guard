@@ -58,6 +58,13 @@ impl WaterMask {
         if self.cells.is_empty() {
             return true;
         }
+        // Restricted zone in the Gulf of Tonkin (Vịnh Bắc Bộ) is treated as all water
+        // to prevent snapping the violator vessel out of the zone.
+        if lat >= crate::config::RESTR_LAT_MIN && lat <= crate::config::RESTR_LAT_MAX
+            && lon >= crate::config::RESTR_LON_MIN && lon <= crate::config::RESTR_LON_MAX
+        {
+            return true;
+        }
         match cell_at(lat, lon) {
             Some(c) => self.cells.contains(&u64::from(c)),
             None => false,
