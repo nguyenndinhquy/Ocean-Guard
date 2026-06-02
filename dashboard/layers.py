@@ -6,7 +6,7 @@ import pandas as pd
 import pydeck as pdk
 
 import config
-import queries
+from status import _safe_float, resolve_status, status_label
 
 
 def _b(v) -> bool:
@@ -47,44 +47,55 @@ def prepare_vessel_data(df_raw: pd.DataFrame) -> tuple[list[dict], list[dict]]:
         heading = int(row["heading"]) if pd.notna(row["heading"]) else 511
         h3_index = row.get("h3_index")
         h3_text = str(h3_index) if pd.notna(h3_index) and str(h3_index) else "N/A"
-        status  = queries._resolve_status({
+        status  = resolve_status({
             "is_outside_zone": _b(row.get("is_outside_zone")),
             "is_violation":    _b(row.get("is_violation")),
             "is_fishing":      _b(row.get("is_fishing")),
             "nav_status":      int(row.get("nav_status", 0)),
-            "speed":           float(row.get("speed") or 0),
+            "speed":           _safe_float(row.get("speed")),
         })
-        pos_key = (round(lat, 4), round(lon, 4))
+        pos_key = (
+            round(lat, config.OVERLAP_DECIMAL_PRECISION),
+            round(lon, config.OVERLAP_DECIMAL_PRECISION),
+        )
         pos_idx = seen_positions.get(pos_key, 0)
         seen_positions[pos_key] = pos_idx + 1
 
         # Nhiều tàu demo bắt đầu cùng một cảng nên chồng đúng một pixel.
         # Chỉ tách vị trí render, không thay đổi lat/lon thật trong DB/tooltip.
         if pos_idx:
-            angle = (pos_idx * 137.508) % 360.0
-            radius = 0.004 + 0.002 * (pos_idx % 4)
+            angle = (pos_idx * config.OVERLAP_JITTER_GOLDEN_ANGLE) % 360.0
+            radius = config.OVERLAP_JITTER_BASE_DEG + config.OVERLAP_JITTER_STEP_DEG * (pos_idx % 4)
             display_lat = lat + radius * math.cos(math.radians(angle))
             display_lon = lon + radius * math.sin(math.radians(angle))
         else:
             display_lat = lat
             display_lon = lon
 
+        is_viol     = _b(row.get("is_violation"))
+        is_outside  = _b(row.get("is_outside_zone"))
+        spd_rounded = round(_safe_float(row.get("speed")), 1)
+        ts_fmt      = str(row["timestamp"])[:19].replace("T", " ")
+        flag_parts  = []
+        if is_viol:    flag_parts.append("Vi phạm")
+        if is_outside: flag_parts.append("Ngoài vùng")
+        flag_str = " · ".join(flag_parts) if flag_parts else "Bình thường"
         vessels.append({
             "mmsi":            int(row["mmsi"]),
             "lat":             lat,
             "lon":             lon,
             "display_lat":     display_lat,
             "display_lon":     display_lon,
-            "speed":           round(float(row["speed"]), 1),
+            "speed":           spd_rounded,
             "heading":         heading,
             "nav_status":      int(row.get("nav_status", 0)),
             "is_fishing":      _b(row.get("is_fishing")),
-            "is_violation":    _b(row.get("is_violation")),
-            "is_outside_zone": _b(row.get("is_outside_zone")),
+            "is_violation":    is_viol,
+            "is_outside_zone": is_outside,
             "h3_index":        h3_text,
-            "timestamp":       str(row["timestamp"])[:19].replace("T", " "),
+            "timestamp":       ts_fmt,
             "status":          status,
-            "color":           config.STATUS_COLOR[status],
+            "color":           config.STATUS_COLOR.get(status, config.STATUS_COLOR[config.STATUS_FALLBACK]),
             # registry fields — _na() converts LEFT JOIN NaN miss → None
             "vessel_class":    _na(row.get("vessel_class")),
             "length_m":        _na(row.get("length_m")),
@@ -92,6 +103,16 @@ def prepare_vessel_data(df_raw: pd.DataFrame) -> tuple[list[dict], list[dict]]:
             "tonnage_gt":      _na(row.get("tonnage_gt")),
             "active_hours":    _na(row.get("active_hours")),
             "fishing_hours":   _na(row.get("fishing_hours")),
+            # runtime static AIS (Type 5 / 24) — None khi chưa nhận message tĩnh
+            "static_vessel_name": _na(row.get("static_vessel_name")),
+            "static_call_sign":   _na(row.get("static_call_sign")),
+            "static_ship_type":   _na(row.get("static_ship_type")),
+            "static_destination": _na(row.get("static_destination")),
+            "static_draught":     _na(row.get("static_draught")),
+            "tooltip_title":   f"MMSI {int(row['mmsi'])} · {status_label(status)}",
+            "tooltip_line1":   f"Tốc độ: {spd_rounded} kn  H3: {h3_text}",
+            "tooltip_line2":   flag_str,
+            "tooltip_time":    ts_fmt,
         })
         arrow_data.append({
             "src": [display_lon, display_lat],
@@ -108,9 +129,9 @@ def build_vessel_layer(vessels: list[dict]) -> pdk.Layer:
         get_position="[display_lon, display_lat]",
         get_fill_color="color",
         get_line_color=[20, 30, 45, 200],
-        get_radius=3000,
-        radius_min_pixels=4,
-        radius_max_pixels=9,
+        get_radius=config.VESSEL_MARKER_RADIUS_M,
+        radius_min_pixels=config.VESSEL_MARKER_MIN_PX,
+        radius_max_pixels=config.VESSEL_MARKER_MAX_PX,
         line_width_min_pixels=1,
         pickable=True,
         stroked=True,
@@ -128,9 +149,9 @@ def build_selected_ring(sel_vessel: dict) -> pdk.Layer:
         get_position="[display_lon, display_lat]",
         get_fill_color=[0, 0, 0, 0],
         get_line_color=[30, 30, 30, 200],
-        get_radius=5000,
-        radius_min_pixels=7,
-        radius_max_pixels=13,
+        get_radius=config.SELECTED_RING_RADIUS_M,
+        radius_min_pixels=config.SELECTED_RING_MIN_PX,
+        radius_max_pixels=config.SELECTED_RING_MAX_PX,
         pickable=False,
         stroked=True,
         filled=True,
@@ -147,18 +168,25 @@ def prepare_vessel_trail_data(df_trail: pd.DataFrame) -> tuple[list[dict], list[
     trail_points: list[dict] = []
     any_violation = False
     total = max(len(df_trail) - 1, 1)
+    _alpha_span = config.TRAIL_ALPHA_MAX - config.TRAIL_ALPHA_MIN
     for idx, row in enumerate(df_trail.itertuples(index=False)):
-        alpha = int(45 + 140 * idx / total)
+        alpha = int(config.TRAIL_ALPHA_MIN + _alpha_span * idx / total)
         is_viol = _b(getattr(row, "is_violation", False)) if has_viol_col else False
         if is_viol:
             any_violation = True
         base = [200, 40, 40] if is_viol else [25, 95, 170]
+        ts = str(row.timestamp)[:19].replace("T", " ")
+        spd = round(_safe_float(getattr(row, "speed", None)), 1)
         trail_points.append({
-            "lon": float(row.lon),
-            "lat": float(row.lat),
-            "timestamp": str(row.timestamp)[:19].replace("T", " "),
-            "speed": round(float(row.speed or 0), 1),
-            "color": base + [alpha],
+            "lon":           float(row.lon),
+            "lat":           float(row.lat),
+            "timestamp":     ts,
+            "speed":         spd,
+            "color":         base + [alpha],
+            "tooltip_title": "Điểm lộ trình",
+            "tooltip_line1": f"Tốc độ: {spd} kn",
+            "tooltip_line2": f"{'Vi phạm' if is_viol else 'Bình thường'}",
+            "tooltip_time":  ts,
         })
 
     path = [[p["lon"], p["lat"]] for p in trail_points]
@@ -179,9 +207,9 @@ def build_selected_trail_layer(trail_path: list[dict]) -> pdk.Layer | None:
         data=trail_path,
         get_path="path",
         get_color="color",
-        get_width=900,
-        width_min_pixels=2,
-        width_max_pixels=4,
+        get_width=config.TRAIL_PATH_WIDTH_M,
+        width_min_pixels=config.TRAIL_PATH_MIN_PX,
+        width_max_pixels=config.TRAIL_PATH_MAX_PX,
         pickable=False,
         joint_rounded=True,
         cap_rounded=True,
@@ -197,27 +225,32 @@ def build_trail_points_layer(trail_points: list[dict]) -> pdk.Layer | None:
         data=trail_points,
         get_position="[lon, lat]",
         get_fill_color="color",
-        get_line_color=[255, 255, 255, 120],
-        get_radius=1600,
-        radius_min_pixels=2,
-        radius_max_pixels=5,
-        pickable=False,
+        get_line_color=[255, 255, 255, 160],
+        get_radius=config.TRAIL_POINT_RADIUS_M,
+        radius_min_pixels=config.TRAIL_POINT_MIN_PX,
+        radius_max_pixels=config.TRAIL_POINT_MAX_PX,
+        pickable=True,
         stroked=True,
         filled=True,
         line_width_min_pixels=1,
+        auto_highlight=True,
+        highlight_color=[255, 235, 150, 230],
     )
 
 
-def build_eez_layer(eez_paths: list[dict]) -> pdk.Layer:
+def build_geo_line_layer(paths: list[dict], layer_id: str) -> pdk.Layer | None:
+    """Generic PathLayer for maritime boundary lines. Records must have 'path' and 'color'."""
+    if not paths:
+        return None
     return pdk.Layer(
         "PathLayer",
-        id="eez",
-        data=eez_paths,
+        id=layer_id,
+        data=paths,
         get_path="path",
-        get_color=[220, 160, 20, 180],
+        get_color="color",
         get_width=1200,
         width_min_pixels=1,
-        width_max_pixels=2,
+        width_max_pixels=3,
         pickable=False,
         joint_rounded=True,
         cap_rounded=True,
@@ -235,6 +268,28 @@ def build_heading_layer(arrow_data: list[dict]) -> pdk.Layer:
         get_width=1,
         width_min_pixels=1,
         pickable=False,
+    )
+
+
+def build_historical_activity_layer(records: list[dict]) -> pdk.Layer | None:
+    if not records:
+        return None
+    return pdk.Layer(
+        "ScatterplotLayer",
+        id="historical_activity",
+        data=records,
+        get_position="[lon, lat]",
+        get_fill_color="color",
+        get_line_color=[255, 255, 255, 120],
+        get_radius="radius_m",
+        radius_min_pixels=2,
+        radius_max_pixels=18,
+        line_width_min_pixels=1,
+        pickable=True,
+        stroked=True,
+        filled=True,
+        auto_highlight=True,
+        highlight_color=[255, 235, 130, 210],
     )
 
 
@@ -279,22 +334,210 @@ def build_h3_density_layer(df_raw: pd.DataFrame) -> pdk.Layer | None:
         return None
 
 
-def build_restricted_zones_layer(zone_cells: set[str]) -> pdk.Layer | None:
-    """H3 overlay đỏ cho các ô vùng cấm. None nếu chưa có zone nào."""
-    if not zone_cells:
+def build_restricted_zones_layer(zone_records: list[dict]) -> pdk.Layer | None:
+    """H3 overlay vùng cấm theo tên vùng, có tooltip. None nếu rỗng."""
+    if not zone_records:
         return None
-    data = [{"hex_id": cell} for cell in zone_cells]
     return pdk.Layer(
         "H3HexagonLayer",
         id="restricted_zones",
-        data=data,
+        data=zone_records,
         get_hexagon="hex_id",
-        get_fill_color=[220, 40, 40, 46],
-        get_line_color=[220, 40, 40, 80],
+        get_fill_color="color",
+        get_line_color=[180, 40, 40, 60],
         extruded=False,
         filled=True,
         stroked=False,
         line_width_min_pixels=0,
         opacity=1.0,
+        pickable=True,
+        auto_highlight=True,
+        highlight_color=[255, 200, 180, 120],
+    )
+
+
+# ── Zone boundary alerts (msg_type=99) ───────────────────────────────────────
+
+# Màu theo loại sự kiện vượt biên — vào (xanh) / ra (cam đỏ)
+_ZONE_EVENT_COLOR: dict[str, list[int]] = {
+    "entered": [40, 170, 90, 220],
+    "exited":  [225, 120, 40, 220],
+}
+_ZONE_EVENT_FALLBACK = [120, 90, 200, 220]
+
+
+def prepare_zone_events_data(records: list[dict]) -> list[dict]:
+    """Chuyển zone_events records (từ load_recent_zone_events) sang điểm pydeck."""
+    points: list[dict] = []
+    for r in records:
+        lat = r.get("lat")
+        lon = r.get("lon")
+        if lat is None or lon is None:
+            continue
+        event = str(r.get("event") or "").lower()
+        zone_type = str(r.get("zone_type") or "N/A")
+        ts = str(r.get("timestamp"))[:19].replace("T", " ")
+        event_vi = "Vào vùng" if event == "entered" else (
+            "Ra khỏi vùng" if event == "exited" else event or "N/A"
+        )
+        points.append({
+            "mmsi":          int(r["mmsi"]) if r.get("mmsi") is not None else 0,
+            "lat":           float(lat),
+            "lon":           float(lon),
+            "event":         event,
+            "zone_type":     zone_type,
+            "color":         _ZONE_EVENT_COLOR.get(event, _ZONE_EVENT_FALLBACK),
+            "tooltip_title": f"Cảnh báo vùng — MMSI {int(r['mmsi'])}"
+                             if r.get("mmsi") is not None else "Cảnh báo vùng",
+            "tooltip_line1": f"{event_vi} · {zone_type.replace('_', ' ')}",
+            "tooltip_line2": "Sự kiện vượt biên vùng biển",
+            "tooltip_time":  ts,
+        })
+    return points
+
+
+def build_zone_events_layer(points: list[dict]) -> pdk.Layer | None:
+    """ScatterplotLayer cho zone alerts. id riêng để không chạm click layer vessels."""
+    if not points:
+        return None
+    return pdk.Layer(
+        "ScatterplotLayer",
+        id="zone_events",
+        data=points,
+        get_position="[lon, lat]",
+        get_fill_color="color",
+        get_line_color=[255, 255, 255, 200],
+        get_radius=config.ZONE_EVENT_RADIUS_M,
+        radius_min_pixels=config.ZONE_EVENT_MIN_PX,
+        radius_max_pixels=config.ZONE_EVENT_MAX_PX,
+        line_width_min_pixels=1,
+        pickable=True,
+        stroked=True,
+        filled=True,
+        auto_highlight=True,
+        highlight_color=[255, 240, 120, 230],
+    )
+
+
+def prepare_timeline_data(
+    df: "pd.DataFrame",
+    source: str,
+    until_value: str | None = None,
+) -> tuple[list[dict], list[dict]]:
+    """Chuyển timeline DataFrame sang (points, path).
+
+    until_value: ISO string (timestamp hoặc date) — chỉ lấy records <= giá trị này.
+    path chỉ được tạo khi df chứa đúng 1 MMSI và source == 'live'.
+    """
+    if df.empty:
+        return [], []
+
+    is_seed = source == "ais_2024"
+
+    # Filter until slider value
+    if until_value and "timestamp" in df.columns:
+        try:
+            df = df[df["timestamp"].astype(str) <= until_value]
+        except Exception:
+            pass
+
+    if df.empty:
+        return [], []
+
+    points: list[dict] = []
+    for row in df.itertuples(index=False):
+        mmsi  = int(row.mmsi)
+        lat   = float(row.lat)
+        lon   = float(row.lon)
+        if is_seed:
+            ts       = str(row.timestamp)[:10]
+            _h       = getattr(row, "hours", None)
+            _fh      = getattr(row, "fishing_hours", None)
+            hours    = 0.0 if (_h is None or pd.isna(_h)) else float(_h)
+            fishing  = 0.0 if (_fh is None or pd.isna(_fh)) else float(_fh)
+            color   = [80, 130, 200, 170]
+            points.append({
+                "mmsi":          mmsi,
+                "lat":           lat,
+                "lon":           lon,
+                "timestamp":     ts,
+                "source":        "ais_2024",
+                "hours":         hours,
+                "fishing_hours": fishing,
+                "color":         color,
+                "tooltip_title": f"AIS 2024 — MMSI {mmsi}",
+                "tooltip_line1": f"Đánh bắt: {fishing:.1f}h / Tổng: {hours:.1f}h",
+                "tooltip_line2": "Tổng hợp theo ô (theo ngày)",
+                "tooltip_time":  ts,
+            })
+        else:
+            ts      = str(row.timestamp)[:19].replace("T", " ")
+            _spd    = getattr(row, "speed", None)
+            speed   = 0.0 if (_spd is None or pd.isna(_spd)) else round(float(_spd), 1)
+            is_viol = _b(getattr(row, "is_violation", False))
+            color   = [200, 40, 40, 190] if is_viol else [40, 120, 200, 190]
+            points.append({
+                "mmsi":          mmsi,
+                "lat":           lat,
+                "lon":           lon,
+                "timestamp":     ts,
+                "source":        "live",
+                "speed":         speed,
+                "is_violation":  is_viol,
+                "color":         color,
+                "tooltip_title": f"Lộ trình — MMSI {mmsi}",
+                "tooltip_line1": f"Tốc độ: {speed} kn",
+                "tooltip_line2": f"{'Vi phạm' if is_viol else 'Bình thường'}",
+                "tooltip_time":  ts,
+            })
+
+    # Build path only for single-MMSI live data with at least 2 points
+    path: list[dict] = []
+    if not is_seed and len(points) >= 2:
+        mmsi_set = {p["mmsi"] for p in points}
+        if len(mmsi_set) == 1:
+            any_viol = any(p.get("is_violation") for p in points)
+            path_color = [200, 40, 40, 190] if any_viol else [40, 120, 200, 190]
+            path = [{"path": [[p["lon"], p["lat"]] for p in points], "color": path_color}]
+
+    return points, path
+
+
+def build_timeline_points_layer(points: list[dict]) -> pdk.Layer | None:
+    if not points:
+        return None
+    return pdk.Layer(
+        "ScatterplotLayer",
+        id="timeline_points",
+        data=points,
+        get_position="[lon, lat]",
+        get_fill_color="color",
+        get_line_color=[255, 255, 255, 150],
+        get_radius=config.TIMELINE_POINT_RADIUS_M,
+        radius_min_pixels=config.TIMELINE_POINT_MIN_PX,
+        radius_max_pixels=config.TIMELINE_POINT_MAX_PX,
+        pickable=True,
+        stroked=True,
+        filled=True,
+        line_width_min_pixels=1,
+        auto_highlight=True,
+        highlight_color=[255, 240, 100, 230],
+    )
+
+
+def build_timeline_path_layer(path: list[dict]) -> pdk.Layer | None:
+    if not path:
+        return None
+    return pdk.Layer(
+        "PathLayer",
+        id="timeline_path",
+        data=path,
+        get_path="path",
+        get_color="color",
+        get_width=config.TIMELINE_PATH_WIDTH_M,
+        width_min_pixels=config.TIMELINE_PATH_MIN_PX,
+        width_max_pixels=config.TIMELINE_PATH_MAX_PX,
         pickable=False,
+        joint_rounded=True,
+        cap_rounded=True,
     )

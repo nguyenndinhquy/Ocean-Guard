@@ -2,6 +2,8 @@
 # storage.py — Tầng Load của pipeline ELT
 # =============================================================================
 
+from datetime import datetime
+
 import duckdb
 import polars as pl
 
@@ -17,7 +19,7 @@ class DuckDBWriter:
 
     def init_schema(self) -> None:
         """
-        Tạo bảng raw_vms + vessels_registry nếu chưa tồn tại.
+        Tạo bảng raw_vms + vessels_registry + vessel_static + zone_events nếu chưa tồn tại.
         Tự động thêm cột mới nếu bảng cũ thiếu (schema migration).
         """
         conn = duckdb.connect(self._db_path)
@@ -58,6 +60,44 @@ class DuckDBWriter:
                     active_hours     FLOAT,
                     fishing_hours    FLOAT
                 )
+            """)
+
+            # Hồ sơ static AIS runtime (Type 5 / Type 24) — latest-state theo mmsi.
+            # Khác vessels_registry (seed GFW): bảng này do simulator runtime ghi.
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS vessel_static (
+                    mmsi             UINTEGER PRIMARY KEY,
+                    last_static_time TIMESTAMP,
+                    vessel_name      VARCHAR,
+                    call_sign        VARCHAR,
+                    ship_type        UTINYINT,
+                    imo              UINTEGER,
+                    destination      VARCHAR,
+                    draught          FLOAT,
+                    source_msg_type  UTINYINT,
+                    updated_at       TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+
+            # Log sự kiện vượt biên giới vùng biển (msg_type=99) — append-only.
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS zone_events (
+                    mmsi        UINTEGER  NOT NULL,
+                    timestamp   TIMESTAMP NOT NULL,
+                    lat         DOUBLE    NOT NULL,
+                    lon         DOUBLE    NOT NULL,
+                    event       VARCHAR   NOT NULL,
+                    zone_type   VARCHAR   NOT NULL,
+                    ingest_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+            conn.execute("""
+                CREATE INDEX IF NOT EXISTS idx_zone_mmsi_ts
+                ON zone_events (mmsi, timestamp DESC)
+            """)
+            conn.execute("""
+                CREATE INDEX IF NOT EXISTS idx_zone_ts
+                ON zone_events (timestamp DESC)
             """)
 
             # Migration: thêm cột nếu schema cũ thiếu
@@ -105,6 +145,87 @@ class DuckDBWriter:
             col_list = ", ".join(cols_to_insert)
             conn.execute(
                 f"INSERT INTO raw_vms ({col_list}) SELECT {col_list} FROM _batch"
+            )
+        finally:
+            conn.close()
+
+    def write_static_batch(self, records: list[dict]) -> None:
+        """
+        Merge partial static reports (Type 5 / Type 24 part 0/1) vào vessel_static.
+
+        Mỗi record là dict đã chuẩn hoá từ transformer; field thiếu = None.
+        COALESCE giữ lại giá trị cũ khi message mới không mang field đó —
+        nhờ vậy Type 24 part 1 không xoá vessel_name đã ghi bởi part 0.
+        """
+        if not records:
+            return
+
+        conn = duckdb.connect(self._db_path)
+        try:
+            now = datetime.now()
+            for r in records:
+                conn.execute(
+                    """
+                    INSERT INTO vessel_static (
+                        mmsi, last_static_time, vessel_name, call_sign,
+                        ship_type, imo, destination, draught,
+                        source_msg_type, updated_at
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT (mmsi) DO UPDATE SET
+                        last_static_time = GREATEST(
+                            vessel_static.last_static_time, excluded.last_static_time
+                        ),
+                        vessel_name     = COALESCE(excluded.vessel_name, vessel_static.vessel_name),
+                        call_sign       = COALESCE(excluded.call_sign,   vessel_static.call_sign),
+                        ship_type       = COALESCE(excluded.ship_type,   vessel_static.ship_type),
+                        imo             = COALESCE(excluded.imo,          vessel_static.imo),
+                        destination     = COALESCE(excluded.destination, vessel_static.destination),
+                        draught         = COALESCE(excluded.draught,     vessel_static.draught),
+                        source_msg_type = excluded.source_msg_type,
+                        updated_at      = excluded.updated_at
+                    """,
+                    [
+                        r["mmsi"],
+                        r.get("last_static_time"),
+                        r.get("vessel_name"),
+                        r.get("call_sign"),
+                        r.get("ship_type"),
+                        r.get("imo"),
+                        r.get("destination"),
+                        r.get("draught"),
+                        r.get("source_msg_type"),
+                        now,
+                    ],
+                )
+        finally:
+            conn.close()
+
+    def write_zone_events(self, records: list[dict]) -> None:
+        """Append zone boundary alerts (msg_type=99) vào zone_events."""
+        if not records:
+            return
+
+        df = pl.DataFrame(
+            records,
+            schema={
+                "mmsi":      pl.UInt32,
+                "timestamp": pl.Datetime,
+                "lat":       pl.Float64,
+                "lon":       pl.Float64,
+                "event":     pl.Utf8,
+                "zone_type": pl.Utf8,
+            },
+        )
+
+        conn = duckdb.connect(self._db_path)
+        try:
+            conn.register("_zone_batch", df)
+            conn.execute(
+                """
+                INSERT INTO zone_events (mmsi, timestamp, lat, lon, event, zone_type)
+                SELECT mmsi, timestamp, lat, lon, event, zone_type FROM _zone_batch
+                """
             )
         finally:
             conn.close()

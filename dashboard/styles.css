@@ -1,0 +1,271 @@
+/* ── App chrome ──────────────────────────────────────────────────────────── */
+#MainMenu, footer { visibility: hidden; }
+header[data-testid="stHeader"] {
+    background: transparent !important;
+    box-shadow: none !important;
+}
+header[data-testid="stHeader"] [data-testid="stToolbar"],
+header[data-testid="stHeader"] [data-testid="stDecoration"],
+header[data-testid="stHeader"] [data-testid="stStatusWidget"] {
+    visibility: hidden !important;
+}
+[data-testid="collapsedControl"] {
+    visibility: visible !important;
+    position: fixed !important;
+    top: 10px !important;
+    left: 10px !important;
+    z-index: 3000 !important;
+    background: #ffffff !important;
+    border: 1px solid #d6deea !important;
+    border-radius: 8px !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12) !important;
+    padding: 2px !important;
+    pointer-events: auto !important;
+}
+[data-testid="stAppViewContainer"] { background: #f5f6f8; }
+[data-testid="stMain"]             { background: #f5f6f8; }
+[data-testid="stBottom"]           { display: none !important; }
+[data-testid="stMainBlockContainer"] { padding-bottom: 0 !important; }
+.stMainBlockContainer              { padding-bottom: 0 !important; }
+
+/* ── Sidebar layout — must paint above pydeck iframe ────────────────────── */
+/* stSidebar                  : outer shell (z-index, border, shadow)
+   stSidebarContent/UserContent: width constraints when expanded
+   > div:first-child          : inner scroll container/padding */
+section[data-testid="stSidebar"] {
+    background: #f7f9fc !important;
+    border-right: 1px solid #d8e0ec;
+    box-shadow: 6px 0 18px rgba(15, 23, 42, 0.10);
+    color: #111827;
+    position: relative;
+    z-index: 1001 !important;
+    /* overflow: hidden removed — lets dropdowns/focus-rings escape the clip */
+}
+/* Content width/visibility only when expanded */
+section[data-testid="stSidebar"][aria-expanded="true"] [data-testid="stSidebarContent"],
+section[data-testid="stSidebar"][aria-expanded="true"] [data-testid="stSidebarUserContent"] {
+    background: #f7f9fc !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    overflow: visible !important;
+}
+section[data-testid="stSidebar"] > div:first-child {
+    padding: 14px 14px 48px;
+    overflow-y: auto;   /* scroll inside the content pane, not the whole sidebar */
+    overflow-x: visible !important;
+    box-sizing: border-box !important;
+}
+section[data-testid="stSidebar"] * {
+    color: inherit;
+    box-sizing: border-box !important;
+}
+section[data-testid="stSidebar"] label,
+section[data-testid="stSidebar"] label p,
+section[data-testid="stSidebar"] label span,
+section[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p,
+section[data-testid="stSidebar"] .stSelectbox label p {
+    color: #3d4148 !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+}
+
+/* ── Sidebar expanders ───────────────────────────────────────────────────── */
+section[data-testid="stSidebar"] [data-testid="stExpander"] {
+    border: 1px solid #dde5f0 !important;
+    border-radius: 10px !important;
+    margin-bottom: 10px !important;
+    background: #ffffff !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03) !important;
+}
+section[data-testid="stSidebar"] [data-testid="stExpander"] details {
+    background: #ffffff !important;
+    border-radius: 10px !important;
+}
+section[data-testid="stSidebar"] details summary {
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    color: #111827 !important;
+    background: #ffffff !important;
+    padding: 11px 12px !important;
+    letter-spacing: 0.2px !important;
+}
+section[data-testid="stSidebar"] details summary *,
+section[data-testid="stSidebar"] details summary svg {
+    color: #111827 !important;
+    fill: #111827 !important;
+    opacity: 1 !important;
+}
+section[data-testid="stSidebar"] details summary:hover {
+    background: #f4f7fc !important;
+    border-radius: 9px !important;
+}
+section[data-testid="stSidebar"] details > div > div {
+    padding: 10px 12px 12px !important;
+}
+
+/* ── Sidebar metrics ─────────────────────────────────────────────────────── */
+section[data-testid="stSidebar"] [data-testid="stMetric"] {
+    background: #f9fbff !important;
+    border: 1px solid #e6edf7 !important;
+    border-radius: 10px !important;
+    padding: 8px 10px !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+}
+section[data-testid="stSidebar"] [data-testid="stMetric"] label {
+    font-size: 11px !important;
+    color: #64748b !important;
+}
+section[data-testid="stSidebar"] [data-testid="stMetric"] [data-testid="stMetricValue"] {
+    font-size: clamp(1.5rem, 3.2vw, 1.85rem) !important;
+    color: #0f172a !important;
+    font-weight: 700 !important;
+    line-height: 1.15 !important;
+    overflow-wrap: anywhere !important;
+}
+section[data-testid="stSidebar"] [data-testid="stMetric"] [data-testid="stMetricDelta"] {
+    font-size: 11px !important;
+}
+
+/* ── Sidebar widgets: force light controls ───────────────────────────────── */
+section[data-testid="stSidebar"] [data-testid="stTextInput"] input,
+section[data-testid="stSidebar"] [data-testid="stTextInput"] input:focus {
+    background: #ffffff !important;
+    color: #111827 !important;
+    border: 1px solid #d8dee8 !important;
+    box-shadow: none !important;
+    caret-color: #111827 !important;
+}
+section[data-testid="stSidebar"] [data-testid="stTextInput"] input::placeholder {
+    color: #9aa3b2 !important;
+    opacity: 1 !important;
+}
+section[data-testid="stSidebar"] div[data-baseweb="input"],
+section[data-testid="stSidebar"] div[data-baseweb="input"] > div,
+section[data-testid="stSidebar"] div[data-baseweb="select"] > div {
+    background: #ffffff !important;
+    color: #111827 !important;
+    border-color: #cdd7e6 !important;
+    border-radius: 10px !important;
+    min-height: 40px !important;
+}
+section[data-testid="stSidebar"] div[data-baseweb="select"] span,
+section[data-testid="stSidebar"] div[data-baseweb="select"] input {
+    color: #111827 !important;
+}
+section[data-testid="stSidebar"] div[data-baseweb="select"] svg {
+    color: #667085 !important;
+    fill: #667085 !important;
+}
+
+/* Buttons in sidebar (Search / Refresh / Load / Clear) */
+section[data-testid="stSidebar"] [data-testid="stButton"] > button {
+    width: 100% !important;
+    min-height: 38px !important;
+    border-radius: 10px !important;
+    border: 1px solid #2c5aa0 !important;
+    background: #2f6fcb !important;
+    color: #ffffff !important;
+    font-weight: 600 !important;
+    box-shadow: none !important;
+}
+section[data-testid="stSidebar"] [data-testid="stButton"] > button:hover {
+    background: #255fb3 !important;
+    border-color: #224f95 !important;
+}
+section[data-testid="stSidebar"] [data-testid="stButton"] > button:focus {
+    box-shadow: 0 0 0 2px rgba(47, 111, 203, 0.22) !important;
+}
+section[data-testid="stSidebar"] [data-testid="stButton"] > button:disabled {
+    background: #e3e8f2 !important;
+    border-color: #d4dbea !important;
+    color: #8a95a8 !important;
+}
+
+/* Radio / checkbox / slider spacing */
+section[data-testid="stSidebar"] [data-testid="stRadio"] label,
+section[data-testid="stSidebar"] [data-testid="stCheckbox"] label {
+    font-size: 13px !important;
+}
+section[data-testid="stSidebar"] [data-testid="stCheckbox"] input,
+section[data-testid="stSidebar"] [data-testid="stRadio"] input {
+    accent-color: #2f6fcb !important;
+}
+section[data-testid="stSidebar"] [data-testid="stSelectSlider"] {
+    padding-top: 4px !important;
+}
+section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {
+    color: #64748b !important;
+    font-size: 11px !important;
+    overflow-wrap: anywhere !important;
+}
+
+/* Avoid clipped labels/content when sidebar width changes */
+section[data-testid="stSidebar"] [data-testid="column"] {
+    min-width: 0 !important;
+}
+section[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p,
+section[data-testid="stSidebar"] label p {
+    overflow-wrap: anywhere !important;
+}
+
+/* ── Map viewport ────────────────────────────────────────────────────────── */
+.block-container { padding: 0 !important; max-width: 100% !important; }
+[data-testid="stDeckGlJsonChart"],
+[data-testid="stDeckGlJsonChart"] > div,
+[data-testid="stDeckGlJsonChart"] iframe,
+iframe[title="pydeck"] {
+    height: calc(100vh - 2px) !important;
+    min-height: 600px !important;
+    display: block;
+    border: none;
+    z-index: 1 !important;
+}
+
+/* ── Form — remove default border ───────────────────────────────────────── */
+[data-testid="stForm"] { border: none !important; padding: 0 !important; }
+
+/* ── Shared component classes ────────────────────────────────────────────── */
+.og-divider  { height: 1px; background: #e5e8ef; margin: 12px 0; }
+.og-stat-row { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 6px; }
+.og-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12px; font-weight: 700;
+    padding: 5px 10px 5px 8px; border-radius: 20px; border: 1px solid;
+    white-space: nowrap;
+}
+.og-pill-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+.og-label {
+    font-size: 11px; font-weight: 800; letter-spacing: 0.6px;
+    text-transform: uppercase; color: #6b7280; margin-bottom: 8px;
+}
+.og-card {
+    background: #f8fafc; border: 1px solid #e1e6ef;
+    border-radius: 8px; padding: 10px 12px;
+}
+.og-card-mmsi {
+    font-size: 14px; font-weight: 600; color: #0d1117;
+    margin-bottom: 8px; letter-spacing: 0.2px;
+}
+.og-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 4px 0; border-bottom: 1px solid #eeeff1; font-size: 12px;
+}
+.og-row:last-child { border-bottom: none; }
+.og-row-label { color: #8a8f9e; }
+.og-row-value { color: #0d1117; font-weight: 500; }
+.og-status-badge {
+    display: inline-block; font-size: 11px; font-weight: 600;
+    padding: 2px 8px; border-radius: 4px; margin-top: 8px;
+}
+.og-violation-item {
+    display: flex; align-items: center; gap: 7px;
+    padding: 4px 0; border-bottom: 1px solid #eeeff1; font-size: 11px;
+}
+.og-violation-item:last-child { border-bottom: none; }
+[data-testid="stToggle"] label p {
+    font-size: 13px !important; font-weight: 600 !important; color: #374151 !important;
+}

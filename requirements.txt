@@ -10,6 +10,3 @@ pydeck
 pandas          # dùng cho zones.py (H3 hex DataFrame) và Streamlit internals
 geopandas       # đọc file .gpkg / .shp (EEZ, FAO zones)
 shapely         # geometry operations cho geopandas
-
-# ── Blockchain (stub) ─────────────────────────────────────────────────────────
-web3

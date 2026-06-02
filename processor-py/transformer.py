@@ -11,6 +11,18 @@ import polars as pl
 import config
 
 
+def _parse_ts(ts: Any) -> datetime | None:
+    """Parse AIS timestamp ('...Z' từ simulator hoặc '...' từ seed) → datetime."""
+    if not isinstance(ts, str):
+        return None
+    for fmt in ("%Y-%m-%dT%H:%M:%SZ", "%Y-%m-%dT%H:%M:%S"):
+        try:
+            return datetime.strptime(ts, fmt)
+        except ValueError:
+            continue
+    return None
+
+
 class VmsTransformer:
     """Validate và transform một batch VMS records thành Polars DataFrame."""
 
@@ -23,6 +35,7 @@ class VmsTransformer:
     # ── Public API ────────────────────────────────────────────────────────────
 
     def process(self, records: list[dict]) -> pl.DataFrame | None:
+        """Position reports (Type 1 / Type 18) → validated, H3-tagged DataFrame."""
         df = self._validate(records)
         if df is None or df.is_empty():
             return None
@@ -31,6 +44,82 @@ class VmsTransformer:
         df = self._check_outside_zone(df)
         df = self._assign_trip_id(df)
         return df
+
+    def process_static(self, records: list[dict]) -> list[dict] | None:
+        """
+        Static reports (Type 5 / Type 24) → merge-ready dicts cho vessel_static.
+
+        Type 5      → full profile (imo, call_sign, vessel_name, ship_type, ...)
+        Type 24 p0  → vessel_name
+        Type 24 p1  → ship_type, call_sign
+        Field thiếu = None; storage dùng COALESCE để merge từng phần.
+        """
+        out: list[dict] = []
+        for r in records:
+            mt = r.get("msg_type")
+            if mt not in (5, 24):
+                continue
+            mmsi = r.get("mmsi")
+            ts = _parse_ts(r.get("timestamp"))
+            if mmsi is None or ts is None:
+                continue
+
+            rec: dict[str, Any] = {
+                "mmsi":             int(mmsi),
+                "last_static_time": ts,
+                "vessel_name":      None,
+                "call_sign":        None,
+                "ship_type":        None,
+                "imo":              None,
+                "destination":      None,
+                "draught":          None,
+                "source_msg_type":  int(mt),
+            }
+            if mt == 5:
+                rec["vessel_name"] = r.get("vessel_name")
+                rec["call_sign"]   = r.get("call_sign")
+                rec["ship_type"]   = r.get("ship_type")
+                rec["imo"]         = r.get("imo")
+                rec["destination"] = r.get("destination")
+                rec["draught"]     = r.get("draught")
+            else:  # Type 24
+                part = r.get("part")
+                if part == 0:
+                    rec["vessel_name"] = r.get("vessel_name")
+                elif part == 1:
+                    rec["ship_type"] = r.get("ship_type")
+                    rec["call_sign"] = r.get("call_sign")
+                else:
+                    continue
+            out.append(rec)
+
+        return out or None
+
+    def process_zone_events(self, records: list[dict]) -> list[dict] | None:
+        """Zone alerts (Type 99) → dicts cho zone_events. Field bắt buộc đầy đủ."""
+        required = ("mmsi", "timestamp", "lat", "lon", "event", "zone_type")
+        out: list[dict] = []
+        for r in records:
+            if r.get("msg_type") != 99:
+                continue
+            if any(r.get(f) is None for f in required):
+                continue
+            ts = _parse_ts(r.get("timestamp"))
+            if ts is None:
+                continue
+            try:
+                out.append({
+                    "mmsi":      int(r["mmsi"]),
+                    "timestamp": ts,
+                    "lat":       float(r["lat"]),
+                    "lon":       float(r["lon"]),
+                    "event":     str(r["event"]),
+                    "zone_type": str(r["zone_type"]),
+                })
+            except (TypeError, ValueError):
+                continue
+
+        return out or None
 
     # ── Bước 1: Validate ──────────────────────────────────────────────────────
 
