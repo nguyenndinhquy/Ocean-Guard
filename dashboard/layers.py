@@ -47,10 +47,15 @@ def prepare_vessel_data(df_raw: pd.DataFrame) -> tuple[list[dict], list[dict]]:
         heading = int(row["heading"]) if pd.notna(row["heading"]) else 511
         h3_index = row.get("h3_index")
         h3_text = str(h3_index) if pd.notna(h3_index) and str(h3_index) else "N/A"
+        activity_state = _na(row.get("activity_state"))
+        is_fishing = (
+            _b(row.get("is_fishing"))
+            or str(activity_state or "") == "suspected_fishing"
+        )
         status  = resolve_status({
             "is_outside_zone": _b(row.get("is_outside_zone")),
             "is_violation":    _b(row.get("is_violation")),
-            "is_fishing":      _b(row.get("is_fishing")),
+            "is_fishing":      is_fishing,
             "nav_status":      int(row.get("nav_status", 0)),
             "speed":           _safe_float(row.get("speed")),
         })
@@ -87,9 +92,11 @@ def prepare_vessel_data(df_raw: pd.DataFrame) -> tuple[list[dict], list[dict]]:
             "display_lat":     display_lat,
             "display_lon":     display_lon,
             "speed":           spd_rounded,
+            "course":          _na(row.get("course")),
+            "msg_type":        _na(row.get("msg_type")),
             "heading":         heading,
             "nav_status":      int(row.get("nav_status", 0)),
-            "is_fishing":      _b(row.get("is_fishing")),
+            "is_fishing":      is_fishing,
             "is_violation":    is_viol,
             "is_outside_zone": is_outside,
             "h3_index":        h3_text,
@@ -109,9 +116,27 @@ def prepare_vessel_data(df_raw: pd.DataFrame) -> tuple[list[dict], list[dict]]:
             "static_ship_type":   _na(row.get("static_ship_type")),
             "static_destination": _na(row.get("static_destination")),
             "static_draught":     _na(row.get("static_draught")),
+            # realtime analytics from processor-py/raw_vms
+            "activity_state":       activity_state,
+            "activity_label_vi":    _na(row.get("activity_label_vi")),
+            "fishing_score":        _na(row.get("fishing_score")),
+            "activity_confidence":  _na(row.get("activity_confidence")),
+            "activity_reason":      _na(row.get("activity_reason")),
+            "estimated_lat":        _na(row.get("estimated_lat")),
+            "estimated_lon":        _na(row.get("estimated_lon")),
+            "location_confidence":  _na(row.get("location_confidence")),
+            "location_method":      _na(row.get("location_method")),
+            "position_quality":     _na(row.get("position_quality")),
+            "position_quality_label_vi": _na(row.get("position_quality_label_vi")),
+            "location_warning":     _na(row.get("location_warning")),
+            "zone_status":          _na(row.get("zone_status")),
+            "zone_status_label_vi": _na(row.get("zone_status_label_vi")),
+            "risk_level":           _na(row.get("risk_level")),
+            "risk_label_vi":        _na(row.get("risk_label_vi")),
+            "risk_reason":          _na(row.get("risk_reason")),
             "tooltip_title":   f"MMSI {int(row['mmsi'])} · {status_label(status)}",
             "tooltip_line1":   f"Tốc độ: {spd_rounded} kn  H3: {h3_text}",
-            "tooltip_line2":   flag_str,
+            "tooltip_line2":   str(row.get("risk_label_vi") or flag_str),
             "tooltip_time":    ts_fmt,
         })
         arrow_data.append({
@@ -367,7 +392,7 @@ _ZONE_EVENT_FALLBACK = [120, 90, 200, 220]
 
 
 def prepare_zone_events_data(records: list[dict]) -> list[dict]:
-    """Chuyển zone_events records (từ load_recent_zone_events) sang điểm pydeck."""
+    """Chuyển zone_events records (từ load_live_zone_events) sang điểm pydeck."""
     points: list[dict] = []
     for r in records:
         lat = r.get("lat")
@@ -541,3 +566,142 @@ def build_timeline_path_layer(path: list[dict]) -> pdk.Layer | None:
         joint_rounded=True,
         cap_rounded=True,
     )
+
+
+def prepare_historical_vessel_route(
+    df: pd.DataFrame,
+    until_date: str,
+    mmsi: int,
+) -> tuple[list[dict], list[dict], dict | None]:
+    """Chuyển đổi DataFrame lộ trình lịch sử của một MMSI cụ thể thành (path, points, current_point).
+    
+    Lọc chính xác theo mmsi và thời gian <= until_date.
+    """
+    if df.empty:
+        return [], [], None
+
+    # Guard: Lọc chính xác theo MMSI để tránh trộn lẫn dữ liệu
+    df_filtered = df[df["mmsi"] == int(mmsi)]
+    
+    # Lọc theo ngày đang kéo timeline
+    until_date_str = str(until_date)[:10]
+    df_filtered = df_filtered[df_filtered["timestamp"].astype(str).str[:10] <= until_date_str]
+    
+    if df_filtered.empty:
+        return [], [], None
+
+    # Đảm bảo sắp xếp tăng dần theo thời gian
+    df_filtered = df_filtered.sort_values("timestamp", ascending=True)
+
+    points: list[dict] = []
+    total = max(len(df_filtered) - 1, 1)
+    _alpha_span = config.TRAIL_ALPHA_MAX - config.TRAIL_ALPHA_MIN
+
+    for idx, row in enumerate(df_filtered.itertuples(index=False)):
+        alpha = int(config.TRAIL_ALPHA_MIN + _alpha_span * idx / total)
+        ts = str(row.timestamp)[:10]
+        hours = float(row.hours) if pd.notna(row.hours) else 0.0
+        fishing_hours = float(row.fishing_hours) if pd.notna(row.fishing_hours) else 0.0
+        cell_count = int(row.cell_count) if pd.notna(row.cell_count) else 0
+        
+        points.append({
+            "mmsi": int(mmsi),
+            "lat": float(row.lat),
+            "lon": float(row.lon),
+            "timestamp": ts,
+            "hours": hours,
+            "fishing_hours": fishing_hours,
+            "cell_count": cell_count,
+            "color": [25, 95, 170, alpha],
+            "tooltip_title": f"Lộ trình đại diện — MMSI {mmsi}",
+            "tooltip_line1": f"Hoạt động: {hours:.1f}h · Đánh bắt: {fishing_hours:.1f}h",
+            "tooltip_line2": f"Số ô hoạt động: {cell_count} (Lộ trình gần đúng từ AIS 2024)",
+            "tooltip_time": f"Ngày {ts}",
+        })
+
+    # Tạo path nếu có >= 2 điểm
+    path: list[dict] = []
+    if len(points) >= 2:
+        path = [{
+            "path": [[p["lon"], p["lat"]] for p in points],
+            "color": [25, 95, 170, 190],
+        }]
+
+    # Điểm hiện tại nổi bật (màu cam đỏ, nét đậm)
+    current_pt_raw = points[-1]
+    current_point = {
+        **current_pt_raw,
+        "color": [216, 90, 48, 255],
+        "tooltip_title": f"Vị trí ngày {current_pt_raw['timestamp']} (centroid) — MMSI {mmsi}",
+        "tooltip_line1": current_pt_raw["tooltip_line1"],
+        "tooltip_line2": current_pt_raw["tooltip_line2"],
+    }
+
+    return path, points, current_point
+
+
+def build_historical_route_path_layer(path: list[dict]) -> pdk.Layer | None:
+    if not path:
+        return None
+    return pdk.Layer(
+        "PathLayer",
+        id="historical_route_path",
+        data=path,
+        get_path="path",
+        get_color="color",
+        get_width=config.TRAIL_PATH_WIDTH_M,
+        width_min_pixels=config.TRAIL_PATH_MIN_PX,
+        width_max_pixels=config.TRAIL_PATH_MAX_PX,
+        pickable=False,
+        joint_rounded=True,
+        cap_rounded=True,
+    )
+
+
+def build_historical_route_points_layer(points: list[dict]) -> pdk.Layer | None:
+    if not points:
+        return None
+    return pdk.Layer(
+        "ScatterplotLayer",
+        id="historical_route_points",
+        data=points,
+        get_position="[lon, lat]",
+        get_fill_color="color",
+        get_line_color=[255, 255, 255, 160],
+        get_radius=config.TRAIL_POINT_RADIUS_M,
+        radius_min_pixels=config.TRAIL_POINT_MIN_PX,
+        radius_max_pixels=config.TRAIL_POINT_MAX_PX,
+        pickable=True,
+        stroked=True,
+        filled=True,
+        line_width_min_pixels=1,
+        auto_highlight=True,
+        highlight_color=[255, 235, 150, 230],
+    )
+
+
+def build_historical_current_point_layer(point: dict | None) -> pdk.Layer | None:
+    if not point:
+        return None
+    return pdk.Layer(
+        "ScatterplotLayer",
+        id="historical_current_point",
+        data=[point],
+        get_position="[lon, lat]",
+        get_fill_color="color",
+        get_line_color=[255, 255, 255, 225],
+        get_radius=config.VESSEL_MARKER_RADIUS_M,
+        radius_min_pixels=config.VESSEL_MARKER_MIN_PX + 2,
+        radius_max_pixels=config.VESSEL_MARKER_MAX_PX + 2,
+        pickable=True,
+        stroked=True,
+        filled=True,
+        line_width_min_pixels=2,
+        auto_highlight=True,
+        highlight_color=[255, 235, 150, 230],
+    )
+
+
+def build_historical_fishing_ground_layer(records: list[dict]) -> pdk.Layer | None:
+    """Tái sử dụng scatterplot layer để vẽ các ô ngư trường của ngày đang chọn."""
+    return build_historical_activity_layer(records)

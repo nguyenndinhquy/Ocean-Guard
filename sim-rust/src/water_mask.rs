@@ -60,8 +60,8 @@ impl WaterMask {
         }
         // Restricted zone in the Gulf of Tonkin (Vịnh Bắc Bộ) is treated as all water
         // to prevent snapping the violator vessel out of the zone.
-        if lat >= crate::config::RESTR_LAT_MIN && lat <= crate::config::RESTR_LAT_MAX
-            && lon >= crate::config::RESTR_LON_MIN && lon <= crate::config::RESTR_LON_MAX
+        if (crate::config::RESTR_LAT_MIN..=crate::config::RESTR_LAT_MAX).contains(&lat)
+            && (crate::config::RESTR_LON_MIN..=crate::config::RESTR_LON_MAX).contains(&lon)
         {
             return true;
         }

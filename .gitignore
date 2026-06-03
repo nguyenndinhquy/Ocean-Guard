@@ -253,6 +253,7 @@ gha-creds-*.json
 .cursor/
 .continue/
 .aider*
+.opencode.json
 .mcp.json
 CLAUDE.md
 AGENTS.local.md
@@ -271,5 +272,6 @@ docs/
 *.md
 # Added by code-review-graph
 .code-review-graph/
+.codegraph/
 
 .code-review-graph

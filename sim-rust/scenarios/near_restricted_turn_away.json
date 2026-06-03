@@ -1,0 +1,60 @@
+{
+  "name": "near_restricted_turn_away",
+  "start_time": "2026-05-31T10:00:00Z",
+  "tick_seconds": 30,
+  "vessels": [
+    {
+      "mmsi": 574100006,
+      "class": "B",
+      "ship_type": "fishing",
+      "vessel_name": "TAU CA QUAY LAI",
+      "call_sign": "XVSC0006",
+      "segments": [
+        {
+          "type": "transit",
+          "from": [20.28, 108.24],
+          "to": [20.60, 109.20],
+          "duration_min": 30,
+          "speed_kn": 10.0,
+          "nav_status": 0,
+          "truth_activity": "transit",
+          "truth_violation": false,
+          "truth_anomaly": "none"
+        },
+        {
+          "type": "transit",
+          "from": [20.60, 109.20],
+          "to": [20.70, 109.40],
+          "duration_min": 15,
+          "speed_kn": 8.0,
+          "nav_status": 0,
+          "truth_activity": "transit",
+          "truth_violation": false,
+          "truth_anomaly": "none"
+        },
+        {
+          "type": "transit",
+          "from": [20.70, 109.40],
+          "to": [20.40, 109.00],
+          "duration_min": 20,
+          "speed_kn": 10.0,
+          "nav_status": 0,
+          "truth_activity": "transit",
+          "truth_violation": false,
+          "truth_anomaly": "none"
+        },
+        {
+          "type": "transit",
+          "from": [20.40, 109.00],
+          "to": [20.28, 108.24],
+          "duration_min": 30,
+          "speed_kn": 10.0,
+          "nav_status": 0,
+          "truth_activity": "transit",
+          "truth_violation": false,
+          "truth_anomaly": "none"
+        }
+      ]
+    }
+  ]
+}
