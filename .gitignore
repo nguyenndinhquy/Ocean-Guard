@@ -215,6 +215,11 @@ __pycache__/
 # Rust
 sim-rust/target/
 
+# Runtime logs (nội dung log không đẩy lên git, chỉ giữ folder skeleton)
+run-logs/
+logs/**/*.log
+logs/**/*.jsonl
+
 # Data / database / seed artifacts
 # Không đẩy dữ liệu thô, seed nội bộ, DB runtime, hoặc file trung gian dung lượng lớn.
 data/db/
@@ -275,3 +280,5 @@ docs/
 .codegraph/
 
 .code-review-graph
+.codegraph
+.codex-runlogs
