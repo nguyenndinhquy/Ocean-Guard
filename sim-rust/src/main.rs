@@ -36,6 +36,33 @@ use std::io::BufRead;
 use std::sync::Arc;
 use water_mask::WaterMask;
 
+/// Khởi tạo logging: ghi đồng thời ra stderr (terminal) và file simulator.log.
+/// Level mặc định là INFO, ghi đè qua biến môi trường RUST_LOG.
+fn setup_logging(log_file: &str) -> Result<(), Box<dyn std::error::Error>> {
+    if let Some(parent) = std::path::Path::new(log_file).parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let level = env::var("RUST_LOG")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(log::LevelFilter::Info);
+
+    fern::Dispatch::new()
+        .format(|out, message, record| {
+            out.finish(format_args!(
+                "{} [{:<5}] {}",
+                chrono::Local::now().format("%Y-%m-%d %H:%M:%S"),
+                record.level(),
+                message
+            ))
+        })
+        .level(level)
+        .chain(std::io::stderr())
+        .chain(fern::log_file(log_file)?)
+        .apply()?;
+    Ok(())
+}
+
 /// Đọc CSV, deduplicate MMSI (first occurrence per line), loại violator, shuffle bằng seed.
 /// Trả Vec rỗng nếu file không đọc được → caller fallback về MMSI sequential.
 fn load_mmsi_from_csv(path: &str, violator_mmsi: u32, seed: u64) -> Vec<u32> {
@@ -79,7 +106,10 @@ fn load_mmsi_from_csv(path: &str, violator_mmsi: u32, seed: u64) -> Vec<u32> {
 
 #[tokio::main]
 async fn main() {
-    env_logger::init();
+    if let Err(e) = setup_logging("../logs/simulator/sim.log") {
+        eprintln!("[warn] Logging setup failed: {} — falling back to stderr only", e);
+        env_logger::init();
+    }
 
     let server_addr = env::var("SERVER_ADDR").unwrap_or_else(|_| DEFAULT_SERVER_ADDR.to_string());
     let vessel_count: u32 = env::var("VESSEL_COUNT")
@@ -112,7 +142,7 @@ async fn main() {
         let scenario_file = env::var("SCENARIO_FILE")
             .unwrap_or_else(|_| "scenarios/restricted_fishing.json".to_string());
         let gt_out = env::var("GROUND_TRUTH_OUT")
-            .unwrap_or_else(|_| "../run-logs/ground_truth.jsonl".to_string());
+            .unwrap_or_else(|_| "../logs/ground-truth/ground_truth.jsonl".to_string());
         let sim_start = env::var("SIM_START_TIME").ok();
         info!(
             "=== Scenario Mode ===\n\

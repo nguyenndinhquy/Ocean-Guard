@@ -54,7 +54,8 @@ def load_vessels_registry() -> None:
                    tonnage_gt, active_hours, fishing_hours
             FROM _vessels
         """)
-        count = conn.execute("SELECT COUNT(*) FROM vessels_registry").fetchone()[0]
+        row = conn.execute("SELECT COUNT(*) FROM vessels_registry").fetchone()
+        count = row[0] if row else 0
         print(f"[init] vessels_registry: {count:,} vessels loaded")
 
         # Kiểm tra violator vessel từ sim-rust
@@ -73,7 +74,8 @@ def ensure_vessels_registry() -> None:
     """Idempotent: chỉ load CSV nếu bảng vessels_registry đang rỗng."""
     conn = duckdb.connect(DB_PATH)
     try:
-        count = conn.execute("SELECT COUNT(*) FROM vessels_registry").fetchone()[0]
+        row = conn.execute("SELECT COUNT(*) FROM vessels_registry").fetchone()
+        count = row[0] if row else 0
     finally:
         conn.close()  # đóng trước để tránh DuckDB write-lock conflict
 
