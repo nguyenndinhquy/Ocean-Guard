@@ -28,9 +28,42 @@ def _table_exists(conn: duckdb.DuckDBPyConnection, name: str) -> bool:
         return False
 
 
+def _table_columns(conn: duckdb.DuckDBPyConnection, name: str) -> set[str]:
+    """Column names for optional-schema queries. Empty set if table is unavailable."""
+    try:
+        return {
+            str(row[0])
+            for row in conn.execute(f"DESCRIBE {name}").fetchall()
+            if row and row[0]
+        }
+    except Exception:
+        return set()
+
+
+def _optional_select(
+    available_columns: set[str],
+    column: str,
+    sql_type: str,
+    alias: str = "pos",
+) -> str:
+    """Return a SELECT expression for optional raw_vms columns on old DBs."""
+    if column in available_columns:
+        return f"{alias}.{column} AS {column}"
+    return f"NULL::{sql_type} AS {column}"
+
+
 def _parquet_ref(path: str) -> str:
     """DuckDB-safe parquet path literal for local, controlled config paths."""
     return "'" + path.replace("\\", "/").replace("'", "''") + "'"
+
+
+def _clamp_int(value, default: int, min_value: int, max_value: int) -> int:
+    """Convert controlled numeric inputs to a bounded int."""
+    try:
+        n = int(value)
+    except (TypeError, ValueError):
+        n = default
+    return max(min_value, min(n, max_value))
 
 
 def _historical_where(
@@ -241,18 +274,18 @@ def load_historical_activity(
     df["color"]    = [_row_color(row)  for row in df.itertuples(index=False)]
     df["radius_m"] = [_row_radius(row) for row in df.itertuples(index=False)]
     df["tooltip_title"] = [
-        f"AIS cell {lat:.2f}, {lon:.2f}"
+        f"Ô lưới AIS {lat:.2f}, {lon:.2f}"
         for lat, lon in zip(df["lat"], df["lon"])
     ]
     df["tooltip_line1"] = [
-        f"{int(vessels)} vessels - {int(records)} records"
+        f"{int(vessels)} tàu - {int(records)} bản ghi"
         for vessels, records in zip(df["vessel_count"], df["records"])
     ]
     df["tooltip_line2"] = [
-        f"Fishing {float(fh):,.1f}h - Total {float(hours):,.1f}h"
+        f"Đánh bắt {float(fh):,.1f}h - Tổng {float(hours):,.1f}h"
         for fh, hours in zip(df["fishing_hours"], df["hours"])
     ]
-    df["tooltip_time"] = f"{start_label} to {end_label}"
+    df["tooltip_time"] = f"Từ {start_label} đến {end_label}"
     return df
 
 
@@ -366,6 +399,34 @@ def load_live_dashboard_bundle(time_window_minutes: int) -> dict:
                 df = pd.DataFrame()
             else:
                 cutoff = pd.Timestamp(max_ts) - pd.Timedelta(minutes=mins)
+                # Optional-schema guards keep dashboard compatible with old DBs.
+                raw_cols = _table_columns(conn, "raw_vms")
+                optional_cols = [
+                    ("msg_type", "UTINYINT"),
+                    ("course", "FLOAT"),
+                    ("activity_state", "VARCHAR"),
+                    ("activity_label_vi", "VARCHAR"),
+                    ("fishing_score", "FLOAT"),
+                    ("activity_confidence", "FLOAT"),
+                    ("activity_reason", "VARCHAR"),
+                    ("estimated_lat", "DOUBLE"),
+                    ("estimated_lon", "DOUBLE"),
+                    ("location_confidence", "FLOAT"),
+                    ("location_method", "VARCHAR"),
+                    ("position_quality", "VARCHAR"),
+                    ("position_quality_label_vi", "VARCHAR"),
+                    ("location_warning", "VARCHAR"),
+                    ("zone_status", "VARCHAR"),
+                    ("zone_status_label_vi", "VARCHAR"),
+                    ("risk_level", "VARCHAR"),
+                    ("risk_label_vi", "VARCHAR"),
+                    ("risk_reason", "VARCHAR"),
+                ]
+                analytics_select = ", " + ", ".join(
+                    _optional_select(raw_cols, col, sql_type)
+                    for col, sql_type in optional_cols
+                )
+
                 # vessel_static (Type 5 / 24 runtime) là optional — guard cho DB cũ.
                 _has_static = _table_exists(conn, "vessel_static")
                 if _has_static:
@@ -393,7 +454,8 @@ def load_live_dashboard_bundle(time_window_minutes: int) -> dict:
                            pos.heading, pos.nav_status, pos.is_violation,
                            pos.is_outside_zone, pos.h3_index,
                            v.vessel_class, v.length_m, v.engine_power_kw,
-                           v.tonnage_gt, v.active_hours, v.fishing_hours{static_select}
+                           v.tonnage_gt, v.active_hours, v.fishing_hours
+                           {analytics_select}{static_select}
                     FROM windowed pos
                     LEFT JOIN vessels_registry v ON pos.mmsi = v.mmsi
                     {static_join}
@@ -416,7 +478,16 @@ def load_live_dashboard_bundle(time_window_minutes: int) -> dict:
                 if "is_outside_zone" not in df.columns: df["is_outside_zone"] = False
                 if "h3_index"        not in df.columns: df["h3_index"]        = None
                 for col in ("vessel_class", "length_m", "engine_power_kw",
-                            "tonnage_gt", "active_hours", "fishing_hours"):
+                            "tonnage_gt", "active_hours", "fishing_hours",
+                            "msg_type", "course", "activity_state",
+                            "activity_label_vi", "fishing_score",
+                            "activity_confidence", "activity_reason",
+                            "estimated_lat", "estimated_lon",
+                            "location_confidence", "location_method",
+                            "position_quality", "position_quality_label_vi",
+                            "location_warning", "zone_status",
+                            "zone_status_label_vi", "risk_level",
+                            "risk_label_vi", "risk_reason"):
                     if col not in df.columns:
                         df[col] = None
                 # Runtime static fields (Type 5 / 24) — None khi bảng chưa tồn tại
@@ -425,7 +496,10 @@ def load_live_dashboard_bundle(time_window_minutes: int) -> dict:
                             "static_draught"):
                     if col not in df.columns:
                         df[col] = None
-                df["is_fishing"] = df["nav_status"] == 7
+                suspected_fishing = (
+                    df["activity_state"].fillna("").astype(str) == "suspected_fishing"
+                )
+                df["is_fishing"] = (df["nav_status"] == 7) | suspected_fishing
 
             # ── Fleet summary derived from df (count always matches map) ───────
             def _ts(v) -> str | None:
@@ -436,7 +510,7 @@ def load_live_dashboard_bundle(time_window_minutes: int) -> dict:
             fleet: dict = {
                 "total":        n,
                 "active":       int((df["speed"].fillna(0) > 0.3).sum())            if n else 0,
-                "fishing":      int((df["nav_status"].fillna(0) == 7).sum())        if n else 0,
+                "fishing":      int(df["is_fishing"].fillna(False).astype(bool).sum()) if n else 0,
                 "violation":    int(df["is_violation"].fillna(False).astype(bool).sum()) if n else 0,
                 "last_updated": _ts(df["timestamp"].max()) if n else None,
                 "window_start": _ts(df["timestamp"].min()) if n else None,
@@ -505,24 +579,27 @@ def load_outside_zone_vessels() -> pd.DataFrame:
     return pd.DataFrame()
 
 
-def load_recent_zone_events(
+def load_live_zone_events(
     limit: int = 20,
-    minutes: int = 60,
+    minutes: int = 10,
     mmsi: int | None = None,
 ) -> pd.DataFrame:
-    """Sự kiện vượt biên vùng biển gần nhất (anchored to MAX timestamp).
+    """Zone events hiện tại, anchored theo MAX(raw_vms.timestamp) như live map.
 
     Trả DataFrame rỗng khi DB/bảng chưa tồn tại hoặc không có dữ liệu.
     """
     if not os.path.exists(config.DB_PATH):
         return pd.DataFrame()
 
-    mins = int(minutes)
-    lim = int(limit)
-    clauses = [f"timestamp >= (SELECT max_ts FROM anchor) - INTERVAL '{mins} minutes'"]
-    params: list = []
+    mins = _clamp_int(minutes, default=10, min_value=1, max_value=1440)
+    lim = _clamp_int(limit, default=20, min_value=1, max_value=200)
+    clauses = [
+        "(SELECT raw_max_ts FROM anchor) IS NOT NULL",
+        "ze.timestamp >= (SELECT raw_max_ts FROM anchor) - (? * INTERVAL '1 minute')",
+    ]
+    params: list = [mins]
     if mmsi is not None:
-        clauses.append("mmsi = ?")
+        clauses.append("ze.mmsi = ?")
         params.append(int(mmsi))
     params.append(lim)
     where_sql = " AND ".join(clauses)
@@ -531,13 +608,66 @@ def load_recent_zone_events(
         conn = None
         try:
             conn = _connect()
+            if not _table_exists(conn, "raw_vms") or not _table_exists(conn, "zone_events"):
+                return pd.DataFrame()
+            ingest_select = (
+                "ze.ingest_time"
+                if "ingest_time" in _table_columns(conn, "zone_events")
+                else "NULL AS ingest_time"
+            )
+            df = conn.execute(f"""
+                WITH anchor AS (SELECT MAX(timestamp) AS raw_max_ts FROM raw_vms)
+                SELECT ze.mmsi, ze.timestamp, ze.lat, ze.lon,
+                       ze.event, ze.zone_type, {ingest_select}
+                FROM zone_events ze
+                WHERE {where_sql}
+                ORDER BY ze.timestamp DESC
+                LIMIT ?
+            """, params).fetchdf()
+            return df
+        except Exception:
+            time.sleep(_RETRY_DELAY)
+        finally:
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+    return pd.DataFrame()
+
+
+def load_zone_event_history(
+    limit: int = 20,
+    mmsi: int | None = None,
+) -> pd.DataFrame:
+    """Lịch sử zone events gần nhất, không đại diện cho cảnh báo live hiện tại."""
+    if not os.path.exists(config.DB_PATH):
+        return pd.DataFrame()
+
+    lim = _clamp_int(limit, default=20, min_value=1, max_value=200)
+    clauses: list[str] = []
+    params: list = []
+    if mmsi is not None:
+        clauses.append("mmsi = ?")
+        params.append(int(mmsi))
+    params.append(lim)
+    where_sql = "WHERE " + " AND ".join(clauses) if clauses else ""
+
+    for _ in range(_MAX_RETRIES):
+        conn = None
+        try:
+            conn = _connect()
             if not _table_exists(conn, "zone_events"):
                 return pd.DataFrame()
+            ingest_select = (
+                "ingest_time"
+                if "ingest_time" in _table_columns(conn, "zone_events")
+                else "NULL AS ingest_time"
+            )
             df = conn.execute(f"""
-                WITH anchor AS (SELECT MAX(timestamp) AS max_ts FROM zone_events)
-                SELECT mmsi, timestamp, lat, lon, event, zone_type
+                SELECT mmsi, timestamp, lat, lon, event, zone_type, {ingest_select}
                 FROM zone_events
-                WHERE {where_sql}
+                {where_sql}
                 ORDER BY timestamp DESC
                 LIMIT ?
             """, params).fetchdf()
@@ -855,3 +985,144 @@ def load_seed_timeline_points(
         return df
     except Exception:
         return pd.DataFrame()
+
+
+def load_historical_vessel_track(
+    mmsi: int,
+    start_date: str,
+    end_date: str,
+) -> pd.DataFrame:
+    """Lấy dữ liệu AIS 2024 cho một tàu trong khoảng ngày và tính centroid đại diện theo ngày (lộ trình gần đúng)."""
+    if not os.path.exists(config.AIS_2024_PARQUET):
+        return pd.DataFrame()
+
+    ais_ref = _parquet_ref(config.AIS_2024_PARQUET)
+    conn = None
+    try:
+        conn = duckdb.connect()
+        # Tính weighted average centroid dựa trên hours. Nếu SUM(hours) = 0 thì fallback trung bình thường.
+        df = conn.execute(f"""
+            SELECT
+                mmsi,
+                CAST(date AS DATE) AS timestamp,
+                CASE 
+                    WHEN SUM(hours) > 0 THEN SUM(cell_ll_lat * hours) / SUM(hours) 
+                    ELSE AVG(cell_ll_lat) 
+                END AS lat,
+                CASE 
+                    WHEN SUM(hours) > 0 THEN SUM(cell_ll_lon * hours) / SUM(hours) 
+                    ELSE AVG(cell_ll_lon) 
+                END AS lon,
+                SUM(hours) AS hours,
+                SUM(fishing_hours) AS fishing_hours,
+                COUNT(*) AS cell_count,
+                'ais_2024_track' AS source
+            FROM read_parquet({ais_ref})
+            WHERE mmsi = ? AND CAST(date AS DATE) BETWEEN ? AND ?
+            GROUP BY mmsi, CAST(date AS DATE)
+            ORDER BY timestamp ASC
+        """, [int(mmsi), start_date, end_date]).fetchdf()
+        
+        # Đảm bảo cột timestamp là kiểu chuỗi dạng yyyy-mm-dd
+        if not df.empty:
+            df["timestamp"] = df["timestamp"].astype(str)
+            
+        return df
+    except Exception:
+        return pd.DataFrame()
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+
+def load_historical_fishing_ground_at(
+    day: str,
+    vessel_class: str | None = None,
+    max_cells: int = 8000,
+) -> pd.DataFrame:
+    """Lấy các ô/ngư trường có hoạt động đánh bắt tại đúng ngày timeline đang chọn (fishing_hours > 0)."""
+    if not os.path.exists(config.AIS_2024_PARQUET):
+        return pd.DataFrame()
+
+    has_vessels = os.path.exists(config.VESSELS_VN_PARQUET)
+    if not has_vessels:
+        vessel_class = None
+
+    ais_ref = _parquet_ref(config.AIS_2024_PARQUET)
+    
+    clauses = ["CAST(ais.date AS DATE) = ?", "ais.fishing_hours > 0"]
+    params: list = [day]
+    
+    join_sql = ""
+    cte_sql = ""
+    if has_vessels and vessel_class and vessel_class != "All":
+        cte_sql = "WITH " + _latest_vessels_cte()
+        join_sql = "LEFT JOIN latest_vessels v ON ais.mmsi = v.mmsi"
+        clauses.append("v.vessel_class = ?")
+        params.append(vessel_class)
+        
+    where_sql = " AND ".join(clauses)
+    params.append(int(max_cells))
+    conn = None
+    try:
+        conn = duckdb.connect()
+        df = conn.execute(f"""
+            {cte_sql}
+            SELECT
+                ais.cell_ll_lat AS lat,
+                ais.cell_ll_lon AS lon,
+                COUNT(*) AS records,
+                COUNT(DISTINCT ais.mmsi) AS vessel_count,
+                SUM(ais.hours) AS hours,
+                SUM(ais.fishing_hours) AS fishing_hours
+            FROM read_parquet({ais_ref}) ais
+            {join_sql}
+            WHERE {where_sql}
+            GROUP BY ais.cell_ll_lat, ais.cell_ll_lon
+            ORDER BY SUM(ais.fishing_hours) DESC, SUM(ais.hours) DESC
+            LIMIT ?
+        """, params).fetchdf()
+    except Exception:
+        return pd.DataFrame()
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+    if df.empty:
+        return df
+
+    max_fishing = max(float(df["fishing_hours"].max() or 0), 1.0)
+    max_hours = max(float(df["hours"].max() or 0), 1.0)
+
+    # Tính visual parameters
+    df["color"] = [
+        [216, 90, 48, int(85 + 145 * min(float(row.fishing_hours) / max_fishing, 1.0))]
+        for row in df.itertuples(index=False)
+    ]
+    df["radius_m"] = [
+        int(3500 + 14500 * min((float(row.fishing_hours) / max_fishing) ** 0.5, 1.0))
+        for row in df.itertuples(index=False)
+    ]
+    
+    # Tooltip hoàn toàn tiếng Việt
+    df["tooltip_title"] = [
+        f"Ngư trường {lat:.2f}, {lon:.2f}"
+        for lat, lon in zip(df["lat"], df["lon"])
+    ]
+    df["tooltip_line1"] = [
+        f"{int(vessels)} tàu - {int(records)} bản ghi"
+        for vessels, records in zip(df["vessel_count"], df["records"])
+    ]
+    df["tooltip_line2"] = [
+        f"Đánh bắt {float(fh):,.1f}h - Tổng {float(hours):,.1f}h"
+        for fh, hours in zip(df["fishing_hours"], df["hours"])
+    ]
+    df["tooltip_time"] = f"Ngày {day}"
+    
+    return df

@@ -18,6 +18,7 @@
 
 mod config;
 mod messages;
+mod scenario;
 mod simulator;
 mod vessel;
 mod water_mask;
@@ -104,6 +105,33 @@ async fn main() {
         .and_then(|v| v.parse::<f64>().ok())
         .map(|v| v.clamp(0.05, 2.0))
         .unwrap_or(DEFAULT_TICK_INTERVAL_SCALE);
+
+    // ── Scenario mode (SIM_MODE=scenario) ────────────────────────────────────
+    let sim_mode = env::var("SIM_MODE").unwrap_or_else(|_| "random".to_string());
+    if sim_mode == "scenario" {
+        let scenario_file = env::var("SCENARIO_FILE")
+            .unwrap_or_else(|_| "scenarios/restricted_fishing.json".to_string());
+        let gt_out = env::var("GROUND_TRUTH_OUT")
+            .unwrap_or_else(|_| "../run-logs/ground_truth.jsonl".to_string());
+        let sim_start = env::var("SIM_START_TIME").ok();
+        info!(
+            "=== Scenario Mode ===\n\
+             Scenario file  : {}\n\
+             Ground truth   : {}\n\
+             Server         : {}\n\
+             Tick scale     : {:.2}x",
+            scenario_file, gt_out, server_addr, tick_interval_scale
+        );
+        scenario::run_scenario(
+            scenario_file,
+            gt_out,
+            server_addr,
+            tick_interval_scale,
+            sim_start,
+        )
+        .await;
+        return;
+    }
 
     // Load water mask — try multiple candidate paths so the simulator works
     // whether launched from `sim-rust/` (cargo run) or from the repo root.

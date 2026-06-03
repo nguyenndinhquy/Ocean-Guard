@@ -1,0 +1,62 @@
+{
+  "name": "legal_trawler_zigzag",
+  "start_time": "2026-05-31T10:00:00Z",
+  "tick_seconds": 30,
+  "vessels": [
+    {
+      "mmsi": 574100002,
+      "class": "B",
+      "ship_type": "fishing",
+      "vessel_name": "QUANG NGAI 07",
+      "call_sign": "XVSC0002",
+      "segments": [
+        {
+          "type": "transit",
+          "from": [14.20, 110.80],
+          "to": [14.50, 111.00],
+          "duration_min": 20,
+          "speed_kn": 9.0,
+          "nav_status": 0,
+          "truth_activity": "transit",
+          "truth_violation": false,
+          "truth_anomaly": "none"
+        },
+        {
+          "type": "zigzag",
+          "from": [14.50, 111.00],
+          "bearing_deg": 45.0,
+          "amplitude_nm": 1.5,
+          "duration_min": 60,
+          "speed_kn": 2.5,
+          "nav_status": 7,
+          "truth_activity": "zigzag",
+          "truth_violation": false,
+          "truth_anomaly": "none"
+        },
+        {
+          "type": "zigzag",
+          "from": [14.60, 111.10],
+          "bearing_deg": 225.0,
+          "amplitude_nm": 1.5,
+          "duration_min": 60,
+          "speed_kn": 2.5,
+          "nav_status": 7,
+          "truth_activity": "zigzag",
+          "truth_violation": false,
+          "truth_anomaly": "none"
+        },
+        {
+          "type": "transit",
+          "from": [14.50, 111.00],
+          "to": [14.20, 110.80],
+          "duration_min": 20,
+          "speed_kn": 9.0,
+          "nav_status": 0,
+          "truth_activity": "transit",
+          "truth_violation": false,
+          "truth_anomaly": "none"
+        }
+      ]
+    }
+  ]
+}

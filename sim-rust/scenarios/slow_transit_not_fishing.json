@@ -1,0 +1,49 @@
+{
+  "name": "slow_transit_not_fishing",
+  "start_time": "2026-05-31T10:00:00Z",
+  "tick_seconds": 30,
+  "vessels": [
+    {
+      "mmsi": 574100004,
+      "class": "B",
+      "ship_type": "fishing",
+      "vessel_name": "BINH THUAN 04",
+      "call_sign": "XVSC0004",
+      "segments": [
+        {
+          "type": "transit",
+          "from": [10.70, 108.20],
+          "to": [11.00, 108.50],
+          "duration_min": 60,
+          "speed_kn": 4.5,
+          "nav_status": 0,
+          "truth_activity": "transit",
+          "truth_violation": false,
+          "truth_anomaly": "none"
+        },
+        {
+          "type": "transit",
+          "from": [11.00, 108.50],
+          "to": [11.40, 108.80],
+          "duration_min": 60,
+          "speed_kn": 5.0,
+          "nav_status": 0,
+          "truth_activity": "transit",
+          "truth_violation": false,
+          "truth_anomaly": "none"
+        },
+        {
+          "type": "transit",
+          "from": [11.40, 108.80],
+          "to": [10.70, 108.20],
+          "duration_min": 80,
+          "speed_kn": 5.0,
+          "nav_status": 0,
+          "truth_activity": "transit",
+          "truth_violation": false,
+          "truth_anomaly": "none"
+        }
+      ]
+    }
+  ]
+}

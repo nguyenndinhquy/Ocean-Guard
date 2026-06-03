@@ -4,22 +4,28 @@ header[data-testid="stHeader"] {
     background: transparent !important;
     box-shadow: none !important;
 }
-header[data-testid="stHeader"] [data-testid="stToolbar"],
 header[data-testid="stHeader"] [data-testid="stDecoration"],
 header[data-testid="stHeader"] [data-testid="stStatusWidget"] {
     visibility: hidden !important;
 }
+header[data-testid="stHeader"] [data-testid="stToolbar"] {
+    visibility: visible !important; /* Keep Streamlit's sidebar collapse/open control usable. */
+}
 [data-testid="collapsedControl"] {
+    display: flex !important;
     visibility: visible !important;
     position: fixed !important;
-    top: 10px !important;
-    left: 10px !important;
-    z-index: 3000 !important;
+    top: 12px !important;
+    left: 12px !important;
+    z-index: 5000 !important;
     background: #ffffff !important;
     border: 1px solid #d6deea !important;
     border-radius: 8px !important;
     box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12) !important;
-    padding: 2px !important;
+    min-width: 36px !important;
+    min-height: 36px !important;
+    align-items: center !important;
+    justify-content: center !important;
     pointer-events: auto !important;
 }
 [data-testid="stAppViewContainer"] { background: #f5f6f8; }
@@ -29,32 +35,47 @@ header[data-testid="stHeader"] [data-testid="stStatusWidget"] {
 .stMainBlockContainer              { padding-bottom: 0 !important; }
 
 /* ── Sidebar layout — must paint above pydeck iframe ────────────────────── */
-/* stSidebar                  : outer shell (z-index, border, shadow)
-   stSidebarContent/UserContent: width constraints when expanded
-   > div:first-child          : inner scroll container/padding */
+/* stSidebar            : outer shell, never scrolls
+   stSidebarContent     : fixed-height panel wrapper
+   stSidebarUserContent : the only vertical scroll container */
 section[data-testid="stSidebar"] {
     background: #f7f9fc !important;
     border-right: 1px solid #d8e0ec;
     box-shadow: 6px 0 18px rgba(15, 23, 42, 0.10);
     color: #111827;
-    position: relative;
-    z-index: 1001 !important;
-    /* overflow: hidden removed — lets dropdowns/focus-rings escape the clip */
+    height: 100vh !important;
+    max-height: 100vh !important;
+    overflow: visible !important;
+    position: relative !important;
+    z-index: 2500 !important;
 }
-/* Content width/visibility only when expanded */
-section[data-testid="stSidebar"][aria-expanded="true"] [data-testid="stSidebarContent"],
-section[data-testid="stSidebar"][aria-expanded="true"] [data-testid="stSidebarUserContent"] {
+section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {
     background: #f7f9fc !important;
+    height: 100vh !important;
+    max-height: 100vh !important;
     width: 100% !important;
     min-width: 0 !important;
     max-width: none !important;
-    opacity: 1 !important;
-    visibility: visible !important;
     overflow: visible !important;
 }
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {
+    background: #f7f9fc !important;
+    height: 100vh !important;
+    max-height: 100vh !important;
+    min-width: 0 !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    padding: 14px 14px 72px !important;
+    scrollbar-gutter: stable !important;
+    overscroll-behavior: contain !important;
+}
 section[data-testid="stSidebar"] > div:first-child {
-    padding: 14px 14px 48px;
-    overflow-y: auto;   /* scroll inside the content pane, not the whole sidebar */
+    height: 100vh !important;
+    max-height: 100vh !important;
+    padding: 0 !important;
+    overflow-y: visible !important;
     overflow-x: visible !important;
     box-sizing: border-box !important;
 }
@@ -213,7 +234,7 @@ section[data-testid="stSidebar"] label p {
 }
 
 /* ── Map viewport ────────────────────────────────────────────────────────── */
-.block-container { padding: 0 !important; max-width: 100% !important; }
+.block-container { padding: 0 !important; max-width: 100% !important; position: relative !important; }
 [data-testid="stDeckGlJsonChart"],
 [data-testid="stDeckGlJsonChart"] > div,
 [data-testid="stDeckGlJsonChart"] iframe,
@@ -269,3 +290,295 @@ iframe[title="pydeck"] {
 [data-testid="stToggle"] label p {
     font-size: 13px !important; font-weight: 600 !important; color: #374151 !important;
 }
+
+/* ── Floating Map Search Overlay ─────────────────────────────────────────── */
+/* Float the container at the top center of the map */
+div[class*="st-key-map_search_overlay"] {
+    position: absolute !important;
+    top: 24px !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    z-index: 2000 !important;
+    width: 600px !important;
+    background: rgba(255, 255, 255, 0.85) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+    border: 1px solid rgba(255, 255, 255, 0.6) !important;
+    border-radius: 16px !important;
+    box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.1), 0 8px 10px -6px rgba(15, 23, 42, 0.1) !important;
+    padding: 10px 14px !important;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+div[class*="st-key-map_search_overlay"]:focus-within {
+    background: rgba(255, 255, 255, 0.95) !important;
+    border-color: rgba(47, 111, 203, 0.4) !important;
+    box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.15), 0 10px 10px -5px rgba(15, 23, 42, 0.1) !important;
+}
+
+/* Remove default vertical block padding and margins inside the search container */
+div[class*="st-key-map_search_overlay"] [data-testid="stVerticalBlock"] > div {
+    padding: 0 !important;
+    margin: 0 !important;
+}
+
+/* Style selectboxes inside search overlay */
+div[class*="st-key-map_search_overlay"] div[data-baseweb="select"] > div {
+    background-color: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 10px !important;
+    min-height: 38px !important;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
+}
+
+/* ── Selected Vessel Floating Card (Right Side) ───────────────────────── */
+div[class*="st-key-selected_vessel_overlay"] {
+    position: absolute !important;
+    top: 24px !important;
+    right: 24px !important;
+    z-index: 1999 !important;
+    width: 380px !important;
+    max-height: calc(100vh - 48px) !important;
+    background: rgba(255, 255, 255, 0.96) !important;
+    color: #111827 !important;
+    color-scheme: light !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+    border: 1px solid rgba(203, 213, 225, 0.95) !important;
+    border-radius: 8px !important;
+    box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.1), 0 8px 10px -6px rgba(15, 23, 42, 0.1) !important;
+    padding: 16px !important;
+    overflow-y: auto !important;
+    transition: all 0.3s ease !important;
+}
+
+div[class*="st-key-selected_vessel_overlay"] [data-testid="stVerticalBlock"] > div {
+    padding: 0 !important;
+    margin: 0 !important;
+}
+
+div[class*="st-key-selected_vessel_overlay"],
+div[class*="st-key-selected_vessel_overlay"] *,
+div[class*="st-key-selected_vessel_overlay"] [data-testid="stMarkdownContainer"] p,
+div[class*="st-key-selected_vessel_overlay"] [data-testid="stCaptionContainer"] p,
+div[class*="st-key-selected_vessel_overlay"] label,
+div[class*="st-key-selected_vessel_overlay"] label p {
+    color: #111827 !important;
+    opacity: 1 !important;
+    text-shadow: none !important;
+}
+
+div[class*="st-key-selected_vessel_overlay"] [data-testid="stCaptionContainer"] p,
+div[class*="st-key-selected_vessel_overlay"] .og-vessel-card-head p,
+div[class*="st-key-selected_vessel_overlay"] .og-info-row span,
+div[class*="st-key-selected_vessel_overlay"] .og-analysis-note b {
+    color: #5b6472 !important;
+}
+
+div[class*="st-key-selected_vessel_overlay"] [data-testid="stMetric"] {
+    background: #f8fafc !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 8px !important;
+    padding: 8px 10px !important;
+}
+
+div[class*="st-key-selected_vessel_overlay"] [data-testid="stMetric"] label,
+div[class*="st-key-selected_vessel_overlay"] [data-testid="stMetric"] label p {
+    color: #5b6472 !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+}
+
+div[class*="st-key-selected_vessel_overlay"] [data-testid="stMetricValue"] {
+    color: #0f172a !important;
+    font-size: 18px !important;
+    line-height: 1.15 !important;
+}
+
+div[class*="st-key-selected_vessel_overlay"] [data-testid="stButton"] > button {
+    background: #ffffff !important;
+    color: #1f2937 !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 8px !important;
+    min-height: 34px !important;
+    font-weight: 700 !important;
+}
+
+div[class*="st-key-selected_vessel_overlay"] [data-testid="stButton"] > button:hover {
+    background: #eef4ff !important;
+    color: #123a7a !important;
+    border-color: #8fb4ed !important;
+}
+
+.og-vessel-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+}
+
+.og-vessel-card-head h3 {
+    margin: 0 0 2px;
+    font-size: 16px;
+    line-height: 1.2;
+    font-weight: 800;
+    color: #0f172a !important;
+}
+
+.og-vessel-card-head p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.25;
+}
+
+.og-risk-badge {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    min-height: 24px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    border: 1px solid #d7deea;
+    background: #f3f6fb;
+    color: #334155 !important;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1;
+}
+
+div[class*="st-key-selected_vessel_overlay"] .og-risk-critical {
+    background: #fff1f1;
+    border-color: #f3a8a8;
+    color: #b42318 !important;
+}
+
+div[class*="st-key-selected_vessel_overlay"] .og-risk-warning {
+    background: #fff7ed;
+    border-color: #fdba74;
+    color: #9a3412 !important;
+}
+
+div[class*="st-key-selected_vessel_overlay"] .og-risk-watch {
+    background: #eff6ff;
+    border-color: #93c5fd;
+    color: #1d4ed8 !important;
+}
+
+div[class*="st-key-selected_vessel_overlay"] .og-risk-normal {
+    background: #ecfdf3;
+    border-color: #86efac;
+    color: #166534 !important;
+}
+
+.og-info-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+    margin: 6px 0 10px;
+}
+
+.og-info-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 28px;
+    padding: 6px 8px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    font-size: 12px;
+}
+
+.og-info-row b {
+    color: #0f172a !important;
+    font-weight: 800;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+.og-analysis-note {
+    display: grid;
+    gap: 3px;
+    margin: 6px 0;
+    padding: 8px 10px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    font-size: 12px;
+    line-height: 1.35;
+}
+
+.og-analysis-note span {
+    color: #111827 !important;
+    overflow-wrap: anywhere;
+}
+
+.og-analysis-warning {
+    background: #fff7ed;
+    border-color: #fdba74;
+}
+
+@media (max-width: 900px) {
+    div[class*="st-key-selected_vessel_overlay"] {
+        left: 12px !important;
+        right: 12px !important;
+        top: auto !important;
+        bottom: 12px !important;
+        width: auto !important;
+        max-height: 45vh !important;
+    }
+}
+
+/* Scrollbar inside the right panel */
+div[class*="st-key-selected_vessel_overlay"]::-webkit-scrollbar {
+    width: 6px;
+}
+div[class*="st-key-selected_vessel_overlay"]::-webkit-scrollbar-track {
+    background: transparent;
+}
+div[class*="st-key-selected_vessel_overlay"]::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 3px;
+}
+div[class*="st-key-selected_vessel_overlay"]::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+}
+
+/* Custom styles for colorful alert items */
+.og-alert-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 10px;
+    border-radius: 8px;
+    margin-bottom: 6px;
+    font-size: 11px;
+    font-weight: 500;
+}
+.og-alert-item-red {
+    background: #fef2f2 !important;
+    border: 1px solid #fee2e2 !important;
+    color: #991b1b !important;
+}
+.og-alert-item-red span b {
+    color: #b91c1c !important;
+}
+.og-alert-item-orange {
+    background: #fff7ed !important;
+    border: 1px solid #ffedd5 !important;
+    color: #c2410c !important;
+}
+.og-alert-item-orange span b {
+    color: #ea580c !important;
+}
+.og-alert-item-purple {
+    background: #faf5ff !important;
+    border: 1px solid #f3e8ff !important;
+    color: #6b21a8 !important;
+}
+.og-alert-item-purple span b {
+    color: #7e22ce !important;
+}
+

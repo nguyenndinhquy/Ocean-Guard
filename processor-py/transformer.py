@@ -3,12 +3,15 @@
 # =============================================================================
 
 from datetime import datetime, timezone, timedelta
+from math import asin, atan2, cos, degrees, radians, sin
 from typing import Any
 
 import h3
 import polars as pl
 
 import config
+from behavior import analyze_fishing_behavior
+from location import estimate_trusted_location
 
 
 def _parse_ts(ts: Any) -> datetime | None:
@@ -29,8 +32,10 @@ class VmsTransformer:
     def __init__(self, restricted_zones: set[str], water_cells: set[str]) -> None:
         # {mmsi: {"last_ts": datetime, "trip_id": str}}
         self._vessel_state: dict[int, dict[str, Any]] = {}
+        self._position_history: dict[int, list[dict[str, Any]]] = {}
         self._restricted_zones = restricted_zones
         self._water_cells = water_cells
+        self._near_restricted_zones = self._build_near_restricted_zones(restricted_zones)
 
     # ── Public API ────────────────────────────────────────────────────────────
 
@@ -43,6 +48,7 @@ class VmsTransformer:
         df = self._check_violation(df)
         df = self._check_outside_zone(df)
         df = self._assign_trip_id(df)
+        df = self._apply_analytics(df)
         return df
 
     def process_static(self, records: list[dict]) -> list[dict] | None:
@@ -253,3 +259,160 @@ class VmsTransformer:
             trip_ids.append(trip_id)
 
         return sorted_df.with_columns(pl.Series("trip_id", trip_ids, dtype=pl.Utf8))
+
+    # ── Bước 5: Phân tích hành vi / vị trí / rủi ro ──────────────────────────
+
+    def _apply_analytics(self, df: pl.DataFrame) -> pl.DataFrame:
+        """Thêm các cột phân tích cho hành vi, vị trí tin cậy và risk H3."""
+        rows = df.to_dicts()
+        enriched: list[dict[str, Any]] = []
+
+        for row in rows:
+            mmsi = int(row["mmsi"])
+            history = self._position_history.get(mmsi, [])
+            behavior = analyze_fishing_behavior(history + [row])
+            location = estimate_trusted_location(row, history)
+            risk = self._analyze_spatial_risk(row, behavior)
+            enriched_row = {**row, **behavior, **location, **risk}
+            enriched.append(enriched_row)
+            self._remember_position(mmsi, enriched_row)
+
+        return pl.DataFrame(enriched, infer_schema_length=len(enriched))
+
+    def _remember_position(self, mmsi: int, row: dict[str, Any]) -> None:
+        """Lưu lịch sử ngắn hạn theo MMSI cho detector realtime."""
+        ts = row.get("timestamp")
+        if not isinstance(ts, datetime):
+            return
+        history = self._position_history.setdefault(mmsi, [])
+        history.append(row)
+        cutoff = ts - timedelta(minutes=30)
+        self._position_history[mmsi] = [
+            r for r in history
+            if isinstance(r.get("timestamp"), datetime) and r["timestamp"] >= cutoff
+        ][-120:]
+
+    def _build_near_restricted_zones(self, restricted_zones: set[str]) -> set[str]:
+        """Cells kề vùng cấm, dùng cho cảnh báo sớm."""
+        near: set[str] = set()
+        for cell in restricted_zones:
+            try:
+                near.update(h3.grid_disk(cell, 1))
+            except Exception:
+                continue
+        return near - restricted_zones
+
+    def _analyze_spatial_risk(
+        self,
+        row: dict[str, Any],
+        behavior: dict[str, Any],
+    ) -> dict[str, Any]:
+        h3_index = str(row.get("h3_index") or "")
+        is_restricted = bool(row.get("is_violation"))
+        is_outside = bool(row.get("is_outside_zone"))
+        is_near = h3_index in self._near_restricted_zones
+        predicted_cell = self._predict_h3_cell(row, minutes=15)
+        predicted_restricted = (
+            predicted_cell in self._restricted_zones
+            if predicted_cell is not None else False
+        )
+        predicted_near = (
+            predicted_cell in self._near_restricted_zones
+            if predicted_cell is not None else False
+        )
+        suspected_fishing = behavior.get("activity_state") == "suspected_fishing"
+
+        if is_restricted:
+            risk_level = "critical"
+            risk_label = "Khẩn cấp"
+            zone_status = "restricted"
+            zone_label = "Trong vùng cấm"
+            reason = "Tàu đã vào vùng cấm"
+            if suspected_fishing:
+                reason = "Nghi khai thác trong vùng cấm"
+        elif is_outside:
+            risk_level = "warning"
+            risk_label = "Cảnh báo"
+            zone_status = "outside_monitoring"
+            zone_label = "Ngoài vùng giám sát"
+            reason = "Tàu ngoài vùng nước đang giám sát"
+        elif predicted_restricted:
+            risk_level = "warning"
+            risk_label = "Cảnh báo"
+            zone_status = "near_restricted" if is_near else "safe"
+            zone_label = "Gần vùng cấm" if is_near else "Bình thường"
+            reason = "Dự đoán hướng đi có thể vào vùng cấm trong 15 phút"
+        elif is_near and suspected_fishing:
+            risk_level = "warning"
+            risk_label = "Cảnh báo"
+            zone_status = "near_restricted"
+            zone_label = "Gần vùng cấm"
+            reason = "Nghi khai thác gần vùng cấm"
+        elif is_near or predicted_near:
+            risk_level = "watch"
+            risk_label = "Theo dõi"
+            zone_status = "near_restricted"
+            zone_label = "Gần vùng cấm"
+            reason = "Tàu gần vùng cấm hoặc đang tiến gần vùng cấm"
+        else:
+            risk_level = "normal"
+            risk_label = "Bình thường"
+            zone_status = "safe"
+            zone_label = "Bình thường"
+            reason = "Không có tín hiệu rủi ro vùng biển"
+
+        return {
+            "zone_status": zone_status,
+            "zone_status_label_vi": zone_label,
+            "risk_level": risk_level,
+            "risk_label_vi": risk_label,
+            "risk_reason": reason,
+        }
+
+    def _predict_h3_cell(self, row: dict[str, Any], minutes: int) -> str | None:
+        """Dự phóng ngắn hạn bằng speed/course để kiểm tra hướng vào vùng cấm."""
+        lat = _to_float(row.get("lat"))
+        lon = _to_float(row.get("lon"))
+        speed = _to_float(row.get("speed")) or 0.0
+        course = _to_float(row.get("course"))
+        if lat is None or lon is None or course is None or speed <= 0.1:
+            return None
+        pred_lat, pred_lon = _project_position(lat, lon, speed, course, minutes * 60)
+        try:
+            return h3.latlng_to_cell(pred_lat, pred_lon, config.H3_RESOLUTION)
+        except Exception:
+            return None
+
+
+def _to_float(value: Any) -> float | None:
+    if value is None:
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _project_position(
+    lat: float,
+    lon: float,
+    speed_kn: float,
+    course_deg: float,
+    elapsed_seconds: float,
+) -> tuple[float, float]:
+    distance_nm = max(speed_kn, 0.0) * max(elapsed_seconds, 0.0) / 3600.0
+    distance_km = distance_nm * 1.852
+    radius_km = 6371.0
+    bearing = radians(course_deg)
+    lat1 = radians(lat)
+    lon1 = radians(lon)
+    ang_dist = distance_km / radius_km
+    lat2 = asin(
+        sin(lat1) * cos(ang_dist)
+        + cos(lat1) * sin(ang_dist) * cos(bearing)
+    )
+    lon2 = lon1 + atan2(
+        sin(bearing) * sin(ang_dist) * cos(lat1),
+        cos(ang_dist) - sin(lat1) * sin(lat2),
+    )
+    return degrees(lat2), ((degrees(lon2) + 540.0) % 360.0) - 180.0

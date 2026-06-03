@@ -39,6 +39,23 @@ class DuckDBWriter:
                     trip_id      VARCHAR,
                     is_violation    BOOLEAN    DEFAULT FALSE,
                     is_outside_zone BOOLEAN    DEFAULT FALSE,
+                    activity_state       VARCHAR,
+                    activity_label_vi    VARCHAR,
+                    fishing_score        FLOAT,
+                    activity_confidence  FLOAT,
+                    activity_reason      VARCHAR,
+                    estimated_lat        DOUBLE,
+                    estimated_lon        DOUBLE,
+                    location_confidence  FLOAT,
+                    location_method      VARCHAR,
+                    position_quality     VARCHAR,
+                    position_quality_label_vi VARCHAR,
+                    location_warning     VARCHAR,
+                    zone_status          VARCHAR,
+                    zone_status_label_vi VARCHAR,
+                    risk_level           VARCHAR,
+                    risk_label_vi        VARCHAR,
+                    risk_reason          VARCHAR,
                     ingest_time     TIMESTAMP  DEFAULT CURRENT_TIMESTAMP
                 )
             """)
@@ -111,6 +128,23 @@ class DuckDBWriter:
                 ("trip_id",         "VARCHAR"),
                 ("is_violation",    "BOOLEAN"),
                 ("is_outside_zone", "BOOLEAN"),
+                ("activity_state",             "VARCHAR"),
+                ("activity_label_vi",          "VARCHAR"),
+                ("fishing_score",              "FLOAT"),
+                ("activity_confidence",        "FLOAT"),
+                ("activity_reason",            "VARCHAR"),
+                ("estimated_lat",              "DOUBLE"),
+                ("estimated_lon",              "DOUBLE"),
+                ("location_confidence",        "FLOAT"),
+                ("location_method",            "VARCHAR"),
+                ("position_quality",           "VARCHAR"),
+                ("position_quality_label_vi",  "VARCHAR"),
+                ("location_warning",           "VARCHAR"),
+                ("zone_status",                "VARCHAR"),
+                ("zone_status_label_vi",       "VARCHAR"),
+                ("risk_level",                 "VARCHAR"),
+                ("risk_label_vi",              "VARCHAR"),
+                ("risk_reason",                "VARCHAR"),
             ]
             for col, col_type in new_cols:
                 if col not in existing:
@@ -135,6 +169,12 @@ class DuckDBWriter:
             "mmsi", "msg_type", "timestamp", "lat", "lon",
             "speed", "course", "heading", "nav_status",
             "h3_index", "trip_id", "is_violation", "is_outside_zone",
+            "activity_state", "activity_label_vi", "fishing_score",
+            "activity_confidence", "activity_reason",
+            "estimated_lat", "estimated_lon", "location_confidence",
+            "location_method", "position_quality", "position_quality_label_vi",
+            "location_warning", "zone_status", "zone_status_label_vi",
+            "risk_level", "risk_label_vi", "risk_reason",
         }
         cols_to_insert = [c for c in df.columns if c in table_cols]
         df_insert = df.select(cols_to_insert)

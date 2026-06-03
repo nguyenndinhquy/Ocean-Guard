@@ -1,0 +1,60 @@
+{
+  "name": "legal_purse_seine_circle",
+  "start_time": "2026-05-31T10:00:00Z",
+  "tick_seconds": 30,
+  "vessels": [
+    {
+      "mmsi": 574100001,
+      "class": "B",
+      "ship_type": "fishing",
+      "vessel_name": "BIEN DONG LEGAL 01",
+      "call_sign": "XVSC0001",
+      "segments": [
+        {
+          "type": "transit",
+          "from": [12.20, 109.30],
+          "to": [12.50, 109.50],
+          "duration_min": 25,
+          "speed_kn": 10.0,
+          "nav_status": 0,
+          "truth_activity": "transit",
+          "truth_violation": false,
+          "truth_anomaly": "none"
+        },
+        {
+          "type": "circle",
+          "center": [12.50, 109.50],
+          "radius_nm": 2.0,
+          "duration_min": 60,
+          "speed_kn": 3.0,
+          "nav_status": 7,
+          "truth_activity": "fishing",
+          "truth_violation": false,
+          "truth_anomaly": "none"
+        },
+        {
+          "type": "circle",
+          "center": [12.52, 109.48],
+          "radius_nm": 2.0,
+          "duration_min": 60,
+          "speed_kn": 3.0,
+          "nav_status": 7,
+          "truth_activity": "fishing",
+          "truth_violation": false,
+          "truth_anomaly": "none"
+        },
+        {
+          "type": "transit",
+          "from": [12.52, 109.48],
+          "to": [12.20, 109.30],
+          "duration_min": 25,
+          "speed_kn": 10.0,
+          "nav_status": 0,
+          "truth_activity": "transit",
+          "truth_violation": false,
+          "truth_anomaly": "none"
+        }
+      ]
+    }
+  ]
+}
