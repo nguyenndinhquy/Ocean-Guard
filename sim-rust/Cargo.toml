@@ -10,7 +10,7 @@ edition = "2021"
 #   - serde  : Serialization framework
 #   - serde_json: JSON serializer (Fast path via SIMD on x86)
 #   - rand   : Random number generation for vessel simulation
-#   - log / env_logger: Structured logging (NO print! macro)
+#   - log / env_logger / fern: Structured logging to stderr + file (NO print! macro)
 # ─────────────────────────────────────────────────────
 [dependencies]
 tokio      = { version = "1",   features = ["full"] }
@@ -19,5 +19,6 @@ serde_json = { version = "1" }
 rand       = { version = "0.8" }
 log        = { version = "0.4" }
 env_logger = { version = "0.11" }
+fern       = { version = "0.6" }
 chrono     = { version = "0.4", features = ["clock"] }
 h3o        = { version = "0.6" }
