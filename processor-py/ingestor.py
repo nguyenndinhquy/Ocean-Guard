@@ -3,6 +3,7 @@
 # =============================================================================
 
 import json
+import logging
 import threading
 import time
 from socket import socket, AF_INET, SOCK_STREAM, SOL_SOCKET, SO_REUSEADDR
@@ -10,6 +11,8 @@ from socket import socket, AF_INET, SOCK_STREAM, SOL_SOCKET, SO_REUSEADDR
 import config
 from storage import DuckDBWriter
 from transformer import VmsTransformer
+
+logger = logging.getLogger(__name__)
 
 
 class TcpIngestor:
@@ -34,11 +37,11 @@ class TcpIngestor:
         server.setsockopt(SOL_SOCKET, SO_REUSEADDR, 1)
         server.bind((config.HOST, config.PORT))
         server.listen(5)
-        print(f"[ingestor] Listening on {config.HOST}:{config.PORT}", flush=True)
+        logger.info("Listening on %s:%s", config.HOST, config.PORT)
 
         while True:
             conn_sock, addr = server.accept()
-            print(f"[ingestor] Connected: {addr}", flush=True)
+            logger.info("Connected: %s", addr)
             threading.Thread(
                 target=self._handle_connection,
                 args=(conn_sock, addr),
@@ -115,10 +118,10 @@ class TcpIngestor:
             if batch:
                 self._flush(batch)
         except Exception as exc:
-            print(f"[ingestor] Error from {addr}: {exc}", flush=True)
+            logger.error("Error from %s: %s", addr, exc)
         finally:
             conn_sock.close()
-            print(f"[ingestor] Disconnected: {addr}", flush=True)
+            logger.info("Disconnected: %s", addr)
 
     # ── Batch flush ───────────────────────────────────────────────────────────
 
@@ -141,8 +144,4 @@ class TcpIngestor:
                 n_zone = len(zone_recs)
 
             if n_pos or n_static or n_zone:
-                print(
-                    f"[ingestor] Wrote pos={n_pos} static={n_static} "
-                    f"zone={n_zone} to DuckDB",
-                    flush=True,
-                )
+                logger.info("Wrote pos=%s static=%s zone=%s to DuckDB", n_pos, n_static, n_zone)

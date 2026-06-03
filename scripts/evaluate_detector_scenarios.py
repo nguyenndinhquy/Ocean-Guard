@@ -5,7 +5,7 @@ evaluate_detector_scenarios.py — Compare ground truth against DuckDB detector 
 Usage:
     python scripts/evaluate_detector_scenarios.py \
         --db data/db/ocean_guard.db \
-        --truth run-logs/ground_truth.jsonl \
+        --truth logs/ground-truth/ground_truth.jsonl \
         [--tolerance 45] \
         [--require-scenarios restricted_fishing,position_jump]
 
