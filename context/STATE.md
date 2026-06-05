@@ -62,9 +62,11 @@ Start order: processor → simulator → dashboard.
   - Files: `processor-py/transformer.py`, `scripts/evaluate_detector_scenarios.py`, any config emitting `low`
   - Done when: grep for `"low"` in risk-related paths returns zero results; evaluator runs without key errors
 
-- `[ ]` **Scenario mode end-to-end verification**
+- `[~]` **Scenario mode end-to-end verification**
   - Run: `SIM_MODE=scenario cargo run` in sim-rust → confirm ground truth written to `logs/ground-truth/ground_truth.jsonl`
   - Run: `python scripts/evaluate_detector_scenarios.py --db data/db/ocean_guard.db --truth logs/ground-truth/ground_truth.jsonl`
+  - Note 2026-06-05: scenario runner reached scenario mode and wrote live rows, but the
+    evaluator run was interrupted before completion; do not mark verified yet.
   - Done when: evaluator outputs per-scenario PASS/FAIL with match rate; no crash
 
 ### P1 — Required for thesis/demo quality
@@ -74,8 +76,10 @@ Start order: processor → simulator → dashboard.
   - Cover: fishing-aware violation logic, invalid rows, H3 seed mismatch behavior
   - Done when: all tests pass; add at least 1 test for new `is_violation` semantics
 
-- `[ ]` **Dashboard browser smoke**
+- `[~]` **Dashboard browser smoke**
   - Verify manually: map renders, vessel markers + heading arrows visible, selected vessel ring/trail works, active violations and outside-zone panels render, data health warnings show when seed/geo missing
+  - Note 2026-06-05: demo-live UI/performance defaults updated; manual browser smoke
+    still needs to be run before marking `[v]`.
   - Done when: no console errors, all panels render correctly with live simulator data
 
 - `[ ]` **Evaluator thesis-friendly output**

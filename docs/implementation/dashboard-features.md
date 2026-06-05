@@ -49,9 +49,17 @@ Vessel status labels:
 
 The map also renders heading arrows when heading data is available.
 
+Demo-live defaults prioritise first-render speed:
+
+- vessel markers are enabled;
+- maritime boundaries and restricted zones are enabled;
+- track/events are enabled;
+- H3 density is available but disabled by default;
+- historical AIS overlays are disabled by default.
+
 ## 5. Sidebar Alerts Panel
 
-The sidebar alert expander groups three compact operator lists:
+The sidebar alert expander is open by default and groups three compact operator lists:
 
 - active violations from `raw_vms.is_violation = TRUE` in the latest 10-minute event-time window;
 - outside-zone vessels from `raw_vms.is_outside_zone = TRUE` in the latest 10-minute event-time window;
@@ -116,10 +124,12 @@ Boundary layers use files under `data/geo/` when available.
 Typical examples:
 
 - EEZ boundaries;
-- FAO fishing zones;
 - maritime boundary overlays.
 
 These files are large and should remain local-only.
+
+FAO zone rendering is not part of the active dashboard path because FAO layer /
+region selector work is deferred by `context/RULES.md`.
 
 ## 10. Historical AIS 2024 View
 
@@ -154,12 +164,11 @@ DuckDB is read with retry handling because the processor may briefly lock the DB
 
 | Feature | Code | Data source |
 |---|---|---|
-| Latest vessels | `dashboard/queries.py::load_latest_vessels` | DuckDB `raw_vms`, `vessels_registry` |
-| Fleet summary | `dashboard/queries.py::load_fleet_summary` | DuckDB `raw_vms` |
+| Latest vessels + fleet summary | `dashboard/queries.py::load_live_dashboard_bundle` | DuckDB `raw_vms`, `vessels_registry` |
 | Active violations | `dashboard/queries.py::load_active_violations` | DuckDB `raw_vms.is_violation` |
 | Outside zone | `dashboard/queries.py::load_outside_zone_vessels` | DuckDB `raw_vms.is_outside_zone` |
-| Zone boundary events | `dashboard/queries.py::load_recent_zone_events` | DuckDB `zone_events` |
-| Sidebar alert rendering | `dashboard/main.py::_render_alert_rows` | Cached alert rows loaded before sidebar render |
+| Zone boundary events | `dashboard/queries.py::load_live_zone_events` | DuckDB `zone_events` |
+| Sidebar alert rendering | `dashboard/sidebar.py::_render_alerts`, `dashboard/formatters.py::render_alert_rows` | Cached alert rows loaded before sidebar render |
 | Vessel trip | `dashboard/queries.py::load_vessel_trip` | DuckDB `raw_vms.trip_id` |
 | Vessel trail | `dashboard/queries.py::load_vessel_trail` | DuckDB `raw_vms` |
 | DB status | `dashboard/queries.py::load_db_status` | DuckDB file and `raw_vms` |
@@ -193,7 +202,7 @@ DuckDB is read with retry handling because the processor may briefly lock the DB
 
 ### 14.2 Live Overview And Alerts — Event-Time Window
 
-`queries.load_fleet_summary()` no longer uses `now()` (which can silently
+`queries.load_live_dashboard_bundle()` no longer uses `now()` (which can silently
 return zero rows when DB data is older than wall-clock time or when `pytz` is
 missing). Instead:
 
@@ -202,9 +211,9 @@ missing). Instead:
 3. Deduplicate to one row per MMSI (latest), then count.
 
 Same event-time anchor pattern is used by `load_active_violations()`,
-`load_outside_zone_vessels()`, and `load_recent_zone_events()`.
+`load_outside_zone_vessels()`, and `load_live_zone_events()`.
 
-`load_fleet_summary` now returns additional keys: `window_start`, `window_end`,
+`load_live_dashboard_bundle()` returns fleet keys including `window_start`, `window_end`,
 `mode="event_time"`. The sidebar shows these as captions. If `total == 0` and
 the DB file exists, a warning is shown explaining the window mismatch.
 
@@ -212,7 +221,7 @@ the DB file exists, a warning is shown explaining the window mismatch.
 
 Alert data is loaded through cached query wrappers before `render_sidebar()` is
 called. The sidebar only renders UI/session state and delegates repeated alert
-row HTML to `dashboard/main.py::_render_alert_rows`.
+row HTML to `dashboard/formatters.py::render_alert_rows`.
 
 ### 14.4 CSS Separation
 
@@ -307,7 +316,7 @@ Quarter preset selector added to AIS 2024 HISTORY sidebar section:
 | Feature | Code |
 |---|---|
 | Boundary line layer builder | `dashboard/layers.py::build_geo_line_layer` |
-| All boundary data loader | `dashboard/main.py::_load_all_boundary_layers` |
+| All boundary data loader | `dashboard/data_loaders.py::load_all_boundary_layers` |
 | Vessel tooltip standardisation | `dashboard/layers.py::prepare_vessel_data` |
-| Quarter preset UI | `dashboard/main.py::render_sidebar` (AIS 2024 HISTORY section) |
+| Quarter preset UI | `dashboard/sidebar.py::render_sidebar` (AIS 2024 HISTORY section) |
 | Trail limit 300 | `dashboard/queries.py::load_vessel_trail` |

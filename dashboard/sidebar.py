@@ -10,7 +10,6 @@ import streamlit as st
 import config
 import queries
 from data_loaders import (
-    load_fao_zone_paths,
     load_historical_metadata,
     load_historical_summary,
 )
@@ -81,7 +80,7 @@ def _render_fleet_overview(fleet_summary: dict, bundle_ok: bool, db_status: dict
 
 
 def _render_alerts(alert_data: dict[str, list[dict]]) -> None:
-    with st.expander("CẢNH BÁO", expanded=False):
+    with st.expander("CẢNH BÁO", expanded=True):
         st.markdown("**Cảnh báo vi phạm**")
         all_violations = alert_data.get("violations", []) + alert_data.get("outside_zone", [])
         if not all_violations:
@@ -114,7 +113,7 @@ def _render_alerts(alert_data: dict[str, list[dict]]) -> None:
 
 
 def _render_live_filters() -> None:
-    with st.expander("BỘ LỌC", expanded=True):
+    with st.expander("BỘ LỌC", expanded=False):
         st.radio(
             "Trạng thái tàu",
             ["Tất cả", "Đang hoạt động", "Đánh cá", "Vi phạm", "Ngoài vùng"],
@@ -438,11 +437,6 @@ def _render_data_health(
         )
     if not zone_hexes:
         warnings.append("Maritime zone H3 rỗng — overlay vùng biển không render.")
-    if st.session_state.get("layer_boundaries_and_zones") and not load_fao_zone_paths():
-        warnings.append(
-            "Vùng FAO 71 bật nhưng không tải được shapefile "
-            "(data/geo/fao/World_Fao_Zones.shp)."
-        )
     missing_boundaries = [
         k for k in config.REQUIRED_BOUNDARY_KEYS
         if not all_boundary_data.get(k)

@@ -97,3 +97,12 @@ The dashboard can also read optional Parquet seeds directly with DuckDB:
 | `VESSELS_VN_PARQUET` | Vessel metadata for historical filters and joins |
 
 These files are dashboard inputs, not processor-ingested live records.
+
+## Dashboard Display Constraints
+
+- Dashboard reads are display-only and must not write to DuckDB.
+- Demo-live defaults should keep the initial PyDeck payload light: live vessel
+  markers, maritime boundaries/restricted zones, and track/events are enabled;
+  H3 density and historical AIS overlays are opt-in.
+- FAO zone rendering is deferred by `context/RULES.md` and must not be part of
+  the active dashboard render path unless that scope is explicitly reopened.
