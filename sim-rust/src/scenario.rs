@@ -197,7 +197,7 @@ fn prev_zone_str(lat: f64, lon: f64) -> &'static str {
 fn derive_expected(
     truth_activity: &str,
     truth_violation: bool,
-    _truth_zone: &str,
+    truth_zone: &str,
     truth_anomaly: &str,
 ) -> (String, String, String) {
     let expected_activity_state = match truth_activity {
@@ -208,8 +208,16 @@ fn derive_expected(
     }
     .to_string();
 
+    // Risk level derivation (mirrors processor-py/transformer.py _analyze_spatial_risk):
+    //   truth_violation=true              → "critical"  (fishing + restricted zone)
+    //   truth_zone="restricted", no viol  → "warning"   (non-fishing in restricted;
+    //                                                     predicted_restricted likely true)
+    //   fishing/circle/zigzag elsewhere   → "watch"
+    //   otherwise                         → "normal"
     let expected_risk_level = if truth_violation {
         "critical"
+    } else if truth_zone == "restricted" {
+        "warning"
     } else {
         match truth_activity {
             "fishing" | "circle" | "zigzag" => "watch",
@@ -1205,11 +1213,12 @@ mod tests {
     #[test]
     fn test_derive_transit_in_restricted_not_violation() {
         // Transit vessel in restricted zone is NOT a violation under the new rule
-        // (is_violation = is_fishing AND in_restricted_zone). expected_risk_level
-        // must be "normal", not "critical".
+        // (is_violation = is_fishing AND in_restricted_zone).
+        // expected_risk_level = "warning" because the processor's predicted_restricted
+        // path fires for a vessel already inside the restricted zone (non-fishing).
         let (act, risk, qual) = derive_expected("transit", false, "restricted", "none");
         assert_eq!(act, "moving");
-        assert_eq!(risk, "normal");
+        assert_eq!(risk, "warning");
         assert_eq!(qual, "good");
     }
 
