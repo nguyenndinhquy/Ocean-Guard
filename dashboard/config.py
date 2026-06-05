@@ -11,6 +11,8 @@
 import os
 import json
 
+import h3
+
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # ── Đường dẫn DuckDB ──────────────────────────────────────────────────────────
@@ -129,9 +131,11 @@ STATUS_BG: dict[str, str] = {
     "Outside Zone": "#F3EEFA",
 }
 
-# ── Vùng cấm H3 (res-9, ~0.5km hex) ─────────────────────────────────────────
-# 3 vùng: Vịnh Bắc Bộ + Hoàng Sa + Trường Sa
-# zones JSON: {"resolution": 9, "zones": {"Vinh_Bac_Bo": [...], ...}, "all_cells": [...]}
+# ── Vùng cấm H3 ──────────────────────────────────────────────────────────────
+# Violation checking sử dụng res-9 (~0.5 km) từ RESTRICTED_ZONE_CELLS.
+# Map display dùng res-6 (~36 km²/hex) để tránh gửi hàng triệu cell qua WebSocket.
+_MAP_DISPLAY_RESOLUTION = 6  # ~300× ít cell hơn res-9; đủ nhìn thấy ranh giới
+
 _ZONE_COLORS: dict[str, list[int]] = {
     "Vinh_Bac_Bo": [220, 60, 40, 55],
     "Hoang_Sa":    [200, 80, 20, 55],
@@ -151,9 +155,17 @@ def _load_zones() -> tuple[list[dict], set[str]]:
             meta     = zone_meta.get(zone_id, {})
             display  = meta.get("zone_name") or zone_id.replace("_", " ")
             color    = meta.get("color") or _ZONE_COLORS.get(zone_id, [200, 40, 40, 55])
+            # Coarsen res-9 cells → _MAP_DISPLAY_RESOLUTION để tránh gửi hàng triệu
+            # hex qua WebSocket (Trường Sa ở res-9 ≈ 1.5 M cell → vượt giới hạn 200 MB).
+            # Violation check vẫn dùng cell_set res-9 bên dưới — không ảnh hưởng.
+            seen: set[str] = set()
             for hex_id in cells:
+                display_cell = h3.cell_to_parent(hex_id, _MAP_DISPLAY_RESOLUTION)
+                if display_cell in seen:
+                    continue
+                seen.add(display_cell)
                 records.append({
-                    "hex_id":        hex_id,
+                    "hex_id":        display_cell,
                     "zone_name":     zone_id,
                     "zone_display":  display,
                     "zone_type":     "restricted",
@@ -163,7 +175,7 @@ def _load_zones() -> tuple[list[dict], set[str]]:
                     "tooltip_line2": "",
                     "tooltip_time":  "",
                 })
-        cell_set = set(data.get("all_cells", []))
+        cell_set = set(data.get("all_cells", []))  # res-9, dùng cho violation check
         return records, cell_set
     except FileNotFoundError:
         return [], set()
