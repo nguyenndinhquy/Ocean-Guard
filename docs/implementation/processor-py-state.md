@@ -34,14 +34,13 @@ Status: implemented.
 2. Cast required fields with non-strict conversion.
 3. Drop invalid rows instead of failing the full batch.
 4. Compute `h3_index` using `config.H3_RESOLUTION`.
-5. Set `is_violation` by restricted-zone membership.
+5. Set preliminary zone membership (`is_violation = h3_index IN RESTRICTED_ZONES`).
 6. Set `is_outside_zone` by water-mask/restricted-zone membership.
 7. Assign `trip_id` with `config.TRIP_GAP_HOURS`.
 8. Infer activity state and fishing score from recent movement history.
-9. Estimate trusted location and position quality.
-10. Compute H3 maritime risk level and Vietnamese display labels.
-
-Owner target: `is_violation` should become fishing-aware, meaning the vessel is fishing or suspected fishing inside a restricted zone. The line above records the current implementation state until code is updated.
+9. Recompute fishing-aware `is_violation`: `(nav_status == 7 OR activity_state == "suspected_fishing") AND in_restricted_zone`.
+10. Estimate trusted location and position quality.
+11. Compute H3 maritime risk level and Vietnamese display labels.
 
 Current config values:
 

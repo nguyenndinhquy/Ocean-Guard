@@ -50,7 +50,7 @@ Start order: processor → simulator → dashboard.
 
 ### P0 — Required for project correctness
 
-- `[ ]` **Align `is_violation` with owner-approved semantics**
+- `[x]` **Align `is_violation` with owner-approved semantics**
   - Rule: `is_fishing = (nav_status == 7 OR activity_state == "suspected_fishing")` → `is_violation = is_fishing AND h3_index IN RESTRICTED_ZONES`
   - Files: `processor-py/transformer.py`, `processor-py/config.py`, `dashboard/queries.py`
   - Verify: `is_outside_zone` stays separate; dashboard IUU/outside-zone panels still visually distinct
@@ -58,7 +58,7 @@ Start order: processor → simulator → dashboard.
 
 - `[v]` **H3 res-9 migration** — verified: `processor-py/config.py` line 37: `H3_RESOLUTION = 9`; seeds at res-9
 
-- `[ ]` **Risk enum cleanup — remove `low`, use `normal/watch/warning/critical` only**
+- `[x]` **Risk enum cleanup — remove `low`, use `normal/watch/warning/critical` only**
   - Files: `processor-py/transformer.py`, `scripts/evaluate_detector_scenarios.py`, any config emitting `low`
   - Done when: grep for `"low"` in risk-related paths returns zero results; evaluator runs without key errors
 

@@ -101,7 +101,8 @@ class TestTrustedLocation(unittest.TestCase):
 
 class TestProcessorIntegration(unittest.TestCase):
     def test_transformer_adds_analytics_columns(self):
-        restricted = {h3.latlng_to_cell(10.0, 106.0, 7)}
+        # Restricted zone must use H3_RESOLUTION=9 to match _compute_h3
+        restricted = {h3.latlng_to_cell(10.0, 106.0, 9)}
         transformer = VmsTransformer(restricted, set())
         records = [
             {
@@ -113,7 +114,7 @@ class TestProcessorIntegration(unittest.TestCase):
                 "speed": 3.0,
                 "course": 0.0,
                 "heading": 0,
-                "nav_status": 0,
+                "nav_status": 7,  # AIS "engaged in fishing" → is_fishing=True
             }
         ]
         df = transformer.process(records)
@@ -128,7 +129,29 @@ class TestProcessorIntegration(unittest.TestCase):
             "risk_reason",
         ):
             self.assertIn(col, df.columns)
+        self.assertTrue(df["is_violation"][0])
         self.assertEqual(df["risk_level"][0], "critical")
+
+    def test_is_violation_requires_fishing_activity(self):
+        """Non-fishing vessel in restricted zone must NOT be flagged as violation."""
+        restricted = {h3.latlng_to_cell(10.0, 106.0, 9)}
+        transformer = VmsTransformer(restricted, set())
+        records = [
+            {
+                "msg_type": 18,
+                "mmsi": 574000002,
+                "timestamp": "2026-05-31T10:00:00Z",
+                "lat": 10.0,
+                "lon": 106.0,
+                "speed": 12.0,
+                "course": 90.0,
+                "heading": 90,
+                "nav_status": 0,  # under way using engine, not fishing
+            }
+        ]
+        df = transformer.process(records)
+        self.assertIsNotNone(df)
+        self.assertFalse(df["is_violation"][0])
 
     def test_storage_schema_includes_analytics_columns(self):
         fd, db_path = tempfile.mkstemp(suffix=".duckdb")
