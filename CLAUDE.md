@@ -24,9 +24,9 @@
 4. `git push` only when owner explicitly requests it
 
 **Before writing any code — enter Plan Mode:**
-- Switch to Plan Mode to lay out the implementation or refactor plan
-- Plan must cover: what changes, which files, what order, what to verify
-- Wait for owner approval before exiting Plan Mode and writing code
+1. Mô tả sơ bộ từng phần sẽ thay đổi: file nào, logic nào, tại sao
+2. Nếu có điểm chưa rõ (behavior, edge case, scope) → hỏi owner trước, không tự giả định
+3. Chờ owner trả lời và xác nhận plan trước khi exit Plan Mode và viết code
 
 **After finishing work in a session — mandatory:**
 1. Mark task `[x]` (done) or `[v]` (verified) in `context/STATE.md`
