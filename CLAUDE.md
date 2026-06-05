@@ -17,12 +17,20 @@
 | Architecture / decisions | `docs/adr/`, `context/RULES.md` (decisions table) |
 | Thesis / defense | `context/THESIS.md`, `docs/thesis/` |
 
+**Before implementing or refactoring — mandatory checkpoint:**
+1. Run `git status` — if there are uncommitted changes, commit them first:
+   ```
+   git add <changed files>
+   git commit -m "chore: checkpoint before [task name]"
+   ```
+2. This creates a safe rollback point before new changes land
+
 **After finishing work in a session — mandatory:**
 1. Mark task `[x]` (done) or `[v]` (verified) in `context/STATE.md`
 2. Update "Last updated" date in `context/STATE.md`
 3. Update `docs/implementation/<component>-state.md` if behavior changed
 4. Update `docs/spec/` if a contract changed
-5. Commit: `git add context/STATE.md && git commit -m "docs: update state after [feature]"`
+5. Commit: `git add -A && git commit -m "feat/fix: [task name]"`
 
 ---
 
