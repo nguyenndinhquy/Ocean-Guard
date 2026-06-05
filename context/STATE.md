@@ -99,6 +99,17 @@ Start order: processor → simulator → dashboard.
 
 ### P2 — Polish
 
+- `[ ]` **scripts/run_all_scenarios.py** — multi-scenario runner
+  - Chạy tất cả 8 kịch bản trong `sim-rust/scenarios/` sequentially, merge ground truth
+  - Require processor đang chạy; fail fast nếu 1 scenario crash
+  - Done when: `logs/ground-truth/ground_truth.jsonl` chứa records từ cả 8 kịch bản
+
+- `[ ]` **Thêm Violator 2 + 3 vào sim-rust Random Mode**
+  - V2: tàu đánh bắt ra ngoài EEZ (`is_outside_zone=true`)
+  - V3: tàu tắt AIS giữa biển, vị trí nhảy đột ngột (`position_quality=unreliable`)
+  - Files: `sim-rust/src/simulator.rs`, `sim-rust/src/main.rs`, `sim-rust/src/config.rs`
+  - Done when: `cargo check` sạch; 3 violator tasks hiển thị trong log khi chạy random mode
+
 - `[ ]` **Demo runbook** (`DEMO_RUNBOOK.md` in project root)
   - Sections: data prerequisites, reset DB, run processor, run scenario simulator, run evaluator, run dashboard, expected outputs/screenshots
   - Done when: another person can follow it cold and reproduce the demo
@@ -153,9 +164,32 @@ Verified output summary:
 
 ---
 
-### Session B — P1: Dashboard browser smoke + layer_track bug fix
+### Session B — Sim-Rust Demo Defaults + Scenario Runner
 
-**Mục tiêu:** dashboard chạy clean trên live data từ scenario simulator.
+**Mục tiêu:** random mode có đủ violator để demo, script chạy tất cả 8 kịch bản.
+
+Tasks thuộc session này:
+- `[ ]` P2 **Thêm Violator 2 + 3 vào sim-rust Random Mode**
+- `[ ]` P2 **scripts/run_all_scenarios.py**
+
+Các bước:
+1. Đọc `sim-rust/src/simulator.rs` và `config.rs` — hiểu cấu trúc violator hiện có
+2. Thêm V2 (`simulate_outside_eez_vessel`): tàu đánh bắt ra ngoài EEZ
+3. Thêm V3 (`simulate_ais_gap_vessel`): tàu nhảy vị trí đột ngột (tắt AIS)
+4. Thêm 2 MMSI constant mới trong `config.rs`, spawn 2 task trong `main.rs`
+5. `cargo fmt && cargo check && cargo clippy -- -D warnings`
+6. Viết `scripts/run_all_scenarios.py` (xem plan file tingly-bubbling-river.md)
+7. Mark tasks `[x]`
+
+**Done when:**
+- 3 violator lines trong log khi `VESSEL_COUNT=10 cargo run`
+- `logs/ground-truth/ground_truth.jsonl` sinh ra đúng với records từ 8 kịch bản
+
+---
+
+### Session C — P1: Dashboard browser smoke + layer_track bug fix
+
+**Mục tiêu:** dashboard chạy clean trên live data từ simulator.
 
 Tasks thuộc session này:
 - `[~]` P1 **Dashboard browser smoke**
@@ -163,17 +197,17 @@ Tasks thuộc session này:
 - Cleanup: xóa `layer_fao` khỏi state.py defaults, xóa `load_fao_zone_paths` khỏi data_loaders.py
 
 Các bước:
-1. Start stack: processor → simulator (scenario) → dashboard
+1. Start stack: processor → simulator random (VESSEL_COUNT=500) → dashboard
 2. Verify từng panel: map markers + heading arrows, CẢNH BÁO mở default, vùng cấm, trail tàu được chọn, data health
 3. Fix `layer_track`: main.py cần đọc `layer_track_and_events` (compound key) thay vì `layer_track`
 4. Apply cleanup: xóa 2 orphaned remnants từ FAO removal
 5. Mark P1 dashboard smoke `[v]`
 
-**Prerequisite:** Session A xong để có live data từ simulator.
+**Prerequisite:** Session B xong để có violators + 500-tàu demo ready.
 
 ---
 
-### Session C — P1: Rust scenario unit tests
+### Session D — P1: Rust scenario unit tests
 
 **Mục tiêu:** `cargo test` pass với scenario coverage.
 
@@ -186,11 +220,11 @@ Tests cần viết (per STATE.md spec):
 - course matches direction of movement vector
 - position-jump scenario emits expected anomaly type
 
-**Có thể làm song song với Session B.**
+**Có thể làm song song với Session C.**
 
 ---
 
-### Session D — P2: Demo runbook
+### Session E — P2: Demo runbook
 
 **Mục tiêu:** người khác chạy được demo cold mà không cần hỏi.
 
@@ -200,26 +234,26 @@ Tasks thuộc session này:
 Sections bắt buộc:
 1. Prerequisites (Python deps, Rust toolchain, seed data paths, env vars)
 2. Reset DB
-3. Run order với exact commands (processor → simulator → evaluator → dashboard)
-4. Expected outputs — ghi rõ số lượng tàu, scenario nào PASS
+3. Run order với exact commands (processor → simulator random 500 tàu → scenario runner → evaluator → dashboard)
+4. Expected outputs — ghi rõ: 3 violator trong log, 8/8 PASS evaluator, các panel dashboard
 5. Troubleshooting thường gặp (TCP port conflict, DuckDB lock, missing Parquet)
 
-**Prerequisite:** Sessions A + B xong để biết exact expected outputs.
+**Prerequisite:** Sessions A + B + C xong để biết exact expected outputs.
 
 ---
 
 ### Completion checkpoint
 
-Sau Session A–D, verify ALL 7 completion criteria trước khi declare MVP Ready:
+Sau Session A–E, verify ALL 7 completion criteria trước khi declare MVP Ready:
 
 | # | Criteria | Session |
 |---|---|---|
 | 1 | `is_violation` fishing-aware | ✅ done |
 | 2 | Scenario mode + evaluator readable | ✅ Session A |
 | 3 | Risk enum clean | ✅ done |
-| 4 | Dashboard smoke pass | Session B |
+| 4 | Dashboard smoke pass | Session C |
 | 5 | No blockchain docs active | ✅ done |
-| 6 | Demo runbook exists | Session D |
+| 6 | Demo runbook exists | Session E |
 | 7 | Thesis can cite evaluator output | ✅ Session A |
 
 ---
