@@ -90,9 +90,24 @@ Trip/trail views show:
 
 ## 8. Restricted Zone Layer
 
-Restricted zones are rendered from H3 cells in `restricted_zones_h3.json`.
+Restricted zones are rendered from `data/seeds/restricted_zones_h3.json` as a
+`H3HexagonLayer` in `layers.py → build_restricted_zones_layer()`.
 
-This layer helps compare vessel positions with the compliance geofence used by the processor.
+**Two separate resolutions are used:**
+
+| Purpose | Resolution | Cell count | Size |
+|---------|-----------|-----------|------|
+| Violation checking (`RESTRICTED_ZONE_CELLS`) | res-9 (~0.5 km) | ~1.85 M | in-memory set only |
+| Map display (`RESTRICTED_ZONE_RECORDS`) | res-7 (~1.2 km) | ~38 K | ~7.3 MB over WebSocket |
+
+`_MAP_DISPLAY_RESOLUTION = 7` in `dashboard/config.py` controls the display resolution.
+`_load_zones()` coarsens each res-9 cell to its res-7 parent via `h3.cell_to_parent()`
+and deduplicates before building `RESTRICTED_ZONE_RECORDS`. Sending all 1.85 M res-9
+cells would produce ~352 MB — exceeding the Streamlit 200 MB WebSocket limit and
+crashing the dashboard.
+
+This layer helps compare live vessel positions with the compliance geofence used by
+the processor.
 
 ## 9. Maritime Boundary / Geo Layers
 

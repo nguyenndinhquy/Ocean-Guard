@@ -133,8 +133,8 @@ STATUS_BG: dict[str, str] = {
 
 # ── Vùng cấm H3 ──────────────────────────────────────────────────────────────
 # Violation checking sử dụng res-9 (~0.5 km) từ RESTRICTED_ZONE_CELLS.
-# Map display dùng res-6 (~36 km²/hex) để tránh gửi hàng triệu cell qua WebSocket.
-_MAP_DISPLAY_RESOLUTION = 6  # ~300× ít cell hơn res-9; đủ nhìn thấy ranh giới
+# Map display dùng res-7 (~5.4 km²/hex) để tránh gửi hàng triệu cell qua WebSocket.
+_MAP_DISPLAY_RESOLUTION = 7  # ~49× ít cell hơn res-9; ranh giới rõ hơn res-6
 
 _ZONE_COLORS: dict[str, list[int]] = {
     "Vinh_Bac_Bo": [220, 60, 40, 55],
@@ -156,7 +156,7 @@ def _load_zones() -> tuple[list[dict], set[str]]:
             display  = meta.get("zone_name") or zone_id.replace("_", " ")
             color    = meta.get("color") or _ZONE_COLORS.get(zone_id, [200, 40, 40, 55])
             # Coarsen res-9 cells → _MAP_DISPLAY_RESOLUTION để tránh gửi hàng triệu
-            # hex qua WebSocket (Trường Sa ở res-9 ≈ 1.5 M cell → vượt giới hạn 200 MB).
+            # hex qua WebSocket (Trường Sa ở res-9 ≈ 1.5 M cell → 352 MB; res-7 → 38 K cell → 7 MB).
             # Violation check vẫn dùng cell_set res-9 bên dưới — không ảnh hưởng.
             seen: set[str] = set()
             for hex_id in cells:
