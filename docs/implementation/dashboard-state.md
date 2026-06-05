@@ -25,7 +25,12 @@ Detailed feature documentation: `docs/implementation/dashboard-features.md`.
 - Reads DuckDB in read-only mode.
 - Uses retry logic around short DuckDB write locks.
 - Auto-refreshes to show recent vessel positions.
+- Demo-live defaults keep the first render light: vessel markers, maritime
+  boundaries/restricted zones, and track/events are enabled; H3 density and
+  historical AIS overlays are disabled until the user turns them on.
 - Separates query logic in `queries.py` and PyDeck layer construction in `layers.py`.
+- FAO zone rendering is disabled in the active dashboard path because FAO layer /
+  region selector work is deferred by `context/RULES.md`.
 
 ## UI Capabilities
 
@@ -42,6 +47,8 @@ Detailed feature documentation: `docs/implementation/dashboard-features.md`.
 - Historical AIS 2024 summaries, activity cells, top vessels, and timeline points when Parquet seeds exist.
 - Quarter filter (Q1–Q4 presets) for historical AIS data; custom date range also available.
 - Fishing exploitation intensity layer: cells coloured/sized by `fishing_hours` from AIS 2024 Parquet.
+- The alert expander is open by default for live monitoring; the filter expander
+  is collapsed by default.
 
 ## Map Layer Order (bottom → top)
 
@@ -49,12 +56,13 @@ Detailed feature documentation: `docs/implementation/dashboard-features.md`.
 2. `restricted_zones` — H3 restricted-zone overlay
 3. `historical_activity` — AIS 2024 exploitation cells
 4. Boundary lines — EEZ/territorial/contiguous/internal waters path layers
-5. `timeline_path` / `timeline_points` — Live timeline or AIS 2024 seed playback
-6. `selected_vessel_trail` / `selected_vessel_trail_points` — Selected vessel tracker
-7. `vessels` — Live vessel markers
-8. `vessel_ring` — Selected vessel highlight ring
-9. `headings` — Heading arrow lines
-10. `h3_density` — Fishing density H3 heatmap
+5. `zone_events` — Live maritime-zone entry/exit alerts
+6. `h3_density` — Fishing density H3 heatmap (available, off by default)
+7. `timeline_path` / `timeline_points` — Live timeline or AIS 2024 seed playback
+8. `selected_vessel_trail` / `selected_vessel_trail_points` — Selected vessel tracker
+9. `vessels` — Live vessel markers
+10. `vessel_ring` — Selected vessel highlight ring
+11. `headings` — Heading arrow lines
 
 ## Data Sources
 

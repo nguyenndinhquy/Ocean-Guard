@@ -21,7 +21,6 @@ from data_loaders import (
     load_active_violations,
     load_all_boundary_layers,
     load_css,
-    load_fao_zone_paths,
     load_historical_activity,
     load_historical_top_vessels,
     load_live_bundle,
@@ -284,13 +283,6 @@ if _show_boundaries:
             blyr = layers.build_geo_line_layer(bpaths, blid)
             if blyr:
                 map_layers.append(blyr)
-
-if _show_boundaries:
-    fao_paths = load_fao_zone_paths()
-    if fao_paths:
-        fao_lyr = layers.build_geo_line_layer(fao_paths, "fao_zone_71")
-        if fao_lyr:
-            map_layers.append(fao_lyr)
 
 if zone_event_points:
     ze_lyr = layers.build_zone_events_layer(zone_event_points)
