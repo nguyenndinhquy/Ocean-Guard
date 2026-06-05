@@ -136,7 +136,7 @@ async fn main() {
     let tick_interval_scale: f64 = env::var("TICK_INTERVAL_SCALE")
         .ok()
         .and_then(|v| v.parse::<f64>().ok())
-        .map(|v| v.clamp(0.05, 2.0))
+        .map(|v| v.clamp(0.001, 2.0))
         .unwrap_or(DEFAULT_TICK_INTERVAL_SCALE);
 
     // ── Scenario mode (SIM_MODE=scenario) ────────────────────────────────────

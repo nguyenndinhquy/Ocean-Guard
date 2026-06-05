@@ -42,5 +42,8 @@ Status: implemented.
 - `START_AT_SEA_RATIO`: percentage of vessels initialized at sea.
 - `INITIAL_SPREAD_DEG`: initial spread around fishing grounds.
 - `TICK_INTERVAL_SCALE`: speed up/down simulator ticks for demos.
+  Scenario mode accepts very small values down to `0.001`; actual per-tick sleep
+  is still floored at 50 ms in `scenario.rs` to keep end-to-end verification fast
+  without busy-looping.
 - `VESSELS_CSV_PATH`: optional MMSI seed CSV path.
 - `WATER_MASK_PATH`: optional water-mask JSON path.

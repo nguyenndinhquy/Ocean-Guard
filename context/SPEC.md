@@ -96,4 +96,13 @@ python scripts/evaluate_detector_scenarios.py \
 
 **Scenario files:** `sim-rust/scenarios/`
 **Ground truth output:** `logs/ground-truth/ground_truth.jsonl`
-**Evaluator output:** per-scenario PASS/FAIL, match rate, top mismatches
+**Evaluator output:** match rate, field accuracy, per-scenario PASS/FAIL, top mismatches.
+
+Evaluator acceptance is scenario-level rather than exact per-row equality:
+
+- all 8 scenario types are required by default;
+- DuckDB timestamp strings and ISO ground-truth timestamps are both parsed as UTC;
+- restricted-fishing scenarios must produce critical risk during restricted fishing;
+- legal fishing / near-restricted turn-away scenarios must not reach critical risk;
+- jump scenarios must produce at least one unreliable position at the jump point;
+- slow-transit false-positive suspected-fishing rate must stay at or below 10%.
