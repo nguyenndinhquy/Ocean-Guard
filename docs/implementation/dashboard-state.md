@@ -9,7 +9,7 @@ Status: implemented.
 
 | File | Summary |
 |---|---|
-| `dashboard/config.py` | Dashboard paths, status colors, restricted-zone H3 records, historical Parquet inputs, and map constants. |
+| `dashboard/config.py` | Dashboard paths, status colors, restricted-zone H3 records, historical Parquet inputs, and map constants. `_MAP_DISPLAY_RESOLUTION = 7` controls H3 coarsening for the map layer (violation checks stay at res-9). |
 | `dashboard/main.py` | Streamlit entry point: page layout, controls, sidebar, map orchestration, live/historical mode wiring. CSS loaded from `styles.css` via `_load_css()`. |
 | `dashboard/styles.css` | All dashboard CSS: app chrome, sidebar layout, sidebar widgets, map viewport, shared component classes. |
 | `dashboard/queries.py` | DuckDB and Parquet query layer — all time-windowed live queries use event-time anchor (`MAX(timestamp)`) instead of `now()`. |
@@ -37,6 +37,8 @@ Detailed feature documentation: `docs/implementation/dashboard-features.md`.
 - Outside-zone vessel panel.
 - Maritime boundary line layers (EEZ 200 nm, Territorial 12 nm, Contiguous 24 nm, Internal waters) from `data/geo/eez/`.
 - Restricted-zone H3 cell overlay from `data/seeds/restricted_zones_h3.json`.
+  Display uses **res-7** coarsened cells (`_MAP_DISPLAY_RESOLUTION`); violation set lookup
+  uses the full res-9 set (`RESTRICTED_ZONE_CELLS`). See §8 in `dashboard-features.md`.
 - Historical AIS 2024 summaries, activity cells, top vessels, and timeline points when Parquet seeds exist.
 - Quarter filter (Q1–Q4 presets) for historical AIS data; custom date range also available.
 - Fishing exploitation intensity layer: cells coloured/sized by `fishing_hours` from AIS 2024 Parquet.
