@@ -3,6 +3,8 @@
 > **Primary LLM context file.** Read this first every session.
 > Last updated: 2026-06-05
 
+> **Remaining plan last updated: 2026-06-05** — see "Remaining Work Plan" section below.
+
 ---
 
 ## Current Stage
@@ -114,6 +116,101 @@ Start order: processor → simulator → dashboard.
 - Exportable violation reports
 - Complex analytics dashboard UI
 - Production / Docker deployment
+
+---
+
+## Remaining Work Plan
+
+> Execution order để đạt MVP Ready. Mỗi session pick đúng task được assign, verify
+> "Done when", rồi mark task và update file này trước khi kết thúc.
+
+### Session A — P0: Scenario end-to-end + Evaluator output (unblock thesis)
+
+**Mục tiêu:** có evaluator output PASS/FAIL citable trong thesis.
+
+Tasks thuộc session này:
+- `[~]` P0 **Scenario mode end-to-end verification**
+- `[ ]` P1 **Evaluator thesis-friendly output** ← gộp vào đây, làm luôn nếu evaluator cần fix
+
+Các bước:
+1. Kiểm tra `logs/ground-truth/` có file chưa; nếu không có → chạy `SIM_MODE=scenario cargo run`
+2. Chạy evaluator đến hết, không interrupt
+3. Nếu crash hoặc output không đọc được → fix `scripts/evaluate_detector_scenarios.py`
+4. Output cần có: match rate, per-scenario PASS/FAIL, top mismatches
+5. Mark P0 `[v]`, P1 evaluator output `[x]`
+
+**Critical path:** unblocks completion criteria #2 và #7.
+
+---
+
+### Session B — P1: Dashboard browser smoke + layer_track bug fix
+
+**Mục tiêu:** dashboard chạy clean trên live data từ scenario simulator.
+
+Tasks thuộc session này:
+- `[~]` P1 **Dashboard browser smoke**
+- Cleanup: fix pre-existing `layer_track` bug (main.py đọc key sai, sidebar toggle không có tác dụng)
+- Cleanup: xóa `layer_fao` khỏi state.py defaults, xóa `load_fao_zone_paths` khỏi data_loaders.py
+
+Các bước:
+1. Start stack: processor → simulator (scenario) → dashboard
+2. Verify từng panel: map markers + heading arrows, CẢNH BÁO mở default, vùng cấm, trail tàu được chọn, data health
+3. Fix `layer_track`: main.py cần đọc `layer_track_and_events` (compound key) thay vì `layer_track`
+4. Apply cleanup: xóa 2 orphaned remnants từ FAO removal
+5. Mark P1 dashboard smoke `[v]`
+
+**Prerequisite:** Session A xong để có live data từ simulator.
+
+---
+
+### Session C — P1: Rust scenario unit tests
+
+**Mục tiêu:** `cargo test` pass với scenario coverage.
+
+Tasks thuộc session này:
+- `[ ]` P1 **Rust scenario unit tests**
+
+Tests cần viết (per STATE.md spec):
+- ground truth count == AIS message count per scenario
+- sim clock advances by `tick_seconds` per tick
+- course matches direction of movement vector
+- position-jump scenario emits expected anomaly type
+
+**Có thể làm song song với Session B.**
+
+---
+
+### Session D — P2: Demo runbook
+
+**Mục tiêu:** người khác chạy được demo cold mà không cần hỏi.
+
+Tasks thuộc session này:
+- `[ ]` P2 **Demo runbook** (`DEMO_RUNBOOK.md` in project root)
+
+Sections bắt buộc:
+1. Prerequisites (Python deps, Rust toolchain, seed data paths, env vars)
+2. Reset DB
+3. Run order với exact commands (processor → simulator → evaluator → dashboard)
+4. Expected outputs — ghi rõ số lượng tàu, scenario nào PASS
+5. Troubleshooting thường gặp (TCP port conflict, DuckDB lock, missing Parquet)
+
+**Prerequisite:** Sessions A + B xong để biết exact expected outputs.
+
+---
+
+### Completion checkpoint
+
+Sau Session A–D, verify ALL 7 completion criteria trước khi declare MVP Ready:
+
+| # | Criteria | Session |
+|---|---|---|
+| 1 | `is_violation` fishing-aware | ✅ done |
+| 2 | Scenario mode + evaluator readable | Session A |
+| 3 | Risk enum clean | ✅ done |
+| 4 | Dashboard smoke pass | Session B |
+| 5 | No blockchain docs active | ✅ done |
+| 6 | Demo runbook exists | Session D |
+| 7 | Thesis can cite evaluator output | Session A |
 
 ---
 
