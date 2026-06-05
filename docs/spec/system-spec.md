@@ -57,6 +57,7 @@ data/db/ocean_guard.db
 | `risk_level` | `VARCHAR` | derived | `normal`, `watch`, `warning`, or `critical` |
 | `risk_label_vi` | `VARCHAR` | derived | Vietnamese display label for risk |
 | `risk_reason` | `VARCHAR` | derived | Short explainability string for maritime risk |
+| `is_seeded` | `BOOLEAN` | meta | `FALSE` for live processor rows; `TRUE` for rows written by `scripts/seed_history.py` |
 | `ingest_time` | `TIMESTAMP` | derived | Insert time |
 
 Index:
@@ -82,10 +83,32 @@ ON raw_vms (mmsi, timestamp DESC);
 
 - TCP port: `5000`.
 - Batch flush: `BATCH_SIZE` records or `BATCH_TIMEOUT_SECS` idle seconds.
-- H3 resolution: read from `processor-py/config.py`; target value is `9` after seed/config migration. Current code may still be `7` until that migration is implemented.
+- H3 resolution: `9` (~0.5 km hexagons). Set in `processor-py/config.py`. Seeds generated at res-9.
 - Trip rollover: more than `TRIP_GAP_HOURS` without a vessel update.
 - Behavior analytics use a 15-minute event-time history window in processor memory.
-- Processor is the only writer; dashboard reads with `read_only=True`.
+- **Writers:** two allowed writers to `raw_vms`:
+  1. `processor-py` (live ingest) — sets `is_seeded = FALSE` via column default.
+  2. `scripts/seed_history.py` (offline seed) — sets `is_seeded = TRUE` explicitly.
+  Dashboard reads with `read_only=True`; must not write.
+- **Seed script** must not run concurrently with the processor (DuckDB single-writer constraint).
+
+## Seed History Script
+
+`scripts/seed_history.py` generates realistic historical data to fill the cold-start gap
+between demo sessions. It writes directly to `raw_vms` without requiring the processor.
+
+```bash
+python scripts/seed_history.py [--vessels 500] [--tick-secs 30] [--from ISO_TS] [--db PATH]
+```
+
+| Behavior | Detail |
+|---|---|
+| Time range | `MAX(raw_vms.timestamp)` → `now`; or `--from` override; fallback `now - 6h` |
+| Fleet | `--vessels` regular MMSIs (from `vessels_registry`, padded synthetic) + 3 fixed violators |
+| Violators seeded | V1 (restricted fishing), V2 (outside EEZ), V3 (AIS gap/jump) |
+| Analytics | Full columns matching live processor output |
+| Distinguish | `is_seeded = TRUE`; backend query: `WHERE NOT COALESCE(is_seeded, FALSE)` for real rows |
+| Performance | ~5,000 rows/s; 500 vessels × 6 h ≈ 60 s |
 
 ## Historical Dashboard Inputs
 

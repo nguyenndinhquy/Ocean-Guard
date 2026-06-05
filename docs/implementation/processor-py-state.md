@@ -52,7 +52,18 @@ Current config values:
 ## Storage
 
 - DuckDB path comes from `config.DB_PATH`.
-- `raw_vms` and `vessels_registry` are created automatically.
+- `raw_vms`, `vessels_registry`, `vessel_static`, and `zone_events` are created automatically.
 - The writer inserts only columns shared by the DataFrame and table schema.
 - Connections are opened, used, and closed per batch.
 - Analytics columns are migrated automatically on older DB files.
+- `is_seeded BOOLEAN DEFAULT FALSE` is part of the schema. Processor never writes this column
+  (rows default to `FALSE`). Only `scripts/seed_history.py` sets it to `TRUE`.
+
+## Related Script: `scripts/seed_history.py`
+
+Offline historical data generator. Writes to `raw_vms` with `is_seeded = TRUE`.
+Calls `DuckDBWriter(db_path).init_schema()` to ensure schema consistency before seeding.
+Also backfills any `is_seeded IS NULL` rows (rows written before this column was added) to
+`FALSE` so backend separation queries always work correctly.
+
+See `docs/spec/system-spec.md` → Seed History Script section for full CLI and behavior.

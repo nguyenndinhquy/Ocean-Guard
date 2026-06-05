@@ -2,7 +2,7 @@
 
 > Load this file when: changing message fields, DuckDB schema, compliance logic, or wire protocol.
 > Full specs live in `docs/spec/` — this file is a quick-reference index.
-> Last updated: 2026-06-05
+> Last updated: 2026-06-05 (Session B+ — seed_history.py)
 
 ---
 
@@ -39,14 +39,27 @@
 
 | Table | Owner | Key columns |
 |-------|-------|-------------|
-| `raw_vms` | `processor-py/storage.py` | `mmsi`, `timestamp`, `lat`, `lon`, `h3_index`, `trip_id`, `is_violation`, `is_outside_zone` |
+| `raw_vms` | `processor-py/storage.py` + `scripts/seed_history.py` | `mmsi`, `timestamp`, `lat`, `lon`, `h3_index`, `trip_id`, `is_violation`, `is_outside_zone`, `is_seeded` |
 | `vessels_registry` | `processor-py/init_vessels_registry.py` | `mmsi`, `vessel_name`, `vessel_type` |
 | `vessel_static` | `processor-py/storage.py` | `mmsi`, `vessel_name`, `destination`, `draught` |
 | `zone_events` | `processor-py/storage.py` | `mmsi`, `timestamp`, `zone_id`, `event_type` |
 
+**`is_seeded` flag:** `FALSE` for live processor rows, `TRUE` for `scripts/seed_history.py` rows.
+Backend separation: `WHERE NOT COALESCE(is_seeded, FALSE)` selects only real data.
+
 **Key config in `processor-py/config.py`:** DB path, `H3_RESOLUTION = 9`, batch size, seed paths.
 
 → Full column types and migration rules: **`docs/spec/system-spec.md`**
+
+## Cold-Start Seed Script
+
+```bash
+# Fill DB gap from last timestamp to now (run with processor stopped)
+python scripts/seed_history.py [--vessels 500] [--tick-secs 30]
+```
+
+Generates realistic historical vessel movement with full analytics columns.
+See **`docs/spec/system-spec.md`** → Seed History Script for details.
 
 ---
 
