@@ -56,6 +56,7 @@ class DuckDBWriter:
                     risk_level           VARCHAR,
                     risk_label_vi        VARCHAR,
                     risk_reason          VARCHAR,
+                    is_seeded       BOOLEAN    DEFAULT FALSE,
                     ingest_time     TIMESTAMP  DEFAULT CURRENT_TIMESTAMP
                 )
             """)
@@ -145,6 +146,7 @@ class DuckDBWriter:
                 ("risk_level",                 "VARCHAR"),
                 ("risk_label_vi",              "VARCHAR"),
                 ("risk_reason",                "VARCHAR"),
+                ("is_seeded",                  "BOOLEAN"),
             ]
             for col, col_type in new_cols:
                 if col not in existing:
