@@ -18,7 +18,7 @@ DB_PATH    = os.path.join(_ROOT, "data", "db", "ocean_guard.db")
 ZONES_JSON = os.path.join(_ROOT, "data", "seeds", "restricted_zones_h3.json")
 
 # ── Seed water mask (dùng để dashboard cảnh báo data health) ─────────────────
-WATER_MASK_JSON = os.path.join(_ROOT, "data", "seeds", "vietnam_water_h3_res7.json")
+WATER_MASK_JSON = os.path.join(_ROOT, "data", "seeds", "vietnam_water_h3_res9.json")
 
 # Boundary keys bắt buộc cho overlay ranh giới biển — thiếu key nào sẽ cảnh báo.
 REQUIRED_BOUNDARY_KEYS: tuple[str, ...] = (
@@ -129,9 +129,9 @@ STATUS_BG: dict[str, str] = {
     "Outside Zone": "#F3EEFA",
 }
 
-# ── Vùng cấm H3 (res-7, ~5km hex) ───────────────────────────────────────────
+# ── Vùng cấm H3 (res-9, ~0.5km hex) ─────────────────────────────────────────
 # 3 vùng: Vịnh Bắc Bộ + Hoàng Sa + Trường Sa
-# zones JSON: {"resolution": 7, "zones": {"Vinh_Bac_Bo": [...], ...}, "all_cells": [...]}
+# zones JSON: {"resolution": 9, "zones": {"Vinh_Bac_Bo": [...], ...}, "all_cells": [...]}
 _ZONE_COLORS: dict[str, list[int]] = {
     "Vinh_Bac_Bo": [220, 60, 40, 55],
     "Hoang_Sa":    [200, 80, 20, 55],

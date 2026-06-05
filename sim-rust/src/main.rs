@@ -167,8 +167,8 @@ async fn main() {
     // whether launched from `sim-rust/` (cargo run) or from the repo root.
     let mask_path = env::var("WATER_MASK_PATH").unwrap_or_else(|_| {
         let candidates = [
-            "../data/seeds/vietnam_water_h3_res7.json", // run from sim-rust/
-            "data/seeds/vietnam_water_h3_res7.json",    // run from repo root
+            "../data/seeds/vietnam_water_h3_res9.json", // run from sim-rust/
+            "data/seeds/vietnam_water_h3_res9.json",    // run from repo root
         ];
         candidates
             .iter()

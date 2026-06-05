@@ -8,18 +8,32 @@ Usage:
     cd processor-py && python init_vessels_registry.py
 """
 
+import logging
 import duckdb
 import polars as pl
 import sys
 import os
 
+# ── Standalone logging ────────────────────────────────────────────────────────
+# Must be configured BEFORE importing config: config.py calls logger.info /
+# logger.warning at import time while loading H3 seed files.
+if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(name)s — %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
+        stream=sys.stdout,
+    )
+
 sys.path.insert(0, os.path.dirname(__file__))
 from config import DB_PATH, VESSELS_CSV
+
+logger = logging.getLogger(__name__)
 
 
 def load_vessels_registry() -> None:
     if not os.path.exists(VESSELS_CSV):
-        print(f"[init] ERROR: {VESSELS_CSV} not found")
+        logger.error("Vessels CSV not found: %s", VESSELS_CSV)
         return
 
     # Đọc CSV, chọn cột cần thiết, lấy bản ghi mới nhất theo year mỗi MMSI
@@ -56,16 +70,16 @@ def load_vessels_registry() -> None:
         """)
         row = conn.execute("SELECT COUNT(*) FROM vessels_registry").fetchone()
         count = row[0] if row else 0
-        print(f"[init] vessels_registry: {count:,} vessels loaded")
+        logger.info("vessels_registry: %s vessels loaded", f"{count:,}")
 
         # Kiểm tra violator vessel từ sim-rust
         row = conn.execute(
             "SELECT mmsi, vessel_class, length_m FROM vessels_registry WHERE mmsi = 574000099"
         ).fetchone()
         if row:
-            print(f"[init] Violator MMSI 574000099 found: class={row[1]}, length={row[2]}m")
+            logger.info("Violator MMSI 574000099 found: class=%s, length=%sm", row[1], row[2])
         else:
-            print("[init] Violator MMSI 574000099 not in registry (sim-only vessel)")
+            logger.info("Violator MMSI 574000099 not in registry (sim-only vessel)")
     finally:
         conn.close()
 
@@ -80,10 +94,10 @@ def ensure_vessels_registry() -> None:
         conn.close()  # đóng trước để tránh DuckDB write-lock conflict
 
     if count == 0:
-        print("[init] vessels_registry rỗng — đang load từ CSV...")
+        logger.info("vessels_registry rỗng — đang load từ CSV...")
         load_vessels_registry()
     else:
-        print(f"[init] vessels_registry đã có {count:,} tàu — bỏ qua")
+        logger.info("vessels_registry đã có %s tàu — bỏ qua", f"{count:,}")
 
 
 if __name__ == "__main__":

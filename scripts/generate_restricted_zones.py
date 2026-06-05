@@ -2,11 +2,11 @@
 """
 generate_restricted_zones.py — Sinh restricted_zones_h3.json từ polygon nguồn.
 
-Đọc data/seeds/restricted_zones.geojson, polyfill từng polygon sang H3 res-7,
+Đọc data/seeds/restricted_zones.geojson, polyfill từng polygon sang H3 res-9,
 ghi lại data/seeds/restricted_zones_h3.json với schema hiện tại:
 
     {
-        "resolution": 7,
+        "resolution": 9,
         "metadata":   { "generated_from": "...", "generated_at": "..." },
         "zones":      { "<zone_id>": ["<h3_cell>", ...], ... },
         "all_cells":  ["<h3_cell>", ...]
@@ -32,7 +32,7 @@ except ImportError:
 ROOT    = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC     = os.path.join(ROOT, "data", "seeds", "restricted_zones.geojson")
 OUT     = os.path.join(ROOT, "data", "seeds", "restricted_zones_h3.json")
-RES     = 7
+RES     = 9
 
 
 def _polyfill(geometry: dict) -> list[str]:

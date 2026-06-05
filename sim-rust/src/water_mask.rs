@@ -1,7 +1,7 @@
 // =============================================================================
-// water_mask.rs — Vietnam H3 res-7 water mask
+// water_mask.rs — Vietnam H3 res-9 water mask
 //
-// Loads data/seeds/vietnam_water_h3_res7.json (131k cells).
+// Loads data/seeds/vietnam_water_h3_res9.json (~6.4M cells).
 // Empty mask (file missing) → is_water always returns true (no-op fallback).
 // =============================================================================
 
@@ -72,19 +72,20 @@ impl WaterMask {
     }
 
     /// Return the center (lat, lon) of the nearest water cell via expanding
-    /// k-ring search. Falls back to the original coordinates if nothing found
-    /// within k=50 (~250 km at res-7).
+    /// ring search (grid_ring_fast). Falls back to the original coordinates
+    /// if nothing found within k=400 (~210 km at res-9).
     pub fn snap_to_nearest_water(&self, lat: f64, lon: f64) -> (f64, f64) {
         let origin = match cell_at(lat, lon) {
             Some(c) => c,
             None => return (lat, lon),
         };
-        for k in 0u32..=50 {
-            let disk: Vec<CellIndex> = origin.grid_disk(k);
-            for cell in disk {
-                if self.cells.contains(&u64::from(cell)) {
-                    let center = LatLng::from(cell);
-                    return (center.lat(), center.lng());
+        for k in 0u32..=400 {
+            for cell_opt in origin.grid_ring_fast(k) {
+                if let Some(cell) = cell_opt {
+                    if self.cells.contains(&u64::from(cell)) {
+                        let center = LatLng::from(cell);
+                        return (center.lat(), center.lng());
+                    }
                 }
             }
         }
@@ -94,7 +95,7 @@ impl WaterMask {
 
 fn cell_at(lat: f64, lon: f64) -> Option<CellIndex> {
     let ll = LatLng::new(lat, lon).ok()?;
-    Some(ll.to_cell(Resolution::Seven))
+    Some(ll.to_cell(Resolution::Nine))
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -107,8 +108,8 @@ mod tests {
     fn load_mask() -> WaterMask {
         // Path relative to sim-rust/ working directory during `cargo test`
         let candidates = [
-            "../data/seeds/vietnam_water_h3_res7.json",
-            "data/seeds/vietnam_water_h3_res7.json",
+            "../data/seeds/vietnam_water_h3_res9.json",
+            "data/seeds/vietnam_water_h3_res9.json",
         ];
         for p in candidates {
             let m = WaterMask::load(p);

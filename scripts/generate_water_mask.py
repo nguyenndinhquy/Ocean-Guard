@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-generate_water_mask.py — Sinh vietnam_water_h3_res7.json từ các file GPKG EEZ.
+generate_water_mask.py — Sinh vietnam_water_h3_res9.json từ các file GPKG EEZ.
 
 Union toàn bộ polygon Việt Nam trong:
   eez_internal_waters_v4.gpkg
@@ -8,7 +8,7 @@ Union toàn bộ polygon Việt Nam trong:
   eez_24nm_v4.gpkg
   eez_v12.gpkg
 
-Sau đó polyfill H3 resolution 7 (~5 km/cell) để tạo water mask.
+Sau đó polyfill H3 resolution 9 (~0.5 km/cell) để tạo water mask.
 
 Chạy: python scripts/generate_water_mask.py
 """
@@ -27,9 +27,9 @@ from shapely.ops import unary_union
 
 ROOT    = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EEZ_DIR = os.path.join(ROOT, "data", "geo", "eez")
-OUT     = os.path.join(ROOT, "data", "seeds", "vietnam_water_h3_res7.json")
+OUT     = os.path.join(ROOT, "data", "seeds", "vietnam_water_h3_res9.json")
 
-RESOLUTION = 7
+RESOLUTION = 9
 GPKG_FILES = [
     "eez_internal_waters_v4.gpkg",
     "eez_12nm_v4.gpkg",
@@ -101,7 +101,7 @@ def main() -> None:
 
     out = {
         "resolution": RESOLUTION,
-        "description": "Vietnam EEZ + 24nm + 12nm + internal waters (H3 res-7)",
+        "description": "Vietnam EEZ + 24nm + 12nm + internal waters (H3 res-9)",
         "count": len(cells),
         "all_cells": sorted(cells),
     }
