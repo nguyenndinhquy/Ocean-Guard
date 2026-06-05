@@ -1,7 +1,7 @@
 # Ocean Guard — Project State & Task List
 
 > **Primary LLM context file.** Read this first every session.
-> Last updated: 2026-06-05 (Session B)
+> Last updated: 2026-06-05 (Session B+)
 
 > **Remaining plan last updated: 2026-06-05** — see "Remaining Work Plan" section below.
 
@@ -110,6 +110,13 @@ Start order: processor → simulator → dashboard.
   - V3: tàu tắt AIS giữa biển, vị trí nhảy đột ngột (`position_quality=unreliable`) — simulate_ais_gap_vessel()
   - Files: `sim-rust/src/simulator.rs`, `sim-rust/src/main.rs`, `sim-rust/src/config.rs`, `sim-rust/src/vessel.rs`
   - Done 2026-06-05: `cargo test` 24/24 pass, `cargo clippy -- -D warnings` clean
+
+- `[x]` **scripts/seed_history.py** — historical seed data generator
+  - Fills gap từ `MAX(raw_vms.timestamp)` đến now với realistic vessel movement + full analytics
+  - Fleet: 500 tàu (configurable `--vessels`) + 3 violators; viết thẳng DuckDB, không cần processor
+  - `is_seeded BOOLEAN DEFAULT FALSE` column added to `raw_vms` — processor rows = FALSE, seed rows = TRUE
+  - Done 2026-06-05: 3,991 seeded rows in ~0.7s; V1 307/307 violations, V2 307/307 outside, V3 15/307 unreliable
+  - CLI: `python scripts/seed_history.py [--vessels 500] [--tick-secs 30] [--from ISO_TS] [--db PATH]`
 
 - `[ ]` **Demo runbook** (`DEMO_RUNBOOK.md` in project root)
   - Sections: data prerequisites, reset DB, run processor, run scenario simulator, run evaluator, run dashboard, expected outputs/screenshots
