@@ -45,9 +45,13 @@ cargo clippy -- -D warnings
 ```bash
 git status
 ```
-- Nếu working tree **sạch** → tiến hành implement bình thường.
-- Nếu có **changes chưa commit** → hỏi owner trước. Chỉ tạo checkpoint commit khi owner nói rõ _"follow automation workflow đầy đủ"_ hoặc xác nhận những changes đó là của mình.
-- Không gom bừa changes không rõ nguồn gốc vào một commit.
+- Nếu working tree **sạch** → tiến hành bước tiếp theo.
+- Nếu có **changes chưa commit** → hỏi owner trước. Chỉ tạo checkpoint commit khi owner xác nhận. Không gom bừa changes không rõ nguồn gốc.
+
+**Sau khi git status sạch — bắt buộc vào Plan Mode:**
+- Trình bày plan: những gì thay đổi, files nào, thứ tự nào, verify bằng cách nào
+- Chờ owner approve plan trước khi viết bất kỳ dòng code nào
+- Chỉ exit Plan Mode và implement sau khi có xác nhận
 
 **After implementation:**
 ```bash
