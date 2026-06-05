@@ -107,7 +107,10 @@ fn load_mmsi_from_csv(path: &str, violator_mmsi: u32, seed: u64) -> Vec<u32> {
 #[tokio::main]
 async fn main() {
     if let Err(e) = setup_logging("../logs/simulator/sim.log") {
-        eprintln!("[warn] Logging setup failed: {} — falling back to stderr only", e);
+        eprintln!(
+            "[warn] Logging setup failed: {} — falling back to stderr only",
+            e
+        );
         env_logger::init();
     }
 
