@@ -72,7 +72,6 @@ def init_session_state() -> None:
         "layer_boundaries": True,
         "layer_restricted": True,
         "layer_zone_events": True,
-        "layer_fao":        False,
         "layer_track":      False,
         "layer_boundaries_and_zones": True,
         "layer_track_and_events":    True,

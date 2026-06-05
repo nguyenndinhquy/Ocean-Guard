@@ -12,7 +12,7 @@ import streamlit as st
 
 import config
 import queries
-from geo_layers import build_geo_boundary_layers, build_fao_zone_paths
+from geo_layers import build_geo_boundary_layers
 from zones import build_zone_hex_df
 
 
@@ -42,12 +42,6 @@ def load_maritime_zone_hexes(cache_v: str = "unclos-v2-sea-only") -> list[dict]:
     if df is None or df.empty or not required.issubset(df.columns):
         return []
     return df[["hex_id", "zone_name", "zone_type", "color"]].to_dict("records")
-
-
-@st.cache_data(show_spinner=False)
-def load_fao_zone_paths(cache_v: str = "fao-71-v1") -> list[dict]:
-    """Đường biên FAO Zone 71. Trả [] nếu thiếu shapefile."""
-    return build_fao_zone_paths([71])
 
 
 # ── Dữ liệu lịch sử AIS 2024 ─────────────────────────────────────────────────
