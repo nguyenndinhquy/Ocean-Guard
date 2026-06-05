@@ -65,7 +65,7 @@ pub const HOME_PORTS: &[(f64, f64, &str)] = &[
 ];
 
 // ─────────────────────────────────────────────────────────────────────────────
-// VIOLATOR SCRIPTED (MMSI 574000099)
+// VIOLATOR 1 — SCRIPTED (MMSI 574000099)
 //
 // Vùng cấm: Vịnh Bắc Bộ — vùng chồng lấn EEZ Việt Nam–Trung Quốc.
 // Theo zones.py, build_zone_hex_df() phân loại hex ở tọa độ này = "eez"
@@ -86,6 +86,23 @@ pub const VIOLATOR_HOME: (f64, f64) = (20.2799, 108.2417);
 
 /// Ngư trường mục tiêu của violator (giữa vùng cấm)
 pub const VIOLATOR_GROUND: (f64, f64) = (20.8, 110.0);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// VIOLATOR 2 — TÀU NGOÀI EEZ (MMSI 574000098)
+//
+// Đánh bắt ở lon > 115°E → classify_zone() = OpenSea →
+// processor đánh dấu is_outside_zone=true khi H3 cell không nằm trong water_cells.
+// ─────────────────────────────────────────────────────────────────────────────
+pub const VIOLATOR_OUTSIDE_EEZ_MMSI: u32 = 574_000_098;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// VIOLATOR 3 — TÀU TẮT AIS / NHẢY VỊ TRÍ (MMSI 574000097)
+//
+// Tàu bình thường trong EEZ, cứ mỗi JUMP_EVERY tick thì nhảy vị trí ~3°.
+// implied_speed >> MAX_REASONABLE_SPEED_KN (45 kn) →
+// processor đánh dấu position_quality=unreliable.
+// ─────────────────────────────────────────────────────────────────────────────
+pub const VIOLATOR_AIS_GAP_MMSI: u32 = 574_000_097;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CHUYỂN ĐỘNG

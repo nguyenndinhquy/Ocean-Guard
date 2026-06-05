@@ -260,6 +260,237 @@ pub async fn simulate_violator_vessel(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// VIOLATOR 2 — TÀU NGOÀI EEZ (MMSI 574000098)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Tàu đánh bắt ở vị trí ngoài EEZ Việt Nam (lon > 115°E → OpenSea).
+///
+/// Dùng custom loop thay cho tick() để tránh water-mask snap kéo tàu về EEZ.
+/// Vị trí được quản lý thủ công: vòng tròn đánh bắt tại (15.5°N, 117°E).
+/// nav_status=7 (Fishing) liên tục → processor: is_outside_zone=true + is_fishing=true.
+pub async fn simulate_outside_eez_vessel(
+    server_addr: String,
+    seed: u64,
+    tick_interval_scale: f64,
+    _mask: Arc<WaterMask>, // giữ để nhất quán với các hàm khác
+) {
+    use crate::config::VIOLATOR_OUTSIDE_EEZ_MMSI;
+    use crate::vessel::NavStatus;
+    use rand::Rng;
+
+    // Trung tâm vòng đánh bắt — ngoài EEZ (lon > 115°E)
+    const CENTER_LAT: f64 = 15.5;
+    const CENTER_LON: f64 = 117.0;
+    const LOOP_RADIUS: f64 = 0.05; // ~5.5 km
+
+    let mut rng = StdRng::seed_from_u64(seed ^ VIOLATOR_OUTSIDE_EEZ_MMSI as u64);
+    let mut state = VesselState::new_outside_eez_violator(&mut rng);
+    let mut loop_angle: f64 = 0.0;
+    let mut backoff_secs = RECONNECT_BASE_SECS;
+
+    info!(
+        "V2-OutsideEEZ MMSI={} đánh bắt tại lat={:.2} lon={:.2} (ngoài EEZ, lon > 115°E)",
+        VIOLATOR_OUTSIDE_EEZ_MMSI, CENTER_LAT, CENTER_LON,
+    );
+
+    loop {
+        let mut stream = match TcpStream::connect(&server_addr).await {
+            Ok(s) => {
+                backoff_secs = RECONNECT_BASE_SECS;
+                info!(
+                    "V2-OutsideEEZ MMSI={} connected to {}",
+                    VIOLATOR_OUTSIDE_EEZ_MMSI, server_addr
+                );
+                s
+            }
+            Err(e) => {
+                warn!(
+                    "V2-OutsideEEZ MMSI={} connect failed: {} — retry in {}s",
+                    VIOLATOR_OUTSIDE_EEZ_MMSI, e, backoff_secs
+                );
+                sleep(Duration::from_secs(backoff_secs)).await;
+                backoff_secs = (backoff_secs * 2).min(RECONNECT_CAP_SECS);
+                continue;
+            }
+        };
+
+        'send: loop {
+            // Cập nhật vị trí thủ công — vòng tròn đánh bắt, không dùng tick()
+            state.lat = CENTER_LAT + LOOP_RADIUS * loop_angle.cos();
+            state.lon = CENTER_LON + LOOP_RADIUS * loop_angle.sin();
+            loop_angle = (loop_angle + 0.04) % std::f64::consts::TAU;
+            state.speed = rng.gen_range(1.5_f32..3.5);
+            state.nav_status = NavStatus::Fishing; // nav=7 → is_fishing=true
+            state.course = ((loop_angle.to_degrees() + 90.0) as f32).rem_euclid(360.0);
+            state.position_count += 1;
+
+            let (pos_json, _) = match state.build_position_report() {
+                Ok(pair) => pair,
+                Err(e) => {
+                    error!(
+                        "V2-OutsideEEZ MMSI={} serialisation error: {}",
+                        VIOLATOR_OUTSIDE_EEZ_MMSI, e
+                    );
+                    break 'send;
+                }
+            };
+            if let Err(e) = write_line(&mut stream, &pos_json).await {
+                warn!(
+                    "V2-OutsideEEZ MMSI={} write error: {} — reconnecting",
+                    VIOLATOR_OUTSIDE_EEZ_MMSI, e
+                );
+                break 'send;
+            }
+            info!(
+                "V2-OutsideEEZ MMSI={} lat={:.5} lon={:.5} nav=7 (ngoài EEZ)",
+                VIOLATOR_OUTSIDE_EEZ_MMSI, state.lat, state.lon,
+            );
+
+            if state.should_send_static() {
+                for (json, msg_type) in state.build_static_reports() {
+                    if let Err(e) = write_line(&mut stream, &json).await {
+                        warn!(
+                            "V2-OutsideEEZ MMSI={} [Type {}] static error: {} — reconnecting",
+                            VIOLATOR_OUTSIDE_EEZ_MMSI, msg_type, e
+                        );
+                        break 'send;
+                    }
+                }
+            }
+
+            let sleep_ms = ((state.send_interval_ms() as f64) * tick_interval_scale).round() as u64;
+            sleep(Duration::from_millis(sleep_ms.max(500))).await;
+        }
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// VIOLATOR 3 — TÀU TẮT AIS / NHẢY VỊ TRÍ (MMSI 574000097)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Tàu Trawler bình thường trong EEZ, cứ mỗi JUMP_EVERY tick thì nhảy vị trí ~3°.
+///
+/// Khoảng cách nhảy >> (MAX_REASONABLE_SPEED_KN × 30s/3600) → implied_speed >> 45 kn
+/// → processor đánh dấu position_quality=unreliable.
+pub async fn simulate_ais_gap_vessel(
+    server_addr: String,
+    seed: u64,
+    tick_interval_scale: f64,
+    mask: Arc<WaterMask>,
+) {
+    use crate::config::VIOLATOR_AIS_GAP_MMSI;
+
+    /// Cứ mỗi JUMP_EVERY tick thì nhảy vị trí
+    const JUMP_EVERY: u32 = 20;
+    /// Các offset nhảy — luân phiên, giữ trong vùng biển EEZ Việt Nam
+    const JUMP_OFFSETS: [(f64, f64); 4] = [(3.2, 2.5), (-2.8, 3.0), (2.5, -2.8), (-3.0, -2.5)];
+
+    let mut rng = StdRng::seed_from_u64(seed ^ VIOLATOR_AIS_GAP_MMSI as u64);
+    let mut state = VesselState::new_ais_gap_violator(&mut rng, &mask);
+    let mut backoff_secs = RECONNECT_BASE_SECS;
+    let mut tick_count: u32 = 0;
+    let mut jump_idx: usize = 0;
+
+    info!(
+        "V3-AisGap MMSI={} starting lat={:.3} lon={:.3} (nhảy vị trí mỗi {} tick)",
+        VIOLATOR_AIS_GAP_MMSI, state.lat, state.lon, JUMP_EVERY,
+    );
+
+    loop {
+        let mut stream = match TcpStream::connect(&server_addr).await {
+            Ok(s) => {
+                backoff_secs = RECONNECT_BASE_SECS;
+                info!(
+                    "V3-AisGap MMSI={} connected to {}",
+                    VIOLATOR_AIS_GAP_MMSI, server_addr
+                );
+                s
+            }
+            Err(e) => {
+                warn!(
+                    "V3-AisGap MMSI={} connect failed: {} — retry in {}s",
+                    VIOLATOR_AIS_GAP_MMSI, e, backoff_secs
+                );
+                sleep(Duration::from_secs(backoff_secs)).await;
+                backoff_secs = (backoff_secs * 2).min(RECONNECT_CAP_SECS);
+                continue;
+            }
+        };
+
+        'send: loop {
+            let zone_event = state.tick(&mut rng, &mask);
+            tick_count += 1;
+
+            // Ghi đè vị trí SAU tick() để tạo position jump
+            // (processor đọc vị trí này, so sánh với tick trước → implied_speed >> 45kn)
+            if tick_count.is_multiple_of(JUMP_EVERY) {
+                let (dlat, dlon) = JUMP_OFFSETS[jump_idx % JUMP_OFFSETS.len()];
+                jump_idx += 1;
+                state.lat = (state.lat + dlat).clamp(8.0, 21.0);
+                state.lon = (state.lon + dlon).clamp(104.0, 114.5);
+                warn!(
+                    "V3-AisGap MMSI={} POSITION JUMP → lat={:.3} lon={:.3} (tick {})",
+                    VIOLATOR_AIS_GAP_MMSI, state.lat, state.lon, tick_count,
+                );
+            }
+
+            let (pos_json, _) = match state.build_position_report() {
+                Ok(pair) => pair,
+                Err(e) => {
+                    error!(
+                        "V3-AisGap MMSI={} serialisation error: {}",
+                        VIOLATOR_AIS_GAP_MMSI, e
+                    );
+                    break 'send;
+                }
+            };
+            if let Err(e) = write_line(&mut stream, &pos_json).await {
+                warn!(
+                    "V3-AisGap MMSI={} write error: {} — reconnecting",
+                    VIOLATOR_AIS_GAP_MMSI, e
+                );
+                break 'send;
+            }
+            info!(
+                "V3-AisGap MMSI={} lat={:.5} lon={:.5} nav={} tick={}",
+                VIOLATOR_AIS_GAP_MMSI,
+                state.lat,
+                state.lon,
+                state.nav_status.as_u8(),
+                tick_count,
+            );
+
+            if let Some(ref ze) = zone_event {
+                if let Some(alert_json) = state.build_zone_alert(ze) {
+                    if let Err(e) = write_line(&mut stream, &alert_json).await {
+                        warn!(
+                            "V3-AisGap MMSI={} zone alert error: {} — reconnecting",
+                            VIOLATOR_AIS_GAP_MMSI, e
+                        );
+                        break 'send;
+                    }
+                }
+            }
+
+            if state.should_send_static() {
+                for (json, msg_type) in state.build_static_reports() {
+                    if let Err(e) = write_line(&mut stream, &json).await {
+                        warn!(
+                            "V3-AisGap MMSI={} [Type {}] static error: {} — reconnecting",
+                            VIOLATOR_AIS_GAP_MMSI, msg_type, e
+                        );
+                        break 'send;
+                    }
+                }
+            }
+
+            let sleep_ms = ((state.send_interval_ms() as f64) * tick_interval_scale).round() as u64;
+            sleep(Duration::from_millis(sleep_ms.max(500))).await;
+        }
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // HELPER
 // ─────────────────────────────────────────────────────────────────────────────
 
