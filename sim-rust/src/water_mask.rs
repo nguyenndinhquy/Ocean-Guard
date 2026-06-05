@@ -80,12 +80,10 @@ impl WaterMask {
             None => return (lat, lon),
         };
         for k in 0u32..=400 {
-            for cell_opt in origin.grid_ring_fast(k) {
-                if let Some(cell) = cell_opt {
-                    if self.cells.contains(&u64::from(cell)) {
-                        let center = LatLng::from(cell);
-                        return (center.lat(), center.lng());
-                    }
+            for cell in origin.grid_ring_fast(k).flatten() {
+                if self.cells.contains(&u64::from(cell)) {
+                    let center = LatLng::from(cell);
+                    return (center.lat(), center.lng());
                 }
             }
         }

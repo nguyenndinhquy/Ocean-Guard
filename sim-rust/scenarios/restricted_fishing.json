@@ -29,7 +29,7 @@
           "speed_kn": 8.0,
           "nav_status": 0,
           "truth_activity": "transit",
-          "truth_violation": true,
+          "truth_violation": false,
           "truth_anomaly": "none"
         },
         {
