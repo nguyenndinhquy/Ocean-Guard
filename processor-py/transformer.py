@@ -271,6 +271,17 @@ class VmsTransformer:
             mmsi = int(row["mmsi"])
             history = self._position_history.get(mmsi, [])
             behavior = analyze_fishing_behavior(history + [row])
+
+            # Fishing-aware is_violation:
+            #   is_fishing = (nav_status == 7) OR (activity_state == "suspected_fishing")
+            #   is_violation = is_fishing AND h3_index IN RESTRICTED_ZONES
+            in_restricted = bool(row.get("is_violation"))
+            nav_status = row.get("nav_status")
+            is_fishing = (nav_status == 7) or (
+                behavior.get("activity_state") == "suspected_fishing"
+            )
+            row = {**row, "is_violation": is_fishing and in_restricted}
+
             location = estimate_trusted_location(row, history)
             risk = self._analyze_spatial_risk(row, behavior)
             enriched_row = {**row, **behavior, **location, **risk}

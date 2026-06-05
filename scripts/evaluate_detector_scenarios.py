@@ -286,7 +286,7 @@ def check_scenario_criteria(
         timed.sort(key=lambda x: x[0])
         risk_sequence = [d["risk_level"] for _, d in timed]
         has_escalation = any(
-            risk_sequence[i] in ("watch", "warning", "low")
+            risk_sequence[i] in ("watch", "warning")
             and risk_sequence[j] == "critical"
             for i in range(len(risk_sequence))
             for j in range(i + 1, len(risk_sequence))

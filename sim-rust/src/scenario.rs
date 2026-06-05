@@ -213,7 +213,7 @@ fn derive_expected(
     } else {
         match truth_activity {
             "fishing" | "circle" | "zigzag" => "watch",
-            _ => "low",
+            _ => "normal",
         }
     }
     .to_string();
