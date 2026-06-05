@@ -1,0 +1,61 @@
+# Dashboard State — `dashboard`
+
+> Purpose: Record the current behavior of the Streamlit dashboard module.
+> Use when: You are changing UI, queries, map layers, or dashboard data access.
+
+Status: implemented.
+
+## File Summary
+
+| File | Summary |
+|---|---|
+| `dashboard/config.py` | Dashboard paths, status colors, restricted-zone H3 records, historical Parquet inputs, and map constants. |
+| `dashboard/main.py` | Streamlit entry point: page layout, controls, sidebar, map orchestration, live/historical mode wiring. CSS loaded from `styles.css` via `_load_css()`. |
+| `dashboard/styles.css` | All dashboard CSS: app chrome, sidebar layout, sidebar widgets, map viewport, shared component classes. |
+| `dashboard/queries.py` | DuckDB and Parquet query layer — all time-windowed live queries use event-time anchor (`MAX(timestamp)`) instead of `now()`. |
+| `dashboard/layers.py` | PyDeck layer builders and data preparation for vessels, arrows, trails, restricted zones, and historical activity cells. |
+| `dashboard/geo_layers.py` | Geo boundary loading helpers for EEZ/FAO datasets. |
+| `dashboard/zones.py` | Maritime zone definitions and H3 zone/coverage helpers used by dashboard map layers. |
+
+Detailed feature documentation: `docs/implementation/dashboard-features.md`.
+
+## Behavior
+
+- Streamlit entrypoint: `dashboard/main.py`.
+- Reads DuckDB in read-only mode.
+- Uses retry logic around short DuckDB write locks.
+- Auto-refreshes to show recent vessel positions.
+- Separates query logic in `queries.py` and PyDeck layer construction in `layers.py`.
+
+## UI Capabilities
+
+- Latest vessel positions with standardised tooltip (MMSI, status, speed, H3, violation/outside-zone flags).
+- Vessel status styling (Underway / Fishing / IUU Suspect / Anchored / Outside Zone).
+- Selected vessel detail panel: position, H3 index, violation/outside-zone flags (colour-coded), registry metadata.
+- Vessel routes/trip details with trail up to 300 historical points; violation points coloured red.
+- Active violation panel.
+- Outside-zone vessel panel.
+- Maritime boundary line layers (EEZ 200 nm, Territorial 12 nm, Contiguous 24 nm, Internal waters) from `data/geo/eez/`.
+- Restricted-zone H3 cell overlay from `data/seeds/restricted_zones_h3.json`.
+- Historical AIS 2024 summaries, activity cells, top vessels, and timeline points when Parquet seeds exist.
+- Quarter filter (Q1–Q4 presets) for historical AIS data; custom date range also available.
+- Fishing exploitation intensity layer: cells coloured/sized by `fishing_hours` from AIS 2024 Parquet.
+
+## Map Layer Order (bottom → top)
+
+1. `fishing_grounds` — H3 hex zone fill (UNCLOS maritime zones)
+2. `restricted_zones` — H3 restricted-zone overlay
+3. `historical_activity` — AIS 2024 exploitation cells
+4. Boundary lines — EEZ/territorial/contiguous/internal waters path layers
+5. `timeline_path` / `timeline_points` — Live timeline or AIS 2024 seed playback
+6. `selected_vessel_trail` / `selected_vessel_trail_points` — Selected vessel tracker
+7. `vessels` — Live vessel markers
+8. `vessel_ring` — Selected vessel highlight ring
+9. `headings` — Heading arrow lines
+10. `h3_density` — Fishing density H3 heatmap
+
+## Data Sources
+
+- Main DB: `data/db/ocean_guard.db`.
+- Geo/zone assets: `data/geo/` and `data/seeds/`.
+- Optional historical inputs: `data/seeds/Data_AIS_VN_2024_Filtered.parquet` and `data/seeds/Data_Vessels_VN_Filtered.parquet`.

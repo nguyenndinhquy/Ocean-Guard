@@ -251,7 +251,7 @@ outputs/
 .idea/
 gha-creds-*.json
 
-# AI tool configs and LLM context (không đẩy prompt/context nội bộ lên git)
+# AI tool configs — local only, không đẩy lên git
 .claude/
 .gemini/
 .codex/
@@ -260,21 +260,20 @@ gha-creds-*.json
 .aider*
 .opencode.json
 .mcp.json
-CLAUDE.md
 AGENTS.local.md
 llms/
 workspace/llms/
 .github/
 
-# Workspace — AI config, planning, process (không đẩy lên git)
+# Workspace runtime (đã xóa, giữ ignore phòng trường hợp tái tạo)
 workspace/
 
-# Tài liệu nội bộ (docs, obsidian, context files)
-docs/
+# Docs build artifacts only — source docs được track
+docs/_build/
 .obsidian/
 
-# Markdown
-*.md
+# Markdown runtime/cache — KHÔNG ignore source docs
+# CLAUDE.md, AGENTS.md, context/, docs/spec, docs/adr, docs/implementation đều được track
 # Added by code-review-graph
 .code-review-graph/
 .codegraph/
