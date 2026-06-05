@@ -3,8 +3,8 @@
 > Purpose: Record the current behavior of the Rust AIS simulator.
 > Use when: You are changing simulator messages, vessel behavior, networking, or config.
 
-Status: implemented. Violator 2 (outside-EEZ) và Violator 3 (AIS-gap) đang trong kế hoạch
-thêm vào — xem "Planned additions" bên dưới.
+Status: implemented. Violator 2 (outside-EEZ) và Violator 3 (AIS-gap) đã được thêm vào
+random mode — xem "Violators trong Random Mode" bên dưới.
 
 ---
 
@@ -56,11 +56,17 @@ python scripts/run_all_scenarios.py
 
 | # | MMSI | Hành vi | Detector flag |
 |---|------|---------|--------------|
-| V1 (hiện có) | `VIOLATOR_MMSI` (config.rs) | Luôn đánh bắt trong vùng cấm Vịnh Bắc Bộ | `is_violation=true` |
-| V2 (planned) | `VIOLATOR_OUTSIDE_EEZ_MMSI` | Đi ra ngoài đường EEZ 200 hải lý khi đánh bắt | `is_outside_zone=true` |
-| V3 (planned) | `VIOLATOR_AIS_GAP_MMSI` | Đang di chuyển rồi đột ngột "nhảy" vị trí (tắt AIS giữa biển) | `position_quality=unreliable` |
+| V1 | `574_000_099` | Luôn đánh bắt trong vùng cấm Vịnh Bắc Bộ | `is_violation=true` |
+| V2 | `574_000_098` | Vòng tròn đánh bắt tại (15.5°N, 117°E) — ngoài EEZ (lon > 115°E) | `is_outside_zone=true` |
+| V3 | `574_000_097` | Trawler bình thường trong EEZ, nhảy vị trí ~3° mỗi 20 tick | `position_quality=unreliable` |
 
-V2 và V3 sẽ được thêm vào `sim-rust/src/simulator.rs` và spawn trong `main.rs`.
+V2 dùng custom loop (không gọi `tick()/snap_if_land()`) để tránh water-mask snap kéo về EEZ.
+V3 dùng `tick()` bình thường + ghi đè `state.lat/lon` sau mỗi JUMP_EVERY tick.
+
+Hàm tương ứng trong `simulator.rs`:
+- `simulate_violator_vessel()` — V1
+- `simulate_outside_eez_vessel()` — V2
+- `simulate_ais_gap_vessel()` — V3
 
 ## Behavior
 
@@ -98,11 +104,10 @@ V2 và V3 sẽ được thêm vào `sim-rust/src/simulator.rs` và spawn trong `
 - `GROUND_TRUTH_OUT`: đường dẫn file JSONL ground truth output (chỉ `scenario` mode).
 - `TICK_INTERVAL_SCALE` (scenario): 0.01 ≈ 10 phút tổng cho 8 kịch bản; floor 50ms/tick.
 
-## Planned Additions
+## Completed Additions (Session B)
 
-| Task | File | Mô tả |
-|------|------|-------|
-| Violator 2 — Outside EEZ | `simulator.rs`, `main.rs`, `config.rs` | Tàu thoát ra ngoài EEZ khi đánh bắt |
-| Violator 3 — AIS Gap/Jump | `simulator.rs`, `vessel.rs`, `config.rs` | Tàu nhảy vị trí đột ngột (tắt AIS) |
-| `scripts/run_all_scenarios.py` | scripts/ | Chạy 8 kịch bản, merge GT, in lệnh evaluator |
-| Evaluator thesis output | `scripts/evaluate_detector_scenarios.py` | Header song ngữ, `--output`, verdict to stdout |
+| Task | File | Trạng thái |
+|------|------|-----------|
+| Violator 2 — Outside EEZ | `simulator.rs`, `main.rs`, `config.rs`, `vessel.rs` | ✅ Done 2026-06-05 |
+| Violator 3 — AIS Gap/Jump | `simulator.rs`, `main.rs`, `config.rs`, `vessel.rs` | ✅ Done 2026-06-05 |
+| `scripts/run_all_scenarios.py` | `scripts/` | ✅ Done 2026-06-05 |

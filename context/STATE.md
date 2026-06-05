@@ -1,7 +1,7 @@
 # Ocean Guard — Project State & Task List
 
 > **Primary LLM context file.** Read this first every session.
-> Last updated: 2026-06-05
+> Last updated: 2026-06-05 (Session B)
 
 > **Remaining plan last updated: 2026-06-05** — see "Remaining Work Plan" section below.
 
@@ -99,16 +99,17 @@ Start order: processor → simulator → dashboard.
 
 ### P2 — Polish
 
-- `[ ]` **scripts/run_all_scenarios.py** — multi-scenario runner
+- `[x]` **scripts/run_all_scenarios.py** — multi-scenario runner
   - Chạy tất cả 8 kịch bản trong `sim-rust/scenarios/` sequentially, merge ground truth
   - Require processor đang chạy; fail fast nếu 1 scenario crash
+  - Done 2026-06-05: script mới, CLI `--tick-scale`, check processor socket trước khi chạy
   - Done when: `logs/ground-truth/ground_truth.jsonl` chứa records từ cả 8 kịch bản
 
-- `[ ]` **Thêm Violator 2 + 3 vào sim-rust Random Mode**
-  - V2: tàu đánh bắt ra ngoài EEZ (`is_outside_zone=true`)
-  - V3: tàu tắt AIS giữa biển, vị trí nhảy đột ngột (`position_quality=unreliable`)
-  - Files: `sim-rust/src/simulator.rs`, `sim-rust/src/main.rs`, `sim-rust/src/config.rs`
-  - Done when: `cargo check` sạch; 3 violator tasks hiển thị trong log khi chạy random mode
+- `[x]` **Thêm Violator 2 + 3 vào sim-rust Random Mode**
+  - V2: tàu đánh bắt ra ngoài EEZ (`is_outside_zone=true`) — simulate_outside_eez_vessel()
+  - V3: tàu tắt AIS giữa biển, vị trí nhảy đột ngột (`position_quality=unreliable`) — simulate_ais_gap_vessel()
+  - Files: `sim-rust/src/simulator.rs`, `sim-rust/src/main.rs`, `sim-rust/src/config.rs`, `sim-rust/src/vessel.rs`
+  - Done 2026-06-05: `cargo test` 24/24 pass, `cargo clippy -- -D warnings` clean
 
 - `[ ]` **Demo runbook** (`DEMO_RUNBOOK.md` in project root)
   - Sections: data prerequisites, reset DB, run processor, run scenario simulator, run evaluator, run dashboard, expected outputs/screenshots
@@ -164,13 +165,13 @@ Verified output summary:
 
 ---
 
-### Session B — Sim-Rust Demo Defaults + Scenario Runner
+### Session B — Sim-Rust Demo Defaults + Scenario Runner — DONE 2026-06-05
 
 **Mục tiêu:** random mode có đủ violator để demo, script chạy tất cả 8 kịch bản.
 
 Tasks thuộc session này:
-- `[ ]` P2 **Thêm Violator 2 + 3 vào sim-rust Random Mode**
-- `[ ]` P2 **scripts/run_all_scenarios.py**
+- `[x]` P2 **Thêm Violator 2 + 3 vào sim-rust Random Mode**
+- `[x]` P2 **scripts/run_all_scenarios.py**
 
 Các bước:
 1. Đọc `sim-rust/src/simulator.rs` và `config.rs` — hiểu cấu trúc violator hiện có

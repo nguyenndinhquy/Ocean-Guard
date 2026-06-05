@@ -13,7 +13,8 @@
 
 use crate::config::{
     FISHING_GROUNDS, HOME_PORTS, KNOT_DEG_PER_TICK, RESTR_LAT_MAX, RESTR_LAT_MIN, RESTR_LON_MAX,
-    RESTR_LON_MIN, VIOLATOR_GROUND, VIOLATOR_HOME, VIOLATOR_MMSI,
+    RESTR_LON_MIN, VIOLATOR_AIS_GAP_MMSI, VIOLATOR_GROUND, VIOLATOR_HOME, VIOLATOR_MMSI,
+    VIOLATOR_OUTSIDE_EEZ_MMSI,
 };
 use crate::messages::{
     PositionReportA, PositionReportB, StaticDataBPartA, StaticDataBPartB, StaticVoyageData,
@@ -470,6 +471,90 @@ impl VesselState {
             position_count: 0,
             prev_zone: ZoneType::Eez,
             drift_bearing: 0.0, // violator là Trawler, không dùng drift_bearing
+        }
+    }
+
+    /// Violator 2: Tàu đánh bắt ngoài EEZ (lon > 115°E → OpenSea).
+    ///
+    /// Dùng custom loop trong simulator.rs — không gọi tick()/snap_if_land().
+    /// VesselState ở đây chỉ để gọi build_position_report() + build_static_reports().
+    pub fn new_outside_eez_violator(rng: &mut impl Rng) -> Self {
+        let call_sign = format!(
+            "XV{}{:04}",
+            (b'A' + rng.gen_range(0u8..26)) as char,
+            rng.gen_range(0u32..9999)
+        );
+        VesselState {
+            mmsi: VIOLATOR_OUTSIDE_EEZ_MMSI,
+            class: VesselClass::B,
+            ship_type: ShipType::Fishing,
+            fishing_style: FishingStyle::Trawler,
+            imo: 0,
+            vessel_name: "TAU NGOAI EEZ".to_string(),
+            call_sign,
+            destination: "DA NANG".to_string(),
+            draught: 2.5,
+            lat: 15.5,
+            lon: 117.0,
+            speed: 2.5,
+            course: 90.0,
+            nav_status: NavStatus::Fishing,
+            phase: VesselPhase::AtPort { duration_ticks: 0 }, // placeholder — không dùng
+            home_lat: 16.12,
+            home_lon: 108.38,
+            ground_idx: 0,
+            position_count: 0,
+            prev_zone: ZoneType::OpenSea,
+            drift_bearing: 0.0,
+        }
+    }
+
+    /// Violator 3: Tàu tắt AIS giữa biển / nhảy vị trí đột ngột.
+    ///
+    /// Trawler Class B bình thường trong EEZ. Simulator sẽ thêm position jump
+    /// mỗi N tick → implied_speed >> 45 kn → processor = position_quality=unreliable.
+    pub fn new_ais_gap_violator(rng: &mut impl Rng, mask: &WaterMask) -> Self {
+        let (home_lat, home_lon) = {
+            let (h, m) = (20.5_f64, 107.0_f64); // ngoài khơi gần Hải Phòng
+            if !mask.is_water(h, m) {
+                mask.snap_to_nearest_water(h, m)
+            } else {
+                (h, m)
+            }
+        };
+        let (gnd_lat, gnd_lon, _) = FISHING_GROUNDS[5]; // 14.5°N 111.0°E — Quảng Ngãi
+        let transit_speed = rng.gen_range(8.0_f32..12.0);
+        let call_sign = format!(
+            "XV{}{:04}",
+            (b'A' + rng.gen_range(0u8..26)) as char,
+            rng.gen_range(0u32..9999)
+        );
+        VesselState {
+            mmsi: VIOLATOR_AIS_GAP_MMSI,
+            class: VesselClass::B,
+            ship_type: ShipType::Fishing,
+            fishing_style: FishingStyle::Trawler,
+            imo: 0,
+            vessel_name: "TAU TAT AIS".to_string(),
+            call_sign,
+            destination: "HAI PHONG".to_string(),
+            draught: rng.gen_range(1.5_f32..3.0),
+            lat: home_lat,
+            lon: home_lon,
+            speed: transit_speed,
+            course: 180.0,
+            nav_status: NavStatus::Underway,
+            phase: VesselPhase::TransitToGround {
+                target_lat: gnd_lat,
+                target_lon: gnd_lon,
+                speed: transit_speed,
+            },
+            home_lat,
+            home_lon,
+            ground_idx: 5,
+            position_count: 0,
+            prev_zone: ZoneType::Eez,
+            drift_bearing: 0.0,
         }
     }
 

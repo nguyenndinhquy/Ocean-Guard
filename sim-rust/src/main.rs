@@ -25,11 +25,14 @@ mod water_mask;
 
 use config::{
     DEFAULT_INITIAL_SPREAD_DEG, DEFAULT_SERVER_ADDR, DEFAULT_START_AT_SEA_RATIO,
-    DEFAULT_TICK_INTERVAL_SCALE, DEFAULT_VESSELS_CSV_PATH, DEFAULT_VESSEL_COUNT, VIOLATOR_MMSI,
+    DEFAULT_TICK_INTERVAL_SCALE, DEFAULT_VESSELS_CSV_PATH, DEFAULT_VESSEL_COUNT,
+    VIOLATOR_AIS_GAP_MMSI, VIOLATOR_MMSI, VIOLATOR_OUTSIDE_EEZ_MMSI,
 };
 use log::{error, info};
 use rand::{rngs::StdRng, seq::SliceRandom, SeedableRng};
-use simulator::{simulate_vessel, simulate_violator_vessel};
+use simulator::{
+    simulate_ais_gap_vessel, simulate_outside_eez_vessel, simulate_vessel, simulate_violator_vessel,
+};
 use std::collections::HashSet;
 use std::env;
 use std::io::BufRead;
@@ -63,9 +66,9 @@ fn setup_logging(log_file: &str) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-/// Đọc CSV, deduplicate MMSI (first occurrence per line), loại violator, shuffle bằng seed.
+/// Đọc CSV, deduplicate MMSI (first occurrence per line), loại các violator MMSI, shuffle bằng seed.
 /// Trả Vec rỗng nếu file không đọc được → caller fallback về MMSI sequential.
-fn load_mmsi_from_csv(path: &str, violator_mmsi: u32, seed: u64) -> Vec<u32> {
+fn load_mmsi_from_csv(path: &str, exclude_mmsis: &[u32], seed: u64) -> Vec<u32> {
     let file = match std::fs::File::open(path) {
         Ok(f) => f,
         Err(e) => {
@@ -87,7 +90,7 @@ fn load_mmsi_from_csv(path: &str, violator_mmsi: u32, seed: u64) -> Vec<u32> {
         let mut parts = line.splitn(3, ',');
         let mmsi_str = parts.next().unwrap_or("").trim();
         if let Ok(mmsi) = mmsi_str.parse::<u32>() {
-            if mmsi != violator_mmsi && seen.insert(mmsi) {
+            if !exclude_mmsis.contains(&mmsi) && seen.insert(mmsi) {
                 mmsis.push(mmsi);
             }
         }
@@ -194,12 +197,18 @@ async fn main() {
     // Load MMSI pool từ CSV (deterministic với SIM_SEED, fallback sequential nếu CSV lỗi)
     let csv_path =
         env::var("VESSELS_CSV_PATH").unwrap_or_else(|_| DEFAULT_VESSELS_CSV_PATH.to_string());
-    let mmsi_pool = load_mmsi_from_csv(&csv_path, VIOLATOR_MMSI, seed);
+    let violator_mmsis = [
+        VIOLATOR_MMSI,
+        VIOLATOR_OUTSIDE_EEZ_MMSI,
+        VIOLATOR_AIS_GAP_MMSI,
+    ];
+    let mmsi_pool = load_mmsi_from_csv(&csv_path, &violator_mmsis, seed);
 
     info!(
         "=== Ocean Guard AIS Simulator ===\n\
          Target         : {}\n\
-         Vessels        : {} + 1 violator (MMSI={})\n\
+         Vessels        : {} random + 3 violators\n\
+         Violators      : V1={}(vùng cấm) V2={}(ngoài EEZ) V3={}(AIS gap)\n\
          Seed           : {} (set SIM_SEED=<n> for reproducible runs)\n\
          AtSea ratio    : {:.2} (START_AT_SEA_RATIO)\n\
          Spread deg     : {:.2} (INITIAL_SPREAD_DEG)\n\
@@ -209,6 +218,8 @@ async fn main() {
         server_addr,
         vessel_count,
         VIOLATOR_MMSI,
+        VIOLATOR_OUTSIDE_EEZ_MMSI,
+        VIOLATOR_AIS_GAP_MMSI,
         seed,
         start_at_sea_ratio,
         initial_spread_deg,
@@ -222,11 +233,14 @@ async fn main() {
             .get((i - 1) as usize)
             .copied()
             .unwrap_or(574_000_000 + i);
-        // Skip violator MMSI trong cả 2 mode (CSV pool đã lọc, fallback sequential cần guard)
-        let mmsi: u32 = if candidate == VIOLATOR_MMSI {
-            candidate + 1
-        } else {
-            candidate
+        // Skip tất cả violator MMSI (CSV pool đã lọc; fallback sequential cần guard)
+        let mmsi: u32 = {
+            let mut m = candidate;
+            while m == VIOLATOR_MMSI || m == VIOLATOR_OUTSIDE_EEZ_MMSI || m == VIOLATOR_AIS_GAP_MMSI
+            {
+                m += 1;
+            }
+            m
         };
         let addr = server_addr.clone();
         handles.push(tokio::spawn(simulate_vessel(
@@ -241,8 +255,24 @@ async fn main() {
         )));
     }
 
-    // Violator scripted — kiểm tra e2e violation detection
+    // Violator 1 — đánh bắt trong vùng cấm Vịnh Bắc Bộ
     handles.push(tokio::spawn(simulate_violator_vessel(
+        server_addr.clone(),
+        seed,
+        tick_interval_scale,
+        Arc::clone(&mask),
+    )));
+
+    // Violator 2 — đánh bắt ngoài EEZ (lon > 115°E → is_outside_zone=true)
+    handles.push(tokio::spawn(simulate_outside_eez_vessel(
+        server_addr.clone(),
+        seed,
+        tick_interval_scale,
+        Arc::clone(&mask),
+    )));
+
+    // Violator 3 — tắt AIS / nhảy vị trí đột ngột (position_quality=unreliable)
+    handles.push(tokio::spawn(simulate_ais_gap_vessel(
         server_addr.clone(),
         seed,
         tick_interval_scale,
