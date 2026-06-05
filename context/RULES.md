@@ -39,24 +39,24 @@ cargo clippy -- -D warnings
 - **Update `context/STATE.md` and `docs/implementation/` after every feature change** (see "After Implementing" rule in STATE.md).
 - Commit style: `feat:`, `fix:`, `refactor:`, `docs:` — one module/concern per commit.
 
-### Git Workflow (mandatory)
+### Git Workflow
 
 **Before every implementation or refactor:**
 ```bash
 git status
-# Nếu có changes chưa commit → checkpoint trước
-git add <files>
-git commit -m "chore: checkpoint before [task name]"
 ```
+- Nếu working tree **sạch** → tiến hành implement bình thường.
+- Nếu có **changes chưa commit** → hỏi owner trước. Chỉ tạo checkpoint commit khi owner nói rõ _"follow automation workflow đầy đủ"_ hoặc xác nhận những changes đó là của mình.
+- Không gom bừa changes không rõ nguồn gốc vào một commit.
 
 **After implementation:**
 ```bash
-# 1. Verify first (cargo test / pytest / smoke check)
-# 2. Update context/STATE.md (mark [x] or [v])
-# 3. Update docs/implementation/<component>-state.md if behavior changed
-git add -A
-git commit -m "feat: [task name]"
-git push
+# 1. Verify (cargo test / pytest / smoke check)
+# 2. Update context/STATE.md ([x] hoặc [v])
+# 3. Update docs/implementation/<component>-state.md nếu behavior thay đổi
+git add <specific files>        # không dùng git add -A trừ khi đã review toàn bộ
+git commit -m "feat: [task]"
+# git push → CHỈ khi owner yêu cầu hoặc xác nhận
 ```
 
 **Commit message convention:**
@@ -69,6 +69,8 @@ git push
 | `docs:` | Docs/context files only |
 | `chore:` | Checkpoint, config, tooling |
 | `test:` | Adding or fixing tests |
+
+**Về `git push`:** Chỉ thực hiện khi owner yêu cầu hoặc xác nhận. Push đẩy thay đổi ra remote — không làm ngầm.
 
 ---
 
