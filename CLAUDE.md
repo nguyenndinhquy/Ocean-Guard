@@ -23,6 +23,11 @@
 3. If **dirty** (uncommitted changes exist) → stop and ask owner what to do with them. Only create a checkpoint commit if owner explicitly says to. Do not blindly stage unknown changes.
 4. `git push` only when owner explicitly requests it
 
+**Before writing any code — enter Plan Mode:**
+- Switch to Plan Mode to lay out the implementation or refactor plan
+- Plan must cover: what changes, which files, what order, what to verify
+- Wait for owner approval before exiting Plan Mode and writing code
+
 **After finishing work in a session — mandatory:**
 1. Mark task `[x]` (done) or `[v]` (verified) in `context/STATE.md`
 2. Update "Last updated" date in `context/STATE.md`
