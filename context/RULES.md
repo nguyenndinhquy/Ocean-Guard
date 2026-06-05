@@ -39,6 +39,37 @@ cargo clippy -- -D warnings
 - **Update `context/STATE.md` and `docs/implementation/` after every feature change** (see "After Implementing" rule in STATE.md).
 - Commit style: `feat:`, `fix:`, `refactor:`, `docs:` — one module/concern per commit.
 
+### Git Workflow (mandatory)
+
+**Before every implementation or refactor:**
+```bash
+git status
+# Nếu có changes chưa commit → checkpoint trước
+git add <files>
+git commit -m "chore: checkpoint before [task name]"
+```
+
+**After implementation:**
+```bash
+# 1. Verify first (cargo test / pytest / smoke check)
+# 2. Update context/STATE.md (mark [x] or [v])
+# 3. Update docs/implementation/<component>-state.md if behavior changed
+git add -A
+git commit -m "feat: [task name]"
+git push
+```
+
+**Commit message convention:**
+
+| Prefix | When |
+|--------|------|
+| `feat:` | New feature or behavior |
+| `fix:` | Bug fix |
+| `refactor:` | Code restructure, no behavior change |
+| `docs:` | Docs/context files only |
+| `chore:` | Checkpoint, config, tooling |
+| `test:` | Adding or fixing tests |
+
 ---
 
 ## Project Scope Constraints
