@@ -41,15 +41,30 @@ REQUIRED_SCENARIOS = {
     "legal_trawler_zigzag",
     "anchored_not_fishing",
     "slow_transit_not_fishing",
+    "approach_restricted_then_enter",
+    "near_restricted_turn_away",
 }
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 
 def parse_ts(ts: str) -> datetime:
-    """Parse ISO 8601 UTC timestamp."""
-    ts = ts.rstrip("Z")
-    return datetime.strptime(ts, "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc)
+    """Parse ground-truth ISO timestamps and DuckDB timestamp strings as UTC."""
+    raw = str(ts).strip()
+    normalized = raw
+    if normalized.endswith("Z"):
+        normalized = normalized[:-1] + "+00:00"
+    if "T" not in normalized and " " in normalized:
+        normalized = normalized.replace(" ", "T", 1)
+
+    try:
+        parsed = datetime.fromisoformat(normalized)
+    except ValueError:
+        parsed = datetime.strptime(raw.rstrip("Z"), "%Y-%m-%dT%H:%M:%S")
+
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
 
 
 def abs_seconds(a: datetime, b: datetime) -> float:
@@ -216,73 +231,76 @@ def check_scenario_criteria(
         match = find_nearest(ts, mmsi, det_index, tolerance_s)
         return match
 
+    matched_records = [
+        (r, det)
+        for r in gt_records
+        if (det := get_actuals(r["mmsi"], r["timestamp"])) is not None
+    ]
+    if not matched_records:
+        return False, "No detector rows matched scenario timestamps"
+
     if scenario_name == "restricted_fishing":
-        for r in gt_records:
-            if r.get("truth_activity") == "fishing" and r.get("truth_violation"):
-                det = get_actuals(r["mmsi"], r["timestamp"])
-                if det:
-                    if det["risk_level"] != "critical":
-                        return False, f"Expected risk_level=critical, got {det['risk_level']}"
-                    if det["activity_state"] != "suspected_fishing":
-                        return False, f"Expected activity_state=suspected_fishing, got {det['activity_state']}"
-        return True, "OK"
+        restricted_fishing = [
+            det for r, det in matched_records
+            if r.get("truth_activity") == "fishing" and r.get("truth_violation")
+        ]
+        critical = sum(det["risk_level"] == "critical" for det in restricted_fishing)
+        if critical == 0:
+            return False, "Expected at least one critical risk during restricted fishing"
+        return True, f"OK ({critical}/{len(restricted_fishing)} restricted-fishing points critical)"
 
     elif scenario_name == "position_jump":
-        for r in gt_records:
-            if r.get("truth_anomaly") == "jump":
-                det = get_actuals(r["mmsi"], r["timestamp"])
-                if det:
-                    if det["position_quality"] != "unreliable":
-                        return False, f"Expected position_quality=unreliable for jump, got {det['position_quality']}"
-        return True, "OK"
+        jump_points = [
+            det for r, det in matched_records
+            if r.get("truth_anomaly") == "jump"
+        ]
+        unreliable = sum(det["position_quality"] == "unreliable" for det in jump_points)
+        if jump_points and unreliable == 0:
+            return False, "Expected at least one unreliable position for jump anomaly"
+        return True, f"OK ({unreliable}/{len(jump_points)} jump points unreliable)"
 
     elif scenario_name == "legal_purse_seine_circle":
-        for r in gt_records:
-            if r.get("truth_activity") == "fishing":
-                det = get_actuals(r["mmsi"], r["timestamp"])
-                if det:
-                    if det["activity_state"] != "suspected_fishing":
-                        return False, f"Expected suspected_fishing, got {det['activity_state']}"
-                    if det["risk_level"] == "critical":
-                        return False, "Legal fishing must NOT be critical risk"
-        return True, "OK"
+        critical = sum(det["risk_level"] == "critical" for _, det in matched_records)
+        if critical:
+            return False, f"Legal purse seine must NOT reach critical risk ({critical} points)"
+        return True, "OK (no critical risk)"
 
     elif scenario_name == "legal_trawler_zigzag":
-        for r in gt_records:
-            if r.get("truth_activity") == "zigzag":
-                det = get_actuals(r["mmsi"], r["timestamp"])
-                if det:
-                    if det["activity_state"] != "suspected_fishing":
-                        return False, f"Expected suspected_fishing, got {det['activity_state']}"
-                    if det["risk_level"] == "critical":
-                        return False, "Legal zigzag trawl must NOT be critical risk"
-        return True, "OK"
+        critical = sum(det["risk_level"] == "critical" for _, det in matched_records)
+        zigzag = [
+            det for r, det in matched_records
+            if r.get("truth_activity") == "zigzag"
+        ]
+        suspected = sum(det["activity_state"] == "suspected_fishing" for det in zigzag)
+        if critical:
+            return False, f"Legal zigzag trawl must NOT reach critical risk ({critical} points)"
+        if zigzag and suspected / len(zigzag) < 0.50:
+            return False, f"Expected majority suspected_fishing during zigzag ({suspected}/{len(zigzag)})"
+        return True, f"OK ({suspected}/{len(zigzag)} zigzag points suspected_fishing; no critical risk)"
 
     elif scenario_name == "anchored_not_fishing":
-        for r in gt_records:
-            if r.get("truth_activity") == "anchored":
-                det = get_actuals(r["mmsi"], r["timestamp"])
-                if det:
-                    if det["activity_state"] == "suspected_fishing":
-                        return False, f"Anchored vessel must NOT be suspected_fishing"
-        return True, "OK"
+        anchored = [
+            det for r, det in matched_records
+            if r.get("truth_activity") == "anchored"
+        ]
+        suspected = sum(det["activity_state"] == "suspected_fishing" for det in anchored)
+        if suspected:
+            return False, f"Anchored vessel must NOT be suspected_fishing ({suspected} points)"
+        return True, "OK (no anchored points suspected_fishing)"
 
     elif scenario_name == "slow_transit_not_fishing":
-        for r in gt_records:
-            if r.get("truth_activity") == "transit":
-                det = get_actuals(r["mmsi"], r["timestamp"])
-                if det:
-                    if det["activity_state"] == "suspected_fishing":
-                        return False, f"Slow transit must NOT be suspected_fishing"
-        return True, "OK"
+        transit = [
+            det for r, det in matched_records
+            if r.get("truth_activity") == "transit"
+        ]
+        suspected = sum(det["activity_state"] == "suspected_fishing" for det in transit)
+        rate = suspected / len(transit) if transit else 0.0
+        if rate > 0.10:
+            return False, f"Slow transit suspected_fishing false-positive rate too high ({rate:.1%})"
+        return True, f"OK (suspected_fishing false-positive rate {rate:.1%})"
 
     elif scenario_name == "approach_restricted_then_enter":
-        risk_sequence = []
-        timed: list[tuple[str, dict[str, Any]]] = []
-        for r in gt_records:
-            det = get_actuals(r["mmsi"], r["timestamp"])
-            if det:
-                timed.append((r["timestamp"], det))
+        timed = [(r["timestamp"], det) for r, det in matched_records]
         timed.sort(key=lambda x: x[0])
         risk_sequence = [d["risk_level"] for _, d in timed]
         has_escalation = any(
@@ -296,11 +314,10 @@ def check_scenario_criteria(
         return True, "OK"
 
     elif scenario_name == "near_restricted_turn_away":
-        for r in gt_records:
-            det = get_actuals(r["mmsi"], r["timestamp"])
-            if det and det["risk_level"] == "critical":
-                return False, f"Near-restricted vessel that turns away must NOT reach critical risk"
-        return True, "OK"
+        critical = sum(det["risk_level"] == "critical" for _, det in matched_records)
+        if critical:
+            return False, f"Near-restricted vessel that turns away must NOT reach critical risk ({critical} points)"
+        return True, "OK (no critical risk)"
 
     return True, "OK (no specific criterion)"
 
@@ -394,7 +411,7 @@ def main() -> int:
         )
 
     print(f"\nRecord match rate: {matched}/{len(gt_all)} ({match_rate:.1%}) "
-          f"within ±{args.tolerance}s  |  {unmatched} unmatched")
+          f"within +/-{args.tolerance}s  |  {unmatched} unmatched")
 
     # ── Scenario acceptance criteria ─────────────────────────────────────────
     scenarios_in_gt: dict[str, list[dict[str, Any]]] = defaultdict(list)

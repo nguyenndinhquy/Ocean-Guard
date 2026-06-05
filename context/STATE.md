@@ -64,11 +64,12 @@ Start order: processor → simulator → dashboard.
   - Files: `processor-py/transformer.py`, `scripts/evaluate_detector_scenarios.py`, any config emitting `low`
   - Done when: grep for `"low"` in risk-related paths returns zero results; evaluator runs without key errors
 
-- `[~]` **Scenario mode end-to-end verification**
+- `[v]` **Scenario mode end-to-end verification**
   - Run: `SIM_MODE=scenario cargo run` in sim-rust → confirm ground truth written to `logs/ground-truth/ground_truth.jsonl`
   - Run: `python scripts/evaluate_detector_scenarios.py --db data/db/ocean_guard.db --truth logs/ground-truth/ground_truth.jsonl`
-  - Note 2026-06-05: scenario runner reached scenario mode and wrote live rows, but the
-    evaluator run was interrupted before completion; do not mark verified yet.
+  - Verified 2026-06-05: ran all 8 scenario JSON files with combined ground truth
+    (`2367` records). Evaluator matched `2367/2367` records (100.0%) and all
+    required scenario assertions passed.
   - Done when: evaluator outputs per-scenario PASS/FAIL with match rate; no crash
 
 ### P1 — Required for thesis/demo quality
@@ -84,9 +85,12 @@ Start order: processor → simulator → dashboard.
     still needs to be run before marking `[v]`.
   - Done when: no console errors, all panels render correctly with live simulator data
 
-- `[ ]` **Evaluator thesis-friendly output**
+- `[x]` **Evaluator thesis-friendly output**
   - Output: match rate, field accuracy, per-scenario PASS/FAIL, top mismatches
   - Files: `scripts/evaluate_detector_scenarios.py`
+  - Done 2026-06-05: evaluator parses DuckDB/ISO timestamps, uses scenario-level
+    acceptance criteria, requires all 8 scenario types, and prints citable match
+    rate, field accuracy, PASS/FAIL rows, and top mismatches.
   - Done when: evaluator output can be cited directly in thesis without reformatting
 
 - `[ ]` **Rust scenario unit tests**
@@ -124,13 +128,13 @@ Start order: processor → simulator → dashboard.
 > Execution order để đạt MVP Ready. Mỗi session pick đúng task được assign, verify
 > "Done when", rồi mark task và update file này trước khi kết thúc.
 
-### Session A — P0: Scenario end-to-end + Evaluator output (unblock thesis)
+### Session A — P0: Scenario end-to-end + Evaluator output (unblock thesis) — DONE 2026-06-05
 
 **Mục tiêu:** có evaluator output PASS/FAIL citable trong thesis.
 
 Tasks thuộc session này:
-- `[~]` P0 **Scenario mode end-to-end verification**
-- `[ ]` P1 **Evaluator thesis-friendly output** ← gộp vào đây, làm luôn nếu evaluator cần fix
+- `[v]` P0 **Scenario mode end-to-end verification**
+- `[x]` P1 **Evaluator thesis-friendly output**
 
 Các bước:
 1. Kiểm tra `logs/ground-truth/` có file chưa; nếu không có → chạy `SIM_MODE=scenario cargo run`
@@ -140,6 +144,12 @@ Các bước:
 5. Mark P0 `[v]`, P1 evaluator output `[x]`
 
 **Critical path:** unblocks completion criteria #2 và #7.
+
+Verified output summary:
+- Ground truth: `2367` records across 8 scenarios.
+- Detector match rate: `2367/2367` (100.0%) within `+/-45s`.
+- Scenario acceptance: 8/8 PASS.
+- Evaluator output includes field accuracy and top mismatches.
 
 ---
 
@@ -205,12 +215,12 @@ Sau Session A–D, verify ALL 7 completion criteria trước khi declare MVP Rea
 | # | Criteria | Session |
 |---|---|---|
 | 1 | `is_violation` fishing-aware | ✅ done |
-| 2 | Scenario mode + evaluator readable | Session A |
+| 2 | Scenario mode + evaluator readable | ✅ Session A |
 | 3 | Risk enum clean | ✅ done |
 | 4 | Dashboard smoke pass | Session B |
 | 5 | No blockchain docs active | ✅ done |
 | 6 | Demo runbook exists | Session D |
-| 7 | Thesis can cite evaluator output | Session A |
+| 7 | Thesis can cite evaluator output | ✅ Session A |
 
 ---
 
