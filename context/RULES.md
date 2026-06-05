@@ -49,9 +49,12 @@ git status
 - Nếu có **changes chưa commit** → hỏi owner trước. Chỉ tạo checkpoint commit khi owner xác nhận. Không gom bừa changes không rõ nguồn gốc.
 
 **Sau khi git status sạch — bắt buộc vào Plan Mode:**
-- Trình bày plan: những gì thay đổi, files nào, thứ tự nào, verify bằng cách nào
-- Chờ owner approve plan trước khi viết bất kỳ dòng code nào
-- Chỉ exit Plan Mode và implement sau khi có xác nhận
+1. Mô tả sơ bộ từng phần sẽ thay đổi: file nào, logic nào, tại sao
+2. Nếu có điểm chưa rõ về behavior, edge case, hoặc scope → hỏi owner, không tự giả định
+3. Chờ owner trả lời và approve plan
+4. Chỉ exit Plan Mode và viết code sau khi được xác nhận
+
+Không được bắt đầu sửa code khi còn câu hỏi chưa được trả lời.
 
 **After implementation:**
 ```bash
