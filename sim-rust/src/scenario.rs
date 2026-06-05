@@ -197,7 +197,7 @@ fn prev_zone_str(lat: f64, lon: f64) -> &'static str {
 fn derive_expected(
     truth_activity: &str,
     truth_violation: bool,
-    truth_zone: &str,
+    _truth_zone: &str,
     truth_anomaly: &str,
 ) -> (String, String, String) {
     let expected_activity_state = match truth_activity {
@@ -208,7 +208,7 @@ fn derive_expected(
     }
     .to_string();
 
-    let expected_risk_level = if truth_violation || truth_zone == "restricted" {
+    let expected_risk_level = if truth_violation {
         "critical"
     } else {
         match truth_activity {
@@ -1199,6 +1199,17 @@ mod tests {
         let (act, risk, qual) = derive_expected("fishing", true, "restricted", "none");
         assert_eq!(act, "suspected_fishing");
         assert_eq!(risk, "critical");
+        assert_eq!(qual, "good");
+    }
+
+    #[test]
+    fn test_derive_transit_in_restricted_not_violation() {
+        // Transit vessel in restricted zone is NOT a violation under the new rule
+        // (is_violation = is_fishing AND in_restricted_zone). expected_risk_level
+        // must be "normal", not "critical".
+        let (act, risk, qual) = derive_expected("transit", false, "restricted", "none");
+        assert_eq!(act, "moving");
+        assert_eq!(risk, "normal");
         assert_eq!(qual, "good");
     }
 
