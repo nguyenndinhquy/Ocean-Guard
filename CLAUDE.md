@@ -17,13 +17,11 @@
 | Architecture / decisions | `docs/adr/`, `context/RULES.md` (decisions table) |
 | Thesis / defense | `context/THESIS.md`, `docs/thesis/` |
 
-**Before implementing or refactoring — mandatory checkpoint:**
-1. Run `git status` — if there are uncommitted changes, commit them first:
-   ```
-   git add <changed files>
-   git commit -m "chore: checkpoint before [task name]"
-   ```
-2. This creates a safe rollback point before new changes land
+**Before implementing or refactoring:**
+1. Run `git status` to check working tree state
+2. If **clean** → proceed with implementation
+3. If **dirty** (uncommitted changes exist) → stop and ask owner what to do with them. Only create a checkpoint commit if owner explicitly says to. Do not blindly stage unknown changes.
+4. `git push` only when owner explicitly requests it
 
 **After finishing work in a session — mandatory:**
 1. Mark task `[x]` (done) or `[v]` (verified) in `context/STATE.md`
