@@ -69,7 +69,7 @@ Start order: processor → simulator → dashboard.
 
 ### P1 — Required for thesis/demo quality
 
-- `[ ]` **Analytics unit tests**
+- `[x]` **Analytics unit tests**
   - Run: `python -m unittest processor-py/test_analytics.py`
   - Cover: fishing-aware violation logic, invalid rows, H3 seed mismatch behavior
   - Done when: all tests pass; add at least 1 test for new `is_violation` semantics
