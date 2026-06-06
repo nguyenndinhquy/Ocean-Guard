@@ -38,8 +38,9 @@ Detailed feature documentation: `docs/implementation/dashboard-features.md`.
 - Vessel status styling (Underway / Fishing / IUU Suspect / Anchored / Outside Zone).
 - Selected vessel detail panel: position, H3 index, violation/outside-zone flags (colour-coded), registry metadata.
 - Vessel routes/trip details with trail up to 300 historical points; violation points coloured red.
-- Active violation panel.
-- Outside-zone vessel panel.
+- **Alert panel — "Vừa phát hiện"**: 3–5 most recently active violating vessels (last 3 minutes from MAX timestamp), combining `is_violation` and `is_outside_zone` with `alert_type` badge (🔴 Vi phạm IUU / 🟡 Ngoài vùng EEZ).
+- **Alert panel — "Lịch sử (N cảnh báo)"**: collapsible expander showing up to 75 distinct MMSI entries (one per vessel, most-recent violation timestamp), for credibility in demos.
+- Outside-zone vessel panel (legacy, kept for backward compatibility).
 - Maritime boundary line layers (EEZ 200 nm, Territorial 12 nm, Contiguous 24 nm, Internal waters) from `data/geo/eez/`.
 - Restricted-zone H3 cell overlay from `data/seeds/restricted_zones_h3.json`.
   Display uses **res-7** coarsened cells (`_MAP_DISPLAY_RESOLUTION`); violation set lookup

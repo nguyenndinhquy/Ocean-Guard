@@ -1,7 +1,7 @@
 # Ocean Guard — Project State & Task List
 
 > **Primary LLM context file.** Read this first every session.
-> Last updated: 2026-06-06 (Session E)
+> Last updated: 2026-06-06 (alert-panel)
 
 > **Remaining plan last updated: 2026-06-06** — see "Remaining Work Plan" section below.
 
@@ -99,6 +99,12 @@ Start order: processor → simulator → dashboard.
   - Verified 2026-06-06: `cargo test` 24/24 pass — `test_gt_count_equals_ais_count`, `test_sim_clock_advances_by_tick_seconds`, `test_transit_course_matches_bearing`, `test_derive_jump_anomaly` all in `scenario::tests`
   - Done when: `cargo test` passes including new scenario tests
 
+- `[x]` **Fix simulator restricted-zone land marker**
+  - Root cause: `Vinh_Bac_Bo` restricted seed polygon and V1 target included a land cell near the Leizhou peninsula (`20.8, 110.0`)
+  - Files: `data/seeds/restricted_zones.geojson`, `data/seeds/restricted_zones_h3.json`, `sim-rust/src/config.rs`, `sim-rust/src/simulator.rs`, `sim-rust/src/water_mask.rs`
+  - Done 2026-06-06: tightened Vinh Bac Bo offshore polygon, moved V1 target to `(20.55, 109.15)`, snapped V3 jump positions before emit
+  - Verify: `cargo check`, `cargo clippy -- -D warnings`, `CARGO_TARGET_DIR=target-codex-test cargo test` (25/25 pass)
+
 ### P2 — Polish
 
 - `[x]` **scripts/run_all_scenarios.py** — multi-scenario runner
@@ -124,6 +130,12 @@ Start order: processor → simulator → dashboard.
   - Sections: data prerequisites, reset DB, run processor, run scenario simulator, run evaluator, run dashboard, expected outputs/screenshots
   - Done 2026-06-06: DEMO_RUNBOOK.md written with 7 sections, exact commands, expected outputs, troubleshooting guide
   - Done when: another person can follow it cold and reproduce the demo
+
+- `[x]` **Dashboard alert panel: vừa phát hiện + lịch sử**
+  - Section 1 "Vừa phát hiện": 3-5 distinct MMSI vi phạm trong 3 phút gần nhất
+  - Section 2 "Lịch sử (N cảnh báo)": collapsible, 75 distinct MMSI mới nhất theo thời gian
+  - Files: `dashboard/queries.py`, `dashboard/data_loaders.py`, `dashboard/main.py`, `dashboard/sidebar.py`
+  - Done 2026-06-06: queries verified — violation_history 75 rows, recent_alerts 5 rows (V1+V2 present)
 
 - `[ ]` **Analytics labels in dashboard vessel detail** (optional)
   - Show `activity_label_vi`, `risk_label_vi`, `position_quality_label_vi`, `risk_reason` in selected-vessel panel only
