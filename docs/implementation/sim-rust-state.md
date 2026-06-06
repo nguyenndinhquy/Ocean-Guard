@@ -111,3 +111,17 @@ Hàm tương ứng trong `simulator.rs`:
 | Violator 2 — Outside EEZ | `simulator.rs`, `main.rs`, `config.rs`, `vessel.rs` | ✅ Done 2026-06-05 |
 | Violator 3 — AIS Gap/Jump | `simulator.rs`, `main.rs`, `config.rs`, `vessel.rs` | ✅ Done 2026-06-05 |
 | `scripts/run_all_scenarios.py` | `scripts/` | ✅ Done 2026-06-05 |
+
+## Verified (Session D — 2026-06-06)
+
+`cargo test` 24/24 pass. Scenario unit tests confirmed in `sim-rust/src/scenario.rs`:
+
+| Test | Verifies |
+|------|---------|
+| `test_gt_count_equals_ais_count` | GT records == emitted AIS count per vessel scenario |
+| `test_sim_clock_advances_by_tick_seconds` | Each tick timestamp advances by exactly `tick_seconds` |
+| `test_transit_course_matches_bearing` | Computed course matches geodesic bearing of movement |
+| `test_derive_jump_anomaly` | Position-jump segment → `position_quality = unreliable` |
+| `test_gap_no_ais_emitted` | Gap segment → no AIS points emitted |
+| `test_derive_fishing_in_restricted` | Fishing in restricted zone → `risk = critical` |
+| `test_derive_legal_fishing_eez` | Legal fishing in EEZ → `risk = watch` |
