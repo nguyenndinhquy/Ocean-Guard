@@ -11,8 +11,8 @@
 /// Địa chỉ TCP server mặc định (processor-py)
 pub const DEFAULT_SERVER_ADDR: &str = "127.0.0.1:5000";
 
-/// Số tàu giả lập mặc định
-pub const DEFAULT_VESSEL_COUNT: u32 = 10;
+/// Số tàu giả lập mặc định — 500 đủ tải demo thực tế (máy 24 GB RAM)
+pub const DEFAULT_VESSEL_COUNT: u32 = 500;
 
 /// Exponential back-off: base 1s, cap 30s (wire-protocol.md § Reconnection)
 pub const RECONNECT_BASE_SECS: u64 = 1;

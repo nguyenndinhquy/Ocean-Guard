@@ -111,7 +111,7 @@ def render_selected_vessel_overlay(sel_vessel_data: dict | None) -> None:
             tcol2.metric("Điểm", fmt_count(trip.get("points")))
             tcol3, tcol4 = st.columns(2)
             tcol3.metric("Vi phạm", fmt_count(trip.get("violations")))
-            tcol4.metric("", "")
+            tcol4.metric(" ", "", label_visibility="hidden")
             st.caption(
                 f"Bắt đầu: {trip.get('start_time', 'N/A')} · "
                 f"Kết thúc: {trip.get('end_time', 'N/A')}"
@@ -121,15 +121,15 @@ def render_selected_vessel_overlay(sel_vessel_data: dict | None) -> None:
 
         col_track, col_hide, col_clear = st.columns(3)
         with col_track:
-            if st.button("Hiện lộ trình", key="btn_overlay_show_track", use_container_width=True):
+            if st.button("Hiện lộ trình", key="btn_overlay_show_track", width="stretch"):
                 st.session_state["_request_track"] = True
                 st.rerun()
         with col_hide:
-            if st.button("Ẩn lộ trình", key="btn_overlay_hide_track", use_container_width=True):
+            if st.button("Ẩn lộ trình", key="btn_overlay_hide_track", width="stretch"):
                 st.session_state["_request_disable_track"] = True
                 st.rerun()
         with col_clear:
-            if st.button("Bỏ chọn", key="btn_overlay_clear_sel", use_container_width=True):
+            if st.button("Bỏ chọn", key="btn_overlay_clear_sel", width="stretch"):
                 st.session_state["_request_clear_selection"] = True
                 st.rerun()
 

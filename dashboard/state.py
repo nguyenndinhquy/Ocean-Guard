@@ -69,9 +69,6 @@ def init_session_state() -> None:
         "selected_mmsi":    None,
         "layer_vessels":    True,
         "layer_h3":         False,
-        "layer_boundaries": True,
-        "layer_restricted": True,
-        "layer_zone_events": True,
         "layer_track":      False,
         "layer_boundaries_and_zones": True,
         "layer_track_and_events":    True,
@@ -120,5 +117,6 @@ def init_session_state() -> None:
         "quick_filter", "mmsi_text", "map_region",
         "timeline_source", "timeline_mmsi", "timeline_date", "timeline_ts_range",
         "timeline_data", "timeline_loaded_source", "timeline_until_idx",
+        "layer_boundaries", "layer_restricted", "layer_zone_events",
     ):
         st.session_state.pop(_obsolete, None)

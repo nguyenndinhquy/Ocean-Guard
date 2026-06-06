@@ -124,7 +124,7 @@ def _render_live_filters() -> None:
             list(TIME_WINDOW_MINUTES.keys()),
             key="time_window",
         )
-        if st.button("Làm mới", key="btn_refresh", use_container_width=True):
+        if st.button("Làm mới", key="btn_refresh", width="stretch"):
             st.session_state["_cache_bust"] = st.session_state.get("_cache_bust", 0) + 1
             st.rerun()
         st.checkbox("Tự động làm mới", key="live_autorefresh")
@@ -296,7 +296,7 @@ def _render_live_latest_source(vessels_all: list[dict]) -> None:
         f"Khoảng: {live_total.get('min_time') or 'N/A'} → "
         f"{live_total.get('max_time') or 'N/A'}"
     )
-    if st.button("Tải nguồn bản đồ", key="btn_load_live_latest", use_container_width=True):
+    if st.button("Tải nguồn bản đồ", key="btn_load_live_latest", width="stretch"):
         clear_map_source_cache()
         st.session_state["map_source_loaded"] = "Live latest"
         st.rerun()
@@ -341,7 +341,7 @@ def _render_timeline_source(map_source: str) -> None:
             key="map_source_ts_range",
         )
 
-    if st.button("Tải nguồn bản đồ", key="btn_load_map_source", use_container_width=True):
+    if st.button("Tải nguồn bản đồ", key="btn_load_map_source", width="stretch"):
         _load_map_source(map_source, ms_mmsi_raw)
 
     _render_map_source_playback()
@@ -417,7 +417,7 @@ def _render_map_source_playback() -> None:
         )
         until_ts = str(ms_data.iloc[st.session_state["map_source_until_idx"]]["timestamp"])[:19]
         st.caption(f"Đến: {until_ts}")
-        if st.button("Xóa nguồn bản đồ", key="btn_clear_map_source", use_container_width=True):
+        if st.button("Xóa nguồn bản đồ", key="btn_clear_map_source", width="stretch"):
             clear_map_source_cache()
             st.rerun()
 

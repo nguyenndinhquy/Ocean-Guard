@@ -388,7 +388,7 @@ deck = pdk.Deck(
 
 chart = st.pydeck_chart(
     deck,
-    use_container_width=True,
+    width="stretch",
     on_select="rerun",
     selection_mode="single-object",
 )
