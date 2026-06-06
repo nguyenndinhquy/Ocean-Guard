@@ -579,6 +579,85 @@ def load_outside_zone_vessels() -> pd.DataFrame:
     return pd.DataFrame()
 
 
+def load_recent_alerts(limit: int = 5) -> pd.DataFrame:
+    """Vi phạm vừa phát hiện — distinct MMSI trong 3 phút gần nhất, tối đa 5 tàu.
+
+    Kết hợp cả is_violation và is_outside_zone thành một danh sách.
+    Trả về DataFrame rỗng khi không có dữ liệu.
+    """
+    if not os.path.exists(config.DB_PATH):
+        return pd.DataFrame()
+    lim = max(1, min(int(limit), 10))
+    for _ in range(_MAX_RETRIES):
+        try:
+            conn = _connect()
+            df = conn.execute("""
+                WITH anchor AS (SELECT MAX(timestamp) AS max_ts FROM raw_vms),
+                per_vessel AS (
+                    SELECT DISTINCT ON (mmsi)
+                           mmsi, lat, lon, speed, trip_id, timestamp,
+                           CASE
+                             WHEN COALESCE(is_violation, FALSE) AND COALESCE(is_outside_zone, FALSE)
+                               THEN 'both'
+                             WHEN COALESCE(is_violation, FALSE)    THEN 'violation'
+                             ELSE 'outside_zone'
+                           END AS alert_type
+                    FROM raw_vms, anchor
+                    WHERE (COALESCE(is_violation, FALSE) = TRUE OR COALESCE(is_outside_zone, FALSE) = TRUE)
+                      AND timestamp >= anchor.max_ts - INTERVAL '3 minutes'
+                    ORDER BY mmsi, timestamp DESC
+                )
+                SELECT mmsi, lat, lon, speed, trip_id, timestamp, alert_type
+                FROM per_vessel
+                ORDER BY timestamp DESC
+                LIMIT ?
+            """, [lim]).fetchdf()
+            conn.close()
+            return df
+        except Exception:
+            time.sleep(_RETRY_DELAY)
+    return pd.DataFrame()
+
+
+def load_violation_history(limit: int = 75) -> pd.DataFrame:
+    """Lịch sử vi phạm — một bản ghi mới nhất cho mỗi MMSI, tối đa 75 tàu.
+
+    Dùng để hiển thị panel lịch sử phía sidebar — tăng độ uy tín demo.
+    Trả về DataFrame rỗng khi không có dữ liệu.
+    """
+    if not os.path.exists(config.DB_PATH):
+        return pd.DataFrame()
+    lim = _clamp_int(limit, default=75, min_value=10, max_value=200)
+    for _ in range(_MAX_RETRIES):
+        try:
+            conn = _connect()
+            df = conn.execute("""
+                WITH per_vessel AS (
+                    SELECT DISTINCT ON (mmsi)
+                           mmsi, lat, lon, speed, trip_id, timestamp,
+                           CASE
+                             WHEN COALESCE(is_violation, FALSE) AND COALESCE(is_outside_zone, FALSE)
+                               THEN 'both'
+                             WHEN COALESCE(is_violation, FALSE) THEN 'violation'
+                             ELSE 'outside_zone'
+                           END AS alert_type
+                    FROM raw_vms
+                    WHERE COALESCE(is_violation, FALSE) = TRUE
+                       OR COALESCE(is_outside_zone, FALSE) = TRUE
+                    ORDER BY mmsi, timestamp DESC
+                )
+                SELECT mmsi, lat, lon, speed, trip_id, timestamp, alert_type
+                FROM per_vessel
+                ORDER BY timestamp DESC
+                LIMIT ?
+            """, [lim]).fetchdf()
+            conn.close()
+            return df
+        except Exception:
+            time.sleep(_RETRY_DELAY)
+    return pd.DataFrame()
+
+
 def load_live_zone_events(
     limit: int = 20,
     minutes: int = 10,

@@ -79,20 +79,65 @@ def _render_fleet_overview(fleet_summary: dict, bundle_ok: bool, db_status: dict
             st.warning("Hệ thống không nhận được dữ liệu tàu", icon="⚠️")
 
 
+_ALERT_TYPE_VI = {
+    "violation":    ("🔴", "Vi phạm IUU",       "og-alert-item-red"),
+    "outside_zone": ("🟡", "Ngoài vùng EEZ",    "og-alert-item-orange"),
+    "both":         ("🔴", "Vi phạm + Ngoài EEZ", "og-alert-item-red"),
+}
+
+
+def _alert_type_parts(alert_type: str) -> tuple[str, str, str]:
+    return _ALERT_TYPE_VI.get(alert_type, ("🔴", "Vi phạm", "og-alert-item-red"))
+
+
 def _render_alerts(alert_data: dict[str, list[dict]]) -> None:
     with st.expander("CẢNH BÁO", expanded=True):
-        st.markdown("**Cảnh báo vi phạm**")
-        all_violations = alert_data.get("violations", []) + alert_data.get("outside_zone", [])
-        if not all_violations:
-            st.caption("Không có cảnh báo vi phạm")
+
+        # ── 1. Vừa phát hiện (3-5 tàu mới nhất) ─────────────────────────────
+        recent = alert_data.get("recent_alerts", [])
+        st.markdown("**🔴 Vừa phát hiện**")
+        if not recent:
+            st.caption("Không có vi phạm mới trong 3 phút qua")
         else:
-            render_alert_rows(all_violations, "", "detail", "og-alert-item og-alert-item-red")
+            for row in recent:
+                emoji, label, css_cls = _alert_type_parts(row.get("alert_type", "violation"))
+                ts     = fmt_alert_time(row.get("timestamp"))
+                mmsi_s = fmt_alert_mmsi(row.get("mmsi"))
+                detail = _html.escape(str(row.get("detail", "")))
+                st.markdown(
+                    f"<div class='og-alert-item {css_cls}'>"
+                    f"<span>{emoji} <b>{_html.escape(mmsi_s)}</b>"
+                    f" · {_html.escape(label)}</span>"
+                    f"<span style='font-size:10px;opacity:0.8;'>"
+                    f"{_html.escape(ts)} · {detail}</span>"
+                    f"</div>",
+                    unsafe_allow_html=True,
+                )
+
+        # ── 2. Lịch sử vi phạm (50-75 tàu, collapsible) ─────────────────────
+        history = alert_data.get("violation_history", [])
+        if history:
+            hist_label = f"📋 Lịch sử ({len(history)} cảnh báo)"
+            with st.expander(hist_label, expanded=False):
+                for row in history:
+                    emoji, label, css_cls = _alert_type_parts(row.get("alert_type", "violation"))
+                    ts     = fmt_alert_time(row.get("timestamp"))
+                    mmsi_s = fmt_alert_mmsi(row.get("mmsi"))
+                    st.markdown(
+                        f"<div class='og-alert-item {css_cls}' style='padding:3px 6px;'>"
+                        f"<span style='font-size:11px;'>{emoji} <b>{_html.escape(mmsi_s)}</b>"
+                        f" <span style='opacity:0.75;'>{_html.escape(label)}</span></span>"
+                        f"<span style='font-size:10px;opacity:0.7;'>{_html.escape(ts)}</span>"
+                        f"</div>",
+                        unsafe_allow_html=True,
+                    )
 
         st.markdown(
             "<hr style='margin: 8px 0; border: none; border-top: 1px solid #eeeff1;'/>",
             unsafe_allow_html=True,
         )
 
+        # ── 3. Theo dõi hành trình (zone events, giữ nguyên) ─────────────────
         st.markdown("**Theo dõi hành trình**")
         events = alert_data.get("zone_events", [])
         if not events:

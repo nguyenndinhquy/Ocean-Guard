@@ -27,6 +27,8 @@ from data_loaders import (
     load_live_zone_events,
     load_maritime_zone_hexes,
     load_outside_zone_vessels,
+    load_recent_alerts,
+    load_violation_history,
 )
 from formatters import (
     clamp_map_zoom,
@@ -86,6 +88,7 @@ fleet_summary     = _live_bundle["fleet"]
 _db_status_cached = _live_bundle["db"]
 
 alert_data = {
+    # Legacy keys (giữ để không break các component khác có thể dùng)
     "violations": [
         {**row, "detail": fmt_alert_speed(row.get("speed"))}
         for row in load_active_violations(_bust)
@@ -97,6 +100,15 @@ alert_data = {
     "zone_events": [
         {**row, "detail": fmt_zone_event(row)}
         for row in load_live_zone_events(_bust)
+    ],
+    # Cảnh báo mới: vừa phát hiện (3-5 tàu) + lịch sử (50-75 tàu)
+    "recent_alerts": [
+        {**row, "detail": fmt_alert_speed(row.get("speed"))}
+        for row in load_recent_alerts(_bust)
+    ],
+    "violation_history": [
+        {**row, "detail": fmt_alert_speed(row.get("speed"))}
+        for row in load_violation_history(_bust)
     ],
 }
 
