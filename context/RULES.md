@@ -81,6 +81,64 @@ git commit -m "feat: [task]"
 
 ---
 
+## Multi-Agent Workflow
+
+### Roles
+
+| Agent | Does | Does NOT |
+|-------|------|----------|
+| **Claude Code** | Plan Mode, core implementation, deep review before merge | Small isolated docs/test tasks |
+| **Codex** | Parallel small tasks (docs, tests, UI tweaks, seed scripts) | Core pipeline logic, architecture decisions |
+
+### Core files — Claude only
+
+Codex must **not** edit these without explicit flagging in `docs/ai-handoff.md`:
+
+```
+processor-py/transformer.py      ← is_violation / is_fishing logic
+processor-py/ingestor.py         ← TCP ingest pipeline
+processor-py/config.py           ← H3 resolution, zone paths
+sim-rust/src/simulator.rs        ← vessel simulation loops
+sim-rust/src/main.rs             ← simulator entry point
+sim-rust/src/scenario.rs         ← scenario evaluation
+dashboard/main.py                ← dashboard orchestration
+dashboard/queries.py             ← DuckDB query logic
+```
+
+### Safe files — Codex OK
+
+```
+docs/                  context/TASK_BOARD.md     docs/ai-handoff.md
+README.md              DEMO_RUNBOOK.md            scripts/ (non-pipeline)
+processor-py/test_*.py sim-rust tests (appended)
+```
+
+### Merge protocol
+
+```
+Codex thread completes
+  → appends entry to docs/ai-handoff.md
+  → marks [x] in context/TASK_BOARD.md
+
+Claude reviews
+  → reads docs/ai-handoff.md (latest entry)
+  → git diff HEAD on changed files
+  → checks core file integrity + logic correctness
+  → approves or flags issues
+
+Owner
+  → manual smoke test (run app, check output)
+  → git add <specific files> && git commit
+```
+
+### Task assignment rules
+
+- Max 3–4 parallel Codex threads.
+- No two threads on the same file.
+- Claude = planner: if scope is unclear for a Codex task, Claude writes the task spec in TASK_BOARD.md first.
+
+---
+
 ## Project Scope Constraints
 
 ### In Scope

@@ -1,5 +1,52 @@
 # Repository Guidelines — Ocean Guard
 
+## Agent Roles
+
+| Agent | Primary role |
+|-------|-------------|
+| **Claude Code** | Plan Mode + core implementation + deep review before merge |
+| **Codex** | Parallel small tasks with isolated file scope (docs, tests, UI, scripts) |
+
+---
+
+## Codex Thread Protocol
+
+> Follow this when running as a Codex thread (parallel worker).
+
+### 1 — Claim a task
+- Read `context/TASK_BOARD.md` → find a task with status `[ ]`.
+- Mark it `[~]` and add your Thread ID in the table.
+- Check the **Allowed files** and **Do NOT touch** columns — these are your hard boundaries.
+
+### 2 — Core file protection rule
+The following files are **Claude-only**. Do not edit them without flagging first:
+
+```
+processor-py/transformer.py    processor-py/ingestor.py
+processor-py/config.py         sim-rust/src/simulator.rs
+sim-rust/src/main.rs           sim-rust/src/scenario.rs
+dashboard/main.py              dashboard/queries.py
+```
+
+If your task turns out to require one of these files → **stop**, add a note to
+`docs/ai-handoff.md` requesting Claude review, and mark the thread `[!]` in TASK_BOARD.md.
+
+### 3 — Implement (stay in scope)
+- Only edit files listed under "Allowed files" for your task.
+- If a change would be cleaner in a core file, note it in handoff.md instead.
+
+### 4 — Write handoff note
+When done, append an entry to `docs/ai-handoff.md` using the template at the top of that file:
+- Files changed + why
+- How to test
+- Known risks
+- Whether Claude deep review is needed
+
+### 5 — Mark task done
+Set thread status to `[x]` in `context/TASK_BOARD.md`.
+
+---
+
 ## Session Start (all agents)
 
 Before writing any code, load in this order:

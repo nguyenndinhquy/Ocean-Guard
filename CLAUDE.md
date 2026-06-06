@@ -1,3 +1,15 @@
+# Agent Roles
+
+| Agent | Role | When to use |
+|-------|------|-------------|
+| **Claude Code** | Plan Mode + core implementation + deep review before merge | Hard features, multi-file refactors, business logic, architecture |
+| **Codex** | Parallel small tasks with isolated file scope | Docs, tests, UI tweaks, seed scripts, verification SQL |
+
+> **Scope rule:** Codex stays in its assigned files. Claude reviews before anything merges into core files.
+> See `context/TASK_BOARD.md` for active thread assignments and `docs/ai-handoff.md` for thread summaries.
+
+---
+
 # Session Start Protocol
 
 **Every new session MUST load context in this order before writing any code:**
@@ -16,6 +28,7 @@
 | Data / seeds / geo | `context/SPEC.md`, `processor-py/config.py` |
 | Architecture / decisions | `docs/adr/`, `context/RULES.md` (decisions table) |
 | Thesis / defense | `context/THESIS.md`, `docs/thesis/` |
+| Review Codex diff | `docs/ai-handoff.md` (latest entry) + run `git diff HEAD` |
 
 **Before implementing or refactoring:**
 1. Run `git status` to check working tree state
@@ -33,7 +46,8 @@
 2. Update "Last updated" date in `context/STATE.md`
 3. Update `docs/implementation/<component>-state.md` if behavior changed
 4. Update `docs/spec/` if a contract changed
-5. Commit: `git add -A && git commit -m "feat/fix: [task name]"`
+5. If this was a Codex thread: update `context/TASK_BOARD.md` thread status + append entry to `docs/ai-handoff.md`
+6. Commit: `git add -A && git commit -m "feat/fix: [task name]"`
 
 ---
 
