@@ -44,19 +44,33 @@ _VIOLATOR_MMSIS = frozenset({
     VIOLATOR_AIS_GAP_MMSI,
 })
 
-# ── Geography (mirrors sim-rust fishing grounds and ports) ───────────────────
+# ── Geography — 19 grounds spread evenly from Quảng Ninh (21°N) → Phú Quốc (8.8°N) ──
 FISHING_GROUNDS: list[tuple[float, float]] = [
-    (20.0, 108.0), (19.5, 107.5), (18.0, 108.5),
-    (16.5, 109.5), (15.0, 110.5), (14.5, 111.0),
-    (12.5, 110.5), (11.0, 109.5), (10.0, 108.0),
-    (9.5,  107.5), (20.8, 110.0), (21.0, 109.8),
-]
-
-HOME_PORTS: list[tuple[float, float]] = [
-    (20.9, 107.1), (20.5, 106.8), (17.5, 106.5),
-    (16.0, 108.0), (14.3, 109.3), (13.0, 109.3),
-    (11.0, 108.0), (10.5, 107.1), (9.0,  105.5),
-    (10.5, 105.0),
+    # Vịnh Bắc Bộ
+    (21.0, 108.2),   # Quảng Ninh — bắc vịnh
+    (20.5, 107.5),   # Hải Phòng — trung vịnh
+    (20.0, 108.5),   # trung tâm Vịnh Bắc Bộ
+    # Bắc Trung Bộ
+    (19.5, 107.8),   # Thanh Hóa
+    (18.5, 107.5),   # Nghệ An
+    (17.8, 107.8),   # Hà Tĩnh / Quảng Bình
+    # Trung Trung Bộ
+    (17.0, 108.2),   # Quảng Trị
+    (16.2, 108.8),   # Đà Nẵng / Hội An
+    (15.5, 109.2),   # Quảng Ngãi
+    # Nam Trung Bộ
+    (14.5, 109.5),   # Bình Định / Quy Nhơn
+    (13.5, 109.5),   # Phú Yên
+    (12.5, 109.8),   # Khánh Hòa / Nha Trang
+    (11.8, 109.5),   # Ninh Thuận
+    # Đông Nam Bộ
+    (11.0, 109.0),   # Bình Thuận
+    (10.5, 108.5),   # Bà Rịa – Vũng Tàu gần bờ
+    (10.0, 107.5),   # Vũng Tàu xa bờ
+    # Vịnh Thái Lan / Tây Nam
+    (9.5,  106.0),   # Cà Mau
+    (9.0,  104.8),   # Kiên Giang / Nam Du
+    (8.8,  104.0),   # Phú Quốc
 ]
 
 # V1: circles this point inside restricted zone (Vịnh Bắc Bộ)
