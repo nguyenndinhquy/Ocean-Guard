@@ -188,7 +188,7 @@ async fn main() {
         info!("Water mask: disabled (file not found) — vessels not snapped to water");
     } else {
         info!(
-            "Water mask: {} H3 res-7 cells loaded ({})",
+            "Water mask: {} H3 res-9 cells loaded ({})",
             mask.len(),
             mask_path
         );

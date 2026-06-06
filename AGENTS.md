@@ -7,6 +7,7 @@ Before writing any code, load in this order:
 1. `context/STATE.md` — current stage, task list (pick `[~]` or highest P0 `[ ]`)
 2. `context/RULES.md` — coding rules, scope constraints, business logic
 3. Task-specific: processor → `docs/implementation/processor-py-state.md` + `context/SPEC.md`; simulator → `docs/implementation/sim-rust-state.md`; dashboard → `docs/implementation/dashboard-state.md`; thesis → `context/THESIS.md`
+4. Analyze this feature request and propose an implementation plan. Do not edit files. Only read and analyze. Wait for owner to confirm plan before writing code.
 
 After every session: mark task `[x]`/`[v]` in `context/STATE.md`, update relevant `docs/implementation/` file.
 
