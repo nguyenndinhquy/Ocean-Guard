@@ -235,9 +235,9 @@ impl VesselState {
             _ => (VesselClass::B, ShipType::Fishing),
         };
 
-        let ground_idx = rng.gen_range(0..FISHING_GROUNDS.len());
         let port_idx = rng.gen_range(0..HOME_PORTS.len());
         let (home_lat, home_lon, _) = HOME_PORTS[port_idx];
+        let ground_idx = pick_regional_ground_idx(home_lon, rng);
         let (gnd_lat, gnd_lon, _) = FISHING_GROUNDS[ground_idx];
 
         // Quyết định pha khởi đầu: start_at_sea_ratio % tàu bắt đầu ngoài biển
@@ -609,9 +609,9 @@ impl VesselState {
                         };
                     }
 
-                    // 30% xác suất đổi ngư trường
+                    // 30% xác suất đổi ngư trường — giữ cùng phía bờ với home port
                     if rng.gen_bool(0.3) {
-                        self.ground_idx = rng.gen_range(0..FISHING_GROUNDS.len());
+                        self.ground_idx = pick_regional_ground_idx(self.home_lon, rng);
                     }
 
                     let (tgt_lat, tgt_lon, _) = if self.mmsi == VIOLATOR_MMSI {
@@ -995,6 +995,24 @@ impl VesselState {
 // ─────────────────────────────────────────────────────────────────────────────
 // HELPERS
 // ─────────────────────────────────────────────────────────────────────────────
+
+/// Pick a fishing ground index on the same coastal side as the home port.
+/// lon < 106°E = Gulf of Thailand (west); lon >= 106°E = South China Sea (east).
+/// Prevents cross-peninsula transit paths that would route vessels over land.
+fn pick_regional_ground_idx(home_lon: f64, rng: &mut impl Rng) -> usize {
+    let port_is_west = home_lon < 106.0;
+    let valid: Vec<usize> = FISHING_GROUNDS
+        .iter()
+        .enumerate()
+        .filter(|(_, g)| (g.1 < 106.0) == port_is_west)
+        .map(|(i, _)| i)
+        .collect();
+    if valid.is_empty() {
+        rng.gen_range(0..FISHING_GROUNDS.len())
+    } else {
+        valid[rng.gen_range(0..valid.len())]
+    }
+}
 
 /// Bearing từ (from_lat, from_lon) đến (to_lat, to_lon) — flat-earth, trả về độ [0, 360)
 fn bearing_to(from_lat: f64, from_lon: f64, to_lat: f64, to_lon: f64) -> f64 {

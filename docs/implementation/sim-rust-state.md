@@ -4,7 +4,14 @@
 > Use when: You are changing simulator messages, vessel behavior, networking, or config.
 
 Status: implemented. Violator 2 (outside-EEZ) và Violator 3 (AIS-gap) đã được thêm vào
-random mode — xem "Violators trong Random Mode" bên dưới.
+random mode — xem "Violators trong Random Mode" bên dưới. Vùng demo Vịnh Bắc Bộ
+đã được siết lại ngoài khơi để marker không xuất hiện trên đất liền gần bán đảo
+Lôi Châu.
+
+**Regional port↔ground matching (2026-06-06):** Hàm `pick_regional_ground_idx()`
+đảm bảo cảng phía Tây (lon < 106°E: Rạch Giá, Cà Mau) chỉ đến ngư trường Vịnh
+Thái Lan, cảng phía Đông (lon ≥ 106°E) chỉ đến ngư trường Biển Đông. Ngăn đường
+transit cắt qua bán đảo Việt Nam → không còn marker xuất hiện trên đất liền.
 
 ---
 
@@ -56,12 +63,13 @@ python scripts/run_all_scenarios.py
 
 | # | MMSI | Hành vi | Detector flag |
 |---|------|---------|--------------|
-| V1 | `574_000_099` | Luôn đánh bắt trong vùng cấm Vịnh Bắc Bộ | `is_violation=true` |
+| V1 | `574_000_099` | Luôn đánh bắt trong vùng cấm Vịnh Bắc Bộ ngoài khơi tại `(20.55, 109.15)` | `is_violation=true` |
 | V2 | `574_000_098` | Vòng tròn đánh bắt tại (15.5°N, 117°E) — ngoài EEZ (lon > 115°E) | `is_outside_zone=true` |
 | V3 | `574_000_097` | Trawler bình thường trong EEZ, nhảy vị trí ~3° mỗi 20 tick | `position_quality=unreliable` |
 
 V2 dùng custom loop (không gọi `tick()/snap_if_land()`) để tránh water-mask snap kéo về EEZ.
-V3 dùng `tick()` bình thường + ghi đè `state.lat/lon` sau mỗi JUMP_EVERY tick.
+V3 dùng `tick()` bình thường + ghi đè `state.lat/lon` sau mỗi JUMP_EVERY tick,
+sau đó snap lại water-mask trước khi emit AIS để không có marker một tick trên đất.
 
 Hàm tương ứng trong `simulator.rs`:
 - `simulate_violator_vessel()` — V1
@@ -76,6 +84,8 @@ Hàm tương ứng trong `simulator.rs`:
 - Reconnects to the processor with exponential backoff.
 - Supports deterministic runs through `SIM_SEED`.
 - Uses water-mask H3 data to reduce land-crossing movement.
+- Treats only the tightened offshore Vinh Bac Bo restricted demo bounds as navigable
+  even though that contested restricted seed is outside the Vietnam EEZ water mask.
 - Loads real MMSI seeds from `vietnam_vessels.csv` when available, with sequential fallback.
 
 ## Messages
@@ -112,9 +122,11 @@ Hàm tương ứng trong `simulator.rs`:
 | Violator 3 — AIS Gap/Jump | `simulator.rs`, `main.rs`, `config.rs`, `vessel.rs` | ✅ Done 2026-06-05 |
 | `scripts/run_all_scenarios.py` | `scripts/` | ✅ Done 2026-06-05 |
 
-## Verified (Session D — 2026-06-06)
+## Verified (Session E — 2026-06-06)
 
-`cargo test` 24/24 pass. Scenario unit tests confirmed in `sim-rust/src/scenario.rs`:
+`cargo check`, `cargo clippy -- -D warnings`, and
+`CARGO_TARGET_DIR=target-codex-test cargo test` pass. Current Rust tests: 25/25.
+Scenario unit tests confirmed in `sim-rust/src/scenario.rs`:
 
 | Test | Verifies |
 |------|---------|
@@ -125,3 +137,4 @@ Hàm tương ứng trong `simulator.rs`:
 | `test_gap_no_ais_emitted` | Gap segment → no AIS points emitted |
 | `test_derive_fishing_in_restricted` | Fishing in restricted zone → `risk = critical` |
 | `test_derive_legal_fishing_eez` | Legal fishing in EEZ → `risk = watch` |
+| `old_leizhou_restricted_target_is_not_water` | Former V1 land target `(20.8, 110.0)` is rejected by water mask |
