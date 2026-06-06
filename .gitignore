@@ -272,8 +272,13 @@ workspace/
 docs/_build/
 .obsidian/
 
-# Markdown runtime/cache — KHÔNG ignore source docs
-# CLAUDE.md, AGENTS.md, context/, docs/spec, docs/adr, docs/implementation đều được track
+# Internal docs / AI context — không đẩy lên GitHub
+context/
+docs/
+CLAUDE.md
+AGENTS.md
+DEMO_RUNBOOK.md
+
 # Added by code-review-graph
 .code-review-graph/
 .codegraph/
