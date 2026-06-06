@@ -31,7 +31,9 @@ OUT     = os.path.join(ROOT, "data", "seeds", "vietnam_water_h3_res9.json")
 
 RESOLUTION = 9
 GPKG_FILES = [
-    "eez_internal_waters_v4.gpkg",
+    # eez_internal_waters_v4.gpkg intentionally excluded: its H3 polyfill creates
+    # cells over the Mekong Delta interior and river mouths that appear on land in
+    # the dashboard basemap. The 12nm + 24nm + EEZ zones already cover all sea areas.
     "eez_12nm_v4.gpkg",
     "eez_24nm_v4.gpkg",
     "eez_v12.gpkg",
