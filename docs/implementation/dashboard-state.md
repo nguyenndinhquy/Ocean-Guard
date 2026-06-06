@@ -3,7 +3,7 @@
 > Purpose: Record the current behavior of the Streamlit dashboard module.
 > Use when: You are changing UI, queries, map layers, or dashboard data access.
 
-Status: implemented.
+Status: implemented. Browser smoke verified 2026-06-06.
 
 ## File Summary
 

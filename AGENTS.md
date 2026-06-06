@@ -29,7 +29,7 @@ Data assets live in `data/`:
 
 - `pip install -r requirements.txt`: install Python dependencies for processor and dashboard.
 - `cd processor-py; python run_ingest.py`: start TCP ingest pipeline and DuckDB writer.
-- `cd sim-rust; cargo run`: start AIS simulator (supports `SERVER_ADDR`, `VESSEL_COUNT`, `SIM_SEED`).
+- `cd sim-rust; cargo run`: start AIS simulator — default 500 vessels (supports `SERVER_ADDR`, `VESSEL_COUNT`, `SIM_SEED`, `TICK_INTERVAL_SCALE`).
 - `cd dashboard; streamlit run main.py`: launch monitoring dashboard.
 - `cd sim-rust; cargo check && cargo test`: Rust compile/test pass before PRs.
 - `cd sim-rust; cargo fmt && cargo clippy -- -D warnings`: enforce Rust formatting/lint quality.

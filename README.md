@@ -26,8 +26,10 @@ pip install -r requirements.txt
 # 2. Terminal 1 — Python processor
 cd processor-py && python run_ingest.py
 
-# 3. Terminal 2 — Rust simulator
+# 3. Terminal 2 — Rust simulator (mặc định 500 tàu)
 cd sim-rust && cargo run
+# Hoặc tuỳ chỉnh fleet size:
+# VESSEL_COUNT=500 TICK_INTERVAL_SCALE=1.0 cargo run
 
 # 4. Terminal 3 — Dashboard
 cd dashboard && streamlit run main.py

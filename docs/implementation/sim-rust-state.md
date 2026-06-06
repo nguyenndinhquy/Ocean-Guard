@@ -13,12 +13,12 @@ random mode — xem "Violators trong Random Mode" bên dưới.
 ### Random Mode (mặc định)
 
 ```bash
-cd sim-rust && cargo run
-# Hoặc tuỳ chỉnh:
+cd sim-rust && cargo run                             # mặc định 500 tàu
+# Tuỳ chỉnh fleet size hoặc tốc độ:
 VESSEL_COUNT=500 TICK_INTERVAL_SCALE=1.0 cargo run
 ```
 
-- Sinh `VESSEL_COUNT` tàu ngẫu nhiên + các violator cố định.
+- Sinh `VESSEL_COUNT` tàu ngẫu nhiên (mặc định **500**) + 3 violator cố định.
 - State machine mỗi tàu: `AtPort → TransitToGround → Fishing → TransitToPort → lặp`.
 - Chạy liên tục cho đến khi Ctrl+C.
 - **Không có ground truth** — dùng để demo dashboard trực quan.

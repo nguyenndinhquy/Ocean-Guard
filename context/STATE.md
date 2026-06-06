@@ -1,9 +1,9 @@
 # Ocean Guard — Project State & Task List
 
 > **Primary LLM context file.** Read this first every session.
-> Last updated: 2026-06-05 (Session B+)
+> Last updated: 2026-06-06 (Session C)
 
-> **Remaining plan last updated: 2026-06-05** — see "Remaining Work Plan" section below.
+> **Remaining plan last updated: 2026-06-06** — see "Remaining Work Plan" section below.
 
 ---
 
@@ -22,25 +22,25 @@ Start order: processor → simulator → dashboard.
 
 ## Implemented Components
 
-| Component | Status | Notes |
-|-----------|--------|-------|
-| `sim-rust/` | ✅ Done | Tokio simulator, AIS types 1/5/18/24/99, scenario mode, SIM_SEED, water-mask (res-9) |
+| Component       | Status  | Notes                                                                                                               |
+| --------------- | ------- | ------------------------------------------------------------------------------------------------------------------- |
+| `sim-rust/`     | ✅ Done | Tokio simulator, AIS types 1/5/18/24/99, scenario mode, SIM_SEED, water-mask (res-9)                                |
 | `processor-py/` | ✅ Done | TCP ingest, Polars validation, H3 res-9 enrichment, trip assignment, structured logging, vessel_static, zone_events |
-| DuckDB | ✅ Done | `raw_vms`, `vessels_registry`, `vessel_static`, `zone_events`, indexes |
-| `dashboard/` | ✅ Done | Live map, violation panel, outside-zone view, trip detail, AIS 2024 historical, data health |
-| Data seeds | ✅ Done | Vessel registry, restricted zones (res-9), water mask (res-9), AIS 2024 Parquet |
-| `scripts/` | ✅ Done | Zone/mask generators, scenario evaluator |
+| DuckDB          | ✅ Done | `raw_vms`, `vessels_registry`, `vessel_static`, `zone_events`, indexes                                              |
+| `dashboard/`    | ✅ Done | Live map, violation panel, outside-zone view, trip detail, AIS 2024 historical, data health                         |
+| Data seeds      | ✅ Done | Vessel registry, restricted zones (res-9), water mask (res-9), AIS 2024 Parquet                                     |
+| `scripts/`      | ✅ Done | Zone/mask generators, scenario evaluator                                                                            |
 
 ---
 
 ## Task Status Legend
 
-| Mark | Meaning |
-|------|---------|
-| `[ ]` | Not started |
+| Mark  | Meaning                                |
+| ----- | -------------------------------------- |
+| `[ ]` | Not started                            |
 | `[~]` | In progress — mark when you pick it up |
-| `[x]` | Done (code committed) |
-| `[v]` | Verified end-to-end |
+| `[x]` | Done (code committed)                  |
+| `[v]` | Verified end-to-end                    |
 
 ---
 
@@ -79,10 +79,11 @@ Start order: processor → simulator → dashboard.
   - Cover: fishing-aware violation logic, invalid rows, H3 seed mismatch behavior
   - Done when: all tests pass; add at least 1 test for new `is_violation` semantics
 
-- `[~]` **Dashboard browser smoke**
+- `[v]` **Dashboard browser smoke**
   - Verify manually: map renders, vessel markers + heading arrows visible, selected vessel ring/trail works, active violations and outside-zone panels render, data health warnings show when seed/geo missing
-  - Note 2026-06-05: demo-live UI/performance defaults updated; manual browser smoke
-    still needs to be run before marking `[v]`.
+  - Verified 2026-06-06: map + vessel markers + zones + violation alerts all render with seeded data;
+    no browser console errors; `use_container_width` deprecations fixed → `width="stretch"`;
+    empty metric label fixed; 3 orphaned state keys removed from defaults.
   - Done when: no console errors, all panels render correctly with live simulator data
 
 - `[x]` **Evaluator thesis-friendly output**
@@ -152,10 +153,12 @@ Start order: processor → simulator → dashboard.
 **Mục tiêu:** có evaluator output PASS/FAIL citable trong thesis.
 
 Tasks thuộc session này:
+
 - `[v]` P0 **Scenario mode end-to-end verification**
 - `[x]` P1 **Evaluator thesis-friendly output**
 
 Các bước:
+
 1. Kiểm tra `logs/ground-truth/` có file chưa; nếu không có → chạy `SIM_MODE=scenario cargo run`
 2. Chạy evaluator đến hết, không interrupt
 3. Nếu crash hoặc output không đọc được → fix `scripts/evaluate_detector_scenarios.py`
@@ -165,6 +168,7 @@ Các bước:
 **Critical path:** unblocks completion criteria #2 và #7.
 
 Verified output summary:
+
 - Ground truth: `2367` records across 8 scenarios.
 - Detector match rate: `2367/2367` (100.0%) within `+/-45s`.
 - Scenario acceptance: 8/8 PASS.
@@ -177,10 +181,12 @@ Verified output summary:
 **Mục tiêu:** random mode có đủ violator để demo, script chạy tất cả 8 kịch bản.
 
 Tasks thuộc session này:
+
 - `[x]` P2 **Thêm Violator 2 + 3 vào sim-rust Random Mode**
 - `[x]` P2 **scripts/run_all_scenarios.py**
 
 Các bước:
+
 1. Đọc `sim-rust/src/simulator.rs` và `config.rs` — hiểu cấu trúc violator hiện có
 2. Thêm V2 (`simulate_outside_eez_vessel`): tàu đánh bắt ra ngoài EEZ
 3. Thêm V3 (`simulate_ais_gap_vessel`): tàu nhảy vị trí đột ngột (tắt AIS)
@@ -190,26 +196,29 @@ Các bước:
 7. Mark tasks `[x]`
 
 **Done when:**
-- 3 violator lines trong log khi `VESSEL_COUNT=10 cargo run`
+
+- 3 violator lines trong log khi `VESSEL_COUNT=500 cargo run`
 - `logs/ground-truth/ground_truth.jsonl` sinh ra đúng với records từ 8 kịch bản
 
 ---
 
-### Session C — P1: Dashboard browser smoke + layer_track bug fix
+### Session C — P1: Dashboard browser smoke + layer_track bug fix — DONE 2026-06-06
 
 **Mục tiêu:** dashboard chạy clean trên live data từ simulator.
 
 Tasks thuộc session này:
-- `[~]` P1 **Dashboard browser smoke**
-- Cleanup: fix pre-existing `layer_track` bug (main.py đọc key sai, sidebar toggle không có tác dụng)
-- Cleanup: xóa `layer_fao` khỏi state.py defaults, xóa `load_fao_zone_paths` khỏi data_loaders.py
 
-Các bước:
-1. Start stack: processor → simulator random (VESSEL_COUNT=500) → dashboard
-2. Verify từng panel: map markers + heading arrows, CẢNH BÁO mở default, vùng cấm, trail tàu được chọn, data health
-3. Fix `layer_track`: main.py cần đọc `layer_track_and_events` (compound key) thay vì `layer_track`
-4. Apply cleanup: xóa 2 orphaned remnants từ FAO removal
-5. Mark P1 dashboard smoke `[v]`
+- `[v]` P1 **Dashboard browser smoke**
+- Cleanup: `layer_track` / `layer_track_and_events` split already correct; `layer_fao` + `load_fao_zone_paths` already removed
+- Cleanup: removed 3 orphaned old layer keys from state.py defaults (`layer_boundaries`, `layer_restricted`, `layer_zone_events`)
+- Fix: `use_container_width=True` → `width="stretch"` in `main.py`, `sidebar.py`, `vessel_panel.py`
+- Fix: empty metric label `tcol4.metric("", "")` → `label_visibility="hidden"` in `vessel_panel.py`
+
+Verified outputs:
+
+- Map: maritime zones, EEZ/territorial boundaries, restricted-zone hexes, vessel dots, selected ring ✅
+- Fleet overview + violation alert panels populate from seeded data ✅
+- No browser console errors; no server-side warnings after fixes ✅
 
 **Prerequisite:** Session B xong để có violators + 500-tàu demo ready.
 
@@ -220,9 +229,11 @@ Các bước:
 **Mục tiêu:** `cargo test` pass với scenario coverage.
 
 Tasks thuộc session này:
+
 - `[ ]` P1 **Rust scenario unit tests**
 
 Tests cần viết (per STATE.md spec):
+
 - ground truth count == AIS message count per scenario
 - sim clock advances by `tick_seconds` per tick
 - course matches direction of movement vector
@@ -237,9 +248,11 @@ Tests cần viết (per STATE.md spec):
 **Mục tiêu:** người khác chạy được demo cold mà không cần hỏi.
 
 Tasks thuộc session này:
+
 - `[ ]` P2 **Demo runbook** (`DEMO_RUNBOOK.md` in project root)
 
 Sections bắt buộc:
+
 1. Prerequisites (Python deps, Rust toolchain, seed data paths, env vars)
 2. Reset DB
 3. Run order với exact commands (processor → simulator random 500 tàu → scenario runner → evaluator → dashboard)
@@ -254,15 +267,15 @@ Sections bắt buộc:
 
 Sau Session A–E, verify ALL 7 completion criteria trước khi declare MVP Ready:
 
-| # | Criteria | Session |
-|---|---|---|
-| 1 | `is_violation` fishing-aware | ✅ done |
-| 2 | Scenario mode + evaluator readable | ✅ Session A |
-| 3 | Risk enum clean | ✅ done |
-| 4 | Dashboard smoke pass | Session C |
-| 5 | No blockchain docs active | ✅ done |
-| 6 | Demo runbook exists | Session E |
-| 7 | Thesis can cite evaluator output | ✅ Session A |
+| #   | Criteria                           | Session      |
+| --- | ---------------------------------- | ------------ |
+| 1   | `is_violation` fishing-aware       | ✅ done      |
+| 2   | Scenario mode + evaluator readable | ✅ Session A |
+| 3   | Risk enum clean                    | ✅ done      |
+| 4   | Dashboard smoke pass               | ✅ Session C |
+| 5   | No blockchain docs active          | ✅ done      |
+| 6   | Demo runbook exists                | Session E    |
+| 7   | Thesis can cite evaluator output   | ✅ Session A |
 
 ---
 
