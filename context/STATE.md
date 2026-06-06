@@ -1,7 +1,7 @@
 # Ocean Guard — Project State & Task List
 
 > **Primary LLM context file.** Read this first every session.
-> Last updated: 2026-06-06 (Session D)
+> Last updated: 2026-06-06 (Session E)
 
 > **Remaining plan last updated: 2026-06-06** — see "Remaining Work Plan" section below.
 
@@ -120,8 +120,9 @@ Start order: processor → simulator → dashboard.
   - Done 2026-06-05: 3,991 seeded rows in ~0.7s; V1 307/307 violations, V2 307/307 outside, V3 15/307 unreliable
   - CLI: `python scripts/seed_history.py [--vessels 500] [--tick-secs 30] [--from ISO_TS] [--db PATH]`
 
-- `[ ]` **Demo runbook** (`DEMO_RUNBOOK.md` in project root)
+- `[x]` **Demo runbook** (`DEMO_RUNBOOK.md` in project root)
   - Sections: data prerequisites, reset DB, run processor, run scenario simulator, run evaluator, run dashboard, expected outputs/screenshots
+  - Done 2026-06-06: DEMO_RUNBOOK.md written with 7 sections, exact commands, expected outputs, troubleshooting guide
   - Done when: another person can follow it cold and reproduce the demo
 
 - `[ ]` **Analytics labels in dashboard vessel detail** (optional)
@@ -246,21 +247,22 @@ Verified output: `cargo test` 24/24 pass.
 
 ---
 
-### Session E — P2: Demo runbook
+### Session E — P2: Demo runbook — DONE 2026-06-06
 
 **Mục tiêu:** người khác chạy được demo cold mà không cần hỏi.
 
 Tasks thuộc session này:
 
-- `[ ]` P2 **Demo runbook** (`DEMO_RUNBOOK.md` in project root)
+- `[x]` P2 **Demo runbook** (`DEMO_RUNBOOK.md` in project root)
 
-Sections bắt buộc:
+Sections bắt buộc (đều có trong file):
 
-1. Prerequisites (Python deps, Rust toolchain, seed data paths, env vars)
-2. Reset DB
-3. Run order với exact commands (processor → simulator random 500 tàu → scenario runner → evaluator → dashboard)
-4. Expected outputs — ghi rõ: 3 violator trong log, 8/8 PASS evaluator, các panel dashboard
-5. Troubleshooting thường gặp (TCP port conflict, DuckDB lock, missing Parquet)
+1. Prerequisites (Python 3.10+, Rust 1.75+, pip install, geo data, env vars)
+2. Pre-Run Checklist + Reset DB (Option A: delete file, Option B: DELETE rows)
+3. Run order với exact commands (processor → seed → simulator 500 tàu → scenario runner → evaluator → dashboard)
+4. Expected outputs — 3 violator lines in log, 8/8 PASS evaluator (2367/2367 100.0%), dashboard panels list
+5. Troubleshooting (TCP port conflict, DuckDB lock, missing Parquet, empty map, cargo issues)
+6. Quick Reference — all commands on one page
 
 **Prerequisite:** Sessions A + B + C xong để biết exact expected outputs.
 
@@ -277,7 +279,7 @@ Sau Session A–E, verify ALL 7 completion criteria trước khi declare MVP Rea
 | 3   | Risk enum clean                    | ✅ done      |
 | 4   | Dashboard smoke pass               | ✅ Session C |
 | 5   | No blockchain docs active          | ✅ done      |
-| 6   | Demo runbook exists                | Session E    |
+| 6   | Demo runbook exists                | ✅ Session E |
 | 7   | Thesis can cite evaluator output   | ✅ Session A |
 
 ---
