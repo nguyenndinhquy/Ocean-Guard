@@ -111,3 +111,17 @@ def load_outside_zone_vessels(_bust: int = 0) -> list[dict]:
 def load_live_zone_events(_bust: int = 0) -> list[dict]:
     df = queries.load_live_zone_events(limit=20, minutes=60)
     return df.to_dict("records") if not df.empty else []
+
+
+@st.cache_data(ttl=5, show_spinner=False)
+def load_recent_alerts(_bust: int = 0) -> list[dict]:
+    """Vi phạm vừa phát hiện — tối đa 5 distinct MMSI trong 3 phút gần nhất."""
+    df = queries.load_recent_alerts(limit=5)
+    return df.to_dict("records") if not df.empty else []
+
+
+@st.cache_data(ttl=30, show_spinner=False)
+def load_violation_history(_bust: int = 0) -> list[dict]:
+    """Lịch sử vi phạm — tối đa 75 distinct MMSI, cache 30 giây."""
+    df = queries.load_violation_history(limit=75)
+    return df.to_dict("records") if not df.empty else []
