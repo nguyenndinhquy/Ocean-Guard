@@ -1,7 +1,7 @@
 # Ocean Guard — Project State & Task List
 
 > **Primary LLM context file.** Read this first every session.
-> Last updated: 2026-06-06 (Session C)
+> Last updated: 2026-06-06 (Session D)
 
 > **Remaining plan last updated: 2026-06-06** — see "Remaining Work Plan" section below.
 
@@ -94,8 +94,9 @@ Start order: processor → simulator → dashboard.
     rate, field accuracy, PASS/FAIL rows, and top mismatches.
   - Done when: evaluator output can be cited directly in thesis without reformatting
 
-- `[ ]` **Rust scenario unit tests**
+- `[v]` **Rust scenario unit tests**
   - Cover: ground truth count == AIS count, sim clock advances by `tick_seconds`, course matches direction, position-jump scenario emits expected anomaly
+  - Verified 2026-06-06: `cargo test` 24/24 pass — `test_gt_count_equals_ais_count`, `test_sim_clock_advances_by_tick_seconds`, `test_transit_course_matches_bearing`, `test_derive_jump_anomaly` all in `scenario::tests`
   - Done when: `cargo test` passes including new scenario tests
 
 ### P2 — Polish
@@ -224,20 +225,22 @@ Verified outputs:
 
 ---
 
-### Session D — P1: Rust scenario unit tests
+### Session D — P1: Rust scenario unit tests — DONE 2026-06-06
 
 **Mục tiêu:** `cargo test` pass với scenario coverage.
 
 Tasks thuộc session này:
 
-- `[ ]` P1 **Rust scenario unit tests**
+- `[v]` P1 **Rust scenario unit tests**
 
-Tests cần viết (per STATE.md spec):
+Tests đã có trong `sim-rust/src/scenario.rs::tests`:
 
-- ground truth count == AIS message count per scenario
-- sim clock advances by `tick_seconds` per tick
-- course matches direction of movement vector
-- position-jump scenario emits expected anomaly type
+- `test_gt_count_equals_ais_count` — GT records == AIS count per scenario
+- `test_sim_clock_advances_by_tick_seconds` — clock advances by tick_secs
+- `test_transit_course_matches_bearing` — course matches movement direction
+- `test_derive_jump_anomaly` — position-jump emits `position_quality=unreliable`
+
+Verified output: `cargo test` 24/24 pass.
 
 **Có thể làm song song với Session C.**
 
