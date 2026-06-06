@@ -17,6 +17,16 @@ use tokio::io::AsyncWriteExt;
 use tokio::net::TcpStream;
 use tokio::time::sleep;
 
+fn record_successful_write(mmsi: u32, msgs_sent: &mut u64, reconnect_count: u32) {
+    *msgs_sent += 1;
+    if (*msgs_sent).is_multiple_of(60) {
+        info!(
+            "MMSI={} metrics: sent={} msgs total, reconnects={}",
+            mmsi, *msgs_sent, reconnect_count
+        );
+    }
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // SIMULATE VESSEL
 // ─────────────────────────────────────────────────────────────────────────────
@@ -103,7 +113,7 @@ pub async fn simulate_vessel(
                 );
                 break 'send;
             }
-            msgs_sent += 1;
+            record_successful_write(mmsi, &mut msgs_sent, reconnect_count);
             info!(
                 "MMSI={} [Type {:2}] {} lat={:.5} lon={:.5} spd={:.1} nav={}",
                 mmsi,
@@ -130,7 +140,7 @@ pub async fn simulate_vessel(
                         warn!("MMSI={} zone alert write error: {} — reconnecting", mmsi, e);
                         break 'send;
                     }
-                    msgs_sent += 1;
+                    record_successful_write(mmsi, &mut msgs_sent, reconnect_count);
                 }
             }
 
@@ -144,16 +154,9 @@ pub async fn simulate_vessel(
                         );
                         break 'send;
                     }
-                    msgs_sent += 1;
+                    record_successful_write(mmsi, &mut msgs_sent, reconnect_count);
                     info!("MMSI={} [Type {:2}] static data sent", mmsi, msg_type);
                 }
-            }
-
-            if msgs_sent > 0 && msgs_sent.is_multiple_of(60) {
-                info!(
-                    "MMSI={} metrics: sent={} msgs total, reconnects={}",
-                    mmsi, msgs_sent, reconnect_count
-                );
             }
 
             let sleep_ms = ((interval_ms as f64) * tick_interval_scale).round() as u64;
@@ -230,7 +233,7 @@ pub async fn simulate_violator_vessel(
                 );
                 break 'send;
             }
-            msgs_sent += 1;
+            record_successful_write(VIOLATOR_MMSI, &mut msgs_sent, reconnect_count);
             info!(
                 "Violator MMSI={} lat={:.5} lon={:.5} nav={} speed={:.1}",
                 VIOLATOR_MMSI,
@@ -258,7 +261,7 @@ pub async fn simulate_violator_vessel(
                         );
                         break 'send;
                     }
-                    msgs_sent += 1;
+                    record_successful_write(VIOLATOR_MMSI, &mut msgs_sent, reconnect_count);
                 }
             }
 
@@ -271,15 +274,8 @@ pub async fn simulate_violator_vessel(
                         );
                         break 'send;
                     }
-                    msgs_sent += 1;
+                    record_successful_write(VIOLATOR_MMSI, &mut msgs_sent, reconnect_count);
                 }
-            }
-
-            if msgs_sent > 0 && msgs_sent.is_multiple_of(60) {
-                info!(
-                    "MMSI={} metrics: sent={} msgs total, reconnects={}",
-                    VIOLATOR_MMSI, msgs_sent, reconnect_count
-                );
             }
 
             let v_sleep_ms =
@@ -376,7 +372,7 @@ pub async fn simulate_outside_eez_vessel(
                 );
                 break 'send;
             }
-            msgs_sent += 1;
+            record_successful_write(VIOLATOR_OUTSIDE_EEZ_MMSI, &mut msgs_sent, reconnect_count);
             info!(
                 "V2-OutsideEEZ MMSI={} lat={:.5} lon={:.5} nav=7 (ngoài EEZ)",
                 VIOLATOR_OUTSIDE_EEZ_MMSI, state.lat, state.lon,
@@ -391,15 +387,12 @@ pub async fn simulate_outside_eez_vessel(
                         );
                         break 'send;
                     }
-                    msgs_sent += 1;
+                    record_successful_write(
+                        VIOLATOR_OUTSIDE_EEZ_MMSI,
+                        &mut msgs_sent,
+                        reconnect_count,
+                    );
                 }
-            }
-
-            if msgs_sent > 0 && msgs_sent.is_multiple_of(60) {
-                info!(
-                    "MMSI={} metrics: sent={} msgs total, reconnects={}",
-                    VIOLATOR_OUTSIDE_EEZ_MMSI, msgs_sent, reconnect_count
-                );
             }
 
             let sleep_ms = ((state.send_interval_ms() as f64) * tick_interval_scale).round() as u64;
@@ -503,7 +496,7 @@ pub async fn simulate_ais_gap_vessel(
                 );
                 break 'send;
             }
-            msgs_sent += 1;
+            record_successful_write(VIOLATOR_AIS_GAP_MMSI, &mut msgs_sent, reconnect_count);
             info!(
                 "V3-AisGap MMSI={} lat={:.5} lon={:.5} nav={} tick={}",
                 VIOLATOR_AIS_GAP_MMSI,
@@ -522,7 +515,7 @@ pub async fn simulate_ais_gap_vessel(
                         );
                         break 'send;
                     }
-                    msgs_sent += 1;
+                    record_successful_write(VIOLATOR_AIS_GAP_MMSI, &mut msgs_sent, reconnect_count);
                 }
             }
 
@@ -535,15 +528,8 @@ pub async fn simulate_ais_gap_vessel(
                         );
                         break 'send;
                     }
-                    msgs_sent += 1;
+                    record_successful_write(VIOLATOR_AIS_GAP_MMSI, &mut msgs_sent, reconnect_count);
                 }
-            }
-
-            if msgs_sent > 0 && msgs_sent.is_multiple_of(60) {
-                info!(
-                    "MMSI={} metrics: sent={} msgs total, reconnects={}",
-                    VIOLATOR_AIS_GAP_MMSI, msgs_sent, reconnect_count
-                );
             }
 
             let sleep_ms = ((state.send_interval_ms() as f64) * tick_interval_scale).round() as u64;
