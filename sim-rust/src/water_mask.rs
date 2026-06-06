@@ -58,8 +58,8 @@ impl WaterMask {
         if self.cells.is_empty() {
             return true;
         }
-        // Restricted zone in the Gulf of Tonkin (Vịnh Bắc Bộ) is treated as all water
-        // to prevent snapping the violator vessel out of the zone.
+        // The offshore Vinh Bac Bo restricted demo zone is outside the Vietnam EEZ
+        // water seed, so keep it navigable without allowing the old land overlap.
         if (crate::config::RESTR_LAT_MIN..=crate::config::RESTR_LAT_MAX).contains(&lat)
             && (crate::config::RESTR_LON_MIN..=crate::config::RESTR_LON_MAX).contains(&lon)
         {
@@ -140,6 +140,16 @@ mod tests {
         let m = load_mask();
         // Hanoi — inland, never water
         assert!(!m.is_water(21.03, 105.83), "Hanoi should NOT be water");
+    }
+
+    #[test]
+    fn old_leizhou_restricted_target_is_not_water() {
+        let m = load_mask();
+        // Former V1 target on/near the Leizhou mainland, north of Hainan.
+        assert!(
+            !m.is_water(20.8, 110.0),
+            "Old V1 target should not be treated as water"
+        );
     }
 
     #[test]

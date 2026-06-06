@@ -43,6 +43,8 @@ pub async fn simulate_vessel(
         &mask,
     );
     let mut backoff_secs = RECONNECT_BASE_SECS;
+    let mut msgs_sent: u64 = 0;
+    let mut reconnect_count: u32 = 0;
 
     info!(
         "Vessel MMSI={} style={} class={} name='{}' callsign={} home=({:.3},{:.3})",
@@ -63,6 +65,9 @@ pub async fn simulate_vessel(
         let mut stream = match TcpStream::connect(&server_addr).await {
             Ok(s) => {
                 backoff_secs = RECONNECT_BASE_SECS;
+                if msgs_sent > 0 {
+                    reconnect_count += 1;
+                }
                 info!("MMSI={} connected to {}", mmsi, server_addr);
                 s
             }
@@ -98,6 +103,7 @@ pub async fn simulate_vessel(
                 );
                 break 'send;
             }
+            msgs_sent += 1;
             info!(
                 "MMSI={} [Type {:2}] {} lat={:.5} lon={:.5} spd={:.1} nav={}",
                 mmsi,
@@ -124,6 +130,7 @@ pub async fn simulate_vessel(
                         warn!("MMSI={} zone alert write error: {} — reconnecting", mmsi, e);
                         break 'send;
                     }
+                    msgs_sent += 1;
                 }
             }
 
@@ -137,8 +144,16 @@ pub async fn simulate_vessel(
                         );
                         break 'send;
                     }
+                    msgs_sent += 1;
                     info!("MMSI={} [Type {:2}] static data sent", mmsi, msg_type);
                 }
+            }
+
+            if msgs_sent > 0 && msgs_sent.is_multiple_of(60) {
+                info!(
+                    "MMSI={} metrics: sent={} msgs total, reconnects={}",
+                    mmsi, msgs_sent, reconnect_count
+                );
             }
 
             let sleep_ms = ((interval_ms as f64) * tick_interval_scale).round() as u64;
@@ -162,6 +177,8 @@ pub async fn simulate_violator_vessel(
     let mut rng = StdRng::seed_from_u64(seed ^ VIOLATOR_MMSI as u64);
     let mut state = VesselState::new_violator(&mut rng, &mask);
     let mut backoff_secs = RECONNECT_BASE_SECS;
+    let mut msgs_sent: u64 = 0;
+    let mut reconnect_count: u32 = 0;
 
     info!(
         "Violator MMSI={} starting at lat={:.3} lon={:.3} → target ({:.2},{:.2})",
@@ -176,6 +193,9 @@ pub async fn simulate_violator_vessel(
         let mut stream = match TcpStream::connect(&server_addr).await {
             Ok(s) => {
                 backoff_secs = RECONNECT_BASE_SECS;
+                if msgs_sent > 0 {
+                    reconnect_count += 1;
+                }
                 info!(
                     "Violator MMSI={} connected to {}",
                     VIOLATOR_MMSI, server_addr
@@ -210,6 +230,7 @@ pub async fn simulate_violator_vessel(
                 );
                 break 'send;
             }
+            msgs_sent += 1;
             info!(
                 "Violator MMSI={} lat={:.5} lon={:.5} nav={} speed={:.1}",
                 VIOLATOR_MMSI,
@@ -237,6 +258,7 @@ pub async fn simulate_violator_vessel(
                         );
                         break 'send;
                     }
+                    msgs_sent += 1;
                 }
             }
 
@@ -249,7 +271,15 @@ pub async fn simulate_violator_vessel(
                         );
                         break 'send;
                     }
+                    msgs_sent += 1;
                 }
+            }
+
+            if msgs_sent > 0 && msgs_sent.is_multiple_of(60) {
+                info!(
+                    "MMSI={} metrics: sent={} msgs total, reconnects={}",
+                    VIOLATOR_MMSI, msgs_sent, reconnect_count
+                );
             }
 
             let v_sleep_ms =
@@ -287,6 +317,8 @@ pub async fn simulate_outside_eez_vessel(
     let mut state = VesselState::new_outside_eez_violator(&mut rng);
     let mut loop_angle: f64 = 0.0;
     let mut backoff_secs = RECONNECT_BASE_SECS;
+    let mut msgs_sent: u64 = 0;
+    let mut reconnect_count: u32 = 0;
 
     info!(
         "V2-OutsideEEZ MMSI={} đánh bắt tại lat={:.2} lon={:.2} (ngoài EEZ, lon > 115°E)",
@@ -297,6 +329,9 @@ pub async fn simulate_outside_eez_vessel(
         let mut stream = match TcpStream::connect(&server_addr).await {
             Ok(s) => {
                 backoff_secs = RECONNECT_BASE_SECS;
+                if msgs_sent > 0 {
+                    reconnect_count += 1;
+                }
                 info!(
                     "V2-OutsideEEZ MMSI={} connected to {}",
                     VIOLATOR_OUTSIDE_EEZ_MMSI, server_addr
@@ -341,6 +376,7 @@ pub async fn simulate_outside_eez_vessel(
                 );
                 break 'send;
             }
+            msgs_sent += 1;
             info!(
                 "V2-OutsideEEZ MMSI={} lat={:.5} lon={:.5} nav=7 (ngoài EEZ)",
                 VIOLATOR_OUTSIDE_EEZ_MMSI, state.lat, state.lon,
@@ -355,7 +391,15 @@ pub async fn simulate_outside_eez_vessel(
                         );
                         break 'send;
                     }
+                    msgs_sent += 1;
                 }
+            }
+
+            if msgs_sent > 0 && msgs_sent.is_multiple_of(60) {
+                info!(
+                    "MMSI={} metrics: sent={} msgs total, reconnects={}",
+                    VIOLATOR_OUTSIDE_EEZ_MMSI, msgs_sent, reconnect_count
+                );
             }
 
             let sleep_ms = ((state.send_interval_ms() as f64) * tick_interval_scale).round() as u64;
@@ -390,6 +434,8 @@ pub async fn simulate_ais_gap_vessel(
     let mut backoff_secs = RECONNECT_BASE_SECS;
     let mut tick_count: u32 = 0;
     let mut jump_idx: usize = 0;
+    let mut msgs_sent: u64 = 0;
+    let mut reconnect_count: u32 = 0;
 
     info!(
         "V3-AisGap MMSI={} starting lat={:.3} lon={:.3} (nhảy vị trí mỗi {} tick)",
@@ -400,6 +446,9 @@ pub async fn simulate_ais_gap_vessel(
         let mut stream = match TcpStream::connect(&server_addr).await {
             Ok(s) => {
                 backoff_secs = RECONNECT_BASE_SECS;
+                if msgs_sent > 0 {
+                    reconnect_count += 1;
+                }
                 info!(
                     "V3-AisGap MMSI={} connected to {}",
                     VIOLATOR_AIS_GAP_MMSI, server_addr
@@ -428,6 +477,9 @@ pub async fn simulate_ais_gap_vessel(
                 jump_idx += 1;
                 state.lat = (state.lat + dlat).clamp(8.0, 21.0);
                 state.lon = (state.lon + dlon).clamp(104.0, 114.5);
+                if !mask.is_water(state.lat, state.lon) {
+                    (state.lat, state.lon) = mask.snap_to_nearest_water(state.lat, state.lon);
+                }
                 warn!(
                     "V3-AisGap MMSI={} POSITION JUMP → lat={:.3} lon={:.3} (tick {})",
                     VIOLATOR_AIS_GAP_MMSI, state.lat, state.lon, tick_count,
@@ -451,6 +503,7 @@ pub async fn simulate_ais_gap_vessel(
                 );
                 break 'send;
             }
+            msgs_sent += 1;
             info!(
                 "V3-AisGap MMSI={} lat={:.5} lon={:.5} nav={} tick={}",
                 VIOLATOR_AIS_GAP_MMSI,
@@ -469,6 +522,7 @@ pub async fn simulate_ais_gap_vessel(
                         );
                         break 'send;
                     }
+                    msgs_sent += 1;
                 }
             }
 
@@ -481,7 +535,15 @@ pub async fn simulate_ais_gap_vessel(
                         );
                         break 'send;
                     }
+                    msgs_sent += 1;
                 }
+            }
+
+            if msgs_sent > 0 && msgs_sent.is_multiple_of(60) {
+                info!(
+                    "MMSI={} metrics: sent={} msgs total, reconnects={}",
+                    VIOLATOR_AIS_GAP_MMSI, msgs_sent, reconnect_count
+                );
             }
 
             let sleep_ms = ((state.send_interval_ms() as f64) * tick_interval_scale).round() as u64;

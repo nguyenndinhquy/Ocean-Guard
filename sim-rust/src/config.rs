@@ -74,18 +74,18 @@ pub const HOME_PORTS: &[(f64, f64, &str)] = &[
 // ─────────────────────────────────────────────────────────────────────────────
 pub const VIOLATOR_MMSI: u32 = 574_000_099;
 
-/// Vùng cấm khai thác — Vịnh Bắc Bộ (phía Đông 109.5°E)
+/// Vùng cấm khai thác — Vịnh Bắc Bộ (ngoài khơi, tránh bán đảo Lôi Châu)
 pub const RESTR_LAT_MIN: f64 = 20.0;
-pub const RESTR_LAT_MAX: f64 = 21.5;
-pub const RESTR_LON_MIN: f64 = 109.5;
-pub const RESTR_LON_MAX: f64 = 110.5;
+pub const RESTR_LAT_MAX: f64 = 21.1;
+pub const RESTR_LON_MIN: f64 = 108.7;
+pub const RESTR_LON_MAX: f64 = 109.45;
 
 /// Điểm xuất phát của violator — Vịnh Bắc Bộ, phía Tây Nam vùng cấm.
 /// Toạ độ xác minh nằm trong water mask res-7 (tâm H3 cell).
 pub const VIOLATOR_HOME: (f64, f64) = (20.2799, 108.2417);
 
-/// Ngư trường mục tiêu của violator (giữa vùng cấm)
-pub const VIOLATOR_GROUND: (f64, f64) = (20.8, 110.0);
+/// Ngư trường mục tiêu của violator (giữa vùng cấm, ngoài khơi Vịnh Bắc Bộ)
+pub const VIOLATOR_GROUND: (f64, f64) = (20.55, 109.15);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // VIOLATOR 2 — TÀU NGOÀI EEZ (MMSI 574000098)

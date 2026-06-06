@@ -1,7 +1,7 @@
 # Ocean Guard — Project State & Task List
 
 > **Primary LLM context file.** Read this first every session.
-> Last updated: 2026-06-06 (alert-panel)
+> Last updated: 2026-06-06 (session-f)
 
 > **Remaining plan last updated: 2026-06-06** — see "Remaining Work Plan" section below.
 
@@ -137,13 +137,17 @@ Start order: processor → simulator → dashboard.
   - Files: `dashboard/queries.py`, `dashboard/data_loaders.py`, `dashboard/main.py`, `dashboard/sidebar.py`
   - Done 2026-06-06: queries verified — violation_history 75 rows, recent_alerts 5 rows (V1+V2 present)
 
-- `[ ]` **Analytics labels in dashboard vessel detail** (optional)
+- `[v]` **Analytics labels in dashboard vessel detail** (optional)
   - Show `activity_label_vi`, `risk_label_vi`, `position_quality_label_vi`, `risk_reason` in selected-vessel panel only
   - Files: `dashboard/main.py`, `dashboard/queries.py`
+  - Verified 2026-06-06: selected-vessel panel already renders `activity_label_vi`,
+    `risk_label_vi`, `position_quality_label_vi`, `risk_reason`, and
+    `zone_status_label_vi`; query path includes NULL-safe fallback for older schemas.
 
-- `[ ]` **Metrics logging in Rust simulator**
-  - Log messages sent per vessel/minute and reconnect count using `tracing` crate
-  - Files: `sim-rust/src/vessel.rs`, `sim-rust/src/main.rs`
+- `[x]` **Metrics logging in Rust simulator**
+  - Log total messages sent every 60 successful writes and reconnect count using existing `log` + `fern`
+  - Files: `sim-rust/src/simulator.rs`
+  - Done 2026-06-06: counters added to all four vessel loops; Rust validation passes. Manual runtime spot-check remains recommended on a live processor/listener.
 
 ### Deferred — Do not reopen without explicit owner decision
 
@@ -280,9 +284,35 @@ Sections bắt buộc (đều có trong file):
 
 ---
 
+### Session F — Docs cleanup + simulator metrics logging — DONE 2026-06-06
+
+**Mục tiêu:** dọn stale state, bổ sung metrics log cho simulator, và hoàn thiện tài liệu bảo vệ đồ án.
+
+Tasks thuộc session này:
+
+- `[v]` P2 **Analytics labels in dashboard vessel detail**
+- `[x]` P2 **Metrics logging in Rust simulator**
+- `docs/thesis/defense-arguments.md` expanded to 8 Q&A items + evaluation framing + limitations/future work
+
+Completed work:
+
+1. Confirmed analytics labels were already implemented end-to-end and corrected the stale task marker.
+2. Added `msgs_sent` and `reconnect_count` counters to all four async vessel task loops in `sim-rust/src/simulator.rs`.
+3. Added periodic `info!` metrics logs every 60 successful writes, using the existing `log`/`fern` stack.
+4. Expanded thesis defense material with Rust/Tokio, micro-batch Polars, scenario evaluation, single-node scope, and data-integrity/tamper-evidence answers.
+
+Verification:
+
+- `cargo check`
+- `cargo test`
+- `cargo clippy -- -D warnings`
+- Manual runtime spot-check remains recommended; sandboxed helper listener could not be kept alive long enough for an end-to-end log capture.
+
+---
+
 ### Completion checkpoint
 
-Sau Session A–E, verify ALL 7 completion criteria trước khi declare MVP Ready:
+Sau Session A–F, verify ALL 7 completion criteria trước khi declare MVP Ready:
 
 | #   | Criteria                           | Session      |
 | --- | ---------------------------------- | ------------ |

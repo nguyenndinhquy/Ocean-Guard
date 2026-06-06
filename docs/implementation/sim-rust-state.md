@@ -8,6 +8,11 @@ random mode — xem "Violators trong Random Mode" bên dưới. Vùng demo Vịn
 đã được siết lại ngoài khơi để marker không xuất hiện trên đất liền gần bán đảo
 Lôi Châu.
 
+**Metrics logging (2026-06-06):** Mỗi loop tàu trong `simulator.rs` hiện duy trì
+`msgs_sent` và `reconnect_count`. Sau mỗi 60 lần ghi thành công lên TCP stream,
+simulator phát `info!` theo mẫu `MMSI=... metrics: sent=... msgs total,
+reconnects=...`, dùng trực tiếp stack `log` + `fern` hiện có.
+
 **Regional port↔ground matching (2026-06-06):** Hàm `pick_regional_ground_idx()`
 đảm bảo cảng phía Tây (lon < 106°E: Rạch Giá, Cà Mau) chỉ đến ngư trường Vịnh
 Thái Lan, cảng phía Đông (lon ≥ 106°E) chỉ đến ngư trường Biển Đông. Ngăn đường
@@ -82,6 +87,7 @@ Hàm tương ứng trong `simulator.rs`:
 - Spawns vessels as async tasks.
 - Emits AIS-like JSON messages over TCP.
 - Reconnects to the processor with exponential backoff.
+- Tracks per-task successful writes and reconnects for periodic metrics logging.
 - Supports deterministic runs through `SIM_SEED`.
 - Uses water-mask H3 data to reduce land-crossing movement.
 - Treats only the tightened offshore Vinh Bac Bo restricted demo bounds as navigable
@@ -138,3 +144,10 @@ Scenario unit tests confirmed in `sim-rust/src/scenario.rs`:
 | `test_derive_fishing_in_restricted` | Fishing in restricted zone → `risk = critical` |
 | `test_derive_legal_fishing_eez` | Legal fishing in EEZ → `risk = watch` |
 | `old_leizhou_restricted_target_is_not_water` | Former V1 land target `(20.8, 110.0)` is rejected by water mask |
+
+## Verified (Session F — 2026-06-06)
+
+- `cargo check` pass
+- `cargo test` pass — current total 25/25
+- `cargo clippy -- -D warnings` clean
+- Manual runtime spot-check is still recommended; sandbox restrictions prevented a reliable temporary TCP listener for end-to-end capture
