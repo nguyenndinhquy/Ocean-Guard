@@ -153,6 +153,64 @@ class TestProcessorIntegration(unittest.TestCase):
         self.assertIsNotNone(df)
         self.assertFalse(df["is_violation"][0])
 
+    def test_fishing_vessel_outside_restricted_zone_is_not_violation(self):
+        """nav_status=7 (fishing) but h3 NOT in restricted zone → is_violation must be False."""
+        restricted = {h3.latlng_to_cell(20.0, 115.0, 9)}  # far from vessel position
+        transformer = VmsTransformer(restricted, set())
+        records = [
+            {
+                "msg_type": 18,
+                "mmsi": 574000011,
+                "timestamp": "2026-05-31T10:00:00Z",
+                "lat": 10.0,
+                "lon": 106.0,
+                "speed": 3.0,
+                "course": 0.0,
+                "heading": 0,
+                "nav_status": 7,  # actively fishing
+            }
+        ]
+        df = transformer.process(records)
+        self.assertIsNotNone(df)
+        self.assertFalse(df["is_violation"][0])
+
+    def test_suspected_fishing_behavior_triggers_violation_in_restricted_zone(self):
+        """Vessel with suspected_fishing behavior (nav_status=0) in restricted zone
+        must be flagged as is_violation once the behavior threshold is reached."""
+        loop_coords = [
+            (10.000, 106.000, 3.0, 0.0),
+            (10.010, 106.000, 2.8, 90.0),
+            (10.010, 106.010, 3.2, 180.0),
+            (10.000, 106.001, 2.9, 270.0),
+        ]
+        # Include all H3 cells visited so every record is in restricted zone
+        restricted = {h3.latlng_to_cell(lat, lon, 9) for lat, lon, *_ in loop_coords}
+        transformer = VmsTransformer(restricted, set())
+
+        base_ts = datetime(2026, 5, 31, 10, 0, 0)
+        records = [
+            {
+                "msg_type": 18,
+                "mmsi": 574000012,
+                "timestamp": (base_ts + timedelta(minutes=i * 5)).isoformat() + "Z",
+                "lat": lat,
+                "lon": lon,
+                "speed": speed,
+                "course": course,
+                "heading": int(course),
+                "nav_status": 0,  # NOT nav_status=7; relies purely on behavior
+            }
+            for i, (lat, lon, speed, course) in enumerate(loop_coords)
+        ]
+        df = transformer.process(records)
+        self.assertIsNotNone(df)
+        violations = df["is_violation"].to_list()
+        # 4th record accumulates enough history to reach suspected_fishing threshold
+        self.assertTrue(
+            any(violations),
+            f"Expected suspected_fishing violation in restricted zone, got {violations}",
+        )
+
     def test_storage_schema_includes_analytics_columns(self):
         fd, db_path = tempfile.mkstemp(suffix=".duckdb")
         os.close(fd)
