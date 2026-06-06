@@ -508,8 +508,9 @@ def _init_states(
             phase_ticks = rng.randint(FISHING_TICKS_MIN, FISHING_TICKS_MAX) if phase == "fishing" \
                           else rng.randint(TRANSIT_TICKS_MIN, TRANSIT_TICKS_MAX)
         else:
-            port        = rng.choice(HOME_PORTS)
-            lat, lon    = port[0] + rng.uniform(-0.05, 0.05), port[1] + rng.uniform(-0.05, 0.05)
+            # Start at a fishing ground (guaranteed offshore) not at home port (coastal/land)
+            gnd_start   = rng.choice(FISHING_GROUNDS)
+            lat, lon    = gnd_start[0] + rng.uniform(-0.1, 0.1), gnd_start[1] + rng.uniform(-0.1, 0.1)
             speed       = rng.uniform(TRANSIT_SPEED_MIN, TRANSIT_SPEED_MAX)
             course      = rng.uniform(0.0, 360.0)
             nav         = 0
@@ -634,7 +635,7 @@ Examples:
     print(f"\n  Loading last positions from raw_vms…")
     last_pos = _load_last_positions(db_path)
     known    = sum(1 for m in mmsis if m in last_pos)
-    print(f"  Known positions: {known}/{len(mmsis)} (rest start from home ports)")
+    print(f"  Known positions: {known}/{len(mmsis)} (rest start from offshore fishing grounds)")
 
     # ── 4. Load geo seeds ────────────────────────────────────────────────────
     restricted  = proc_config.RESTRICTED_ZONES
