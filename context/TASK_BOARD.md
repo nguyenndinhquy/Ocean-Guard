@@ -40,6 +40,9 @@ Add tasks here that are small, isolated, and don't require core logic changes.
 | ~~`scripts/reset_db.py` — DB reset script~~                 | ~~`scripts/reset_db.py` (new)~~           | ✅ Done — merged 2026-06-07                                                                                                                                    |
 | ~~`processor-py/test_ingestor.py` — ingestor validation tests~~ | ~~`processor-py/test_ingestor.py` (new)~~     | ✅ Done — merged 2026-06-07 |
 | ~~Dashboard query snapshot test~~                               | ~~`scripts/test_dashboard_queries.py` (new)~~ | ✅ Done — merged 2026-06-07 |
+| `processor-py/test_storage.py` — DuckDBWriter unit tests | `processor-py/test_storage.py` (new) | Test: schema init tạo đủ 4 tables; migration thêm cột mới không xóa dữ liệu cũ; write_batch thành công. Không dùng pandas |
+| Add `verify_duckdb.py` step to DEMO_RUNBOOK | `DEMO_RUNBOOK.md` | Thêm bước "python scripts/verify_duckdb.py" vào section "Quick Reference" và "Expected Outputs". Chỉ đọc + edit DEMO_RUNBOOK.md |
+| `scripts/test_formatters.py` — dashboard formatter tests | `scripts/test_formatters.py` (new) | Test `dashboard/formatters.py`: format_speed, format_risk_badge, format_vessel_flag, format_timestamp. Import trực tiếp, không cần Streamlit |
 
 ---
 

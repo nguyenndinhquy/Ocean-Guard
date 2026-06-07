@@ -1,5 +1,6 @@
 """queries.py — Toàn bộ DuckDB queries cho Dashboard."""
 
+import logging
 import os
 import time
 
@@ -10,6 +11,8 @@ import config
 
 _MAX_RETRIES = 3
 _RETRY_DELAY = 0.3
+
+logger = logging.getLogger(__name__)
 
 
 def _connect() -> duckdb.DuckDBPyConnection:
@@ -551,7 +554,8 @@ def load_active_violations() -> pd.DataFrame:
             """).fetchdf()
             conn.close()
             return df
-        except Exception:
+        except Exception as exc:
+            logger.warning("load_active_violations failed: %s", exc)
             time.sleep(_RETRY_DELAY)
     return pd.DataFrame()
 
@@ -574,7 +578,8 @@ def load_outside_zone_vessels() -> pd.DataFrame:
             """).fetchdf()
             conn.close()
             return df
-        except Exception:
+        except Exception as exc:
+            logger.warning("load_outside_zone_vessels failed: %s", exc)
             time.sleep(_RETRY_DELAY)
     return pd.DataFrame()
 
@@ -614,7 +619,8 @@ def load_recent_alerts(limit: int = 5) -> pd.DataFrame:
             """, [lim]).fetchdf()
             conn.close()
             return df
-        except Exception:
+        except Exception as exc:
+            logger.warning("load_recent_alerts failed: %s", exc)
             time.sleep(_RETRY_DELAY)
     return pd.DataFrame()
 
@@ -653,7 +659,8 @@ def load_violation_history(limit: int = 75) -> pd.DataFrame:
             """, [lim]).fetchdf()
             conn.close()
             return df
-        except Exception:
+        except Exception as exc:
+            logger.warning("load_violation_history failed: %s", exc)
             time.sleep(_RETRY_DELAY)
     return pd.DataFrame()
 
@@ -704,7 +711,8 @@ def load_live_zone_events(
                 LIMIT ?
             """, params).fetchdf()
             return df
-        except Exception:
+        except Exception as exc:
+            logger.warning("load_live_zone_events failed: %s", exc)
             time.sleep(_RETRY_DELAY)
         finally:
             if conn is not None:
@@ -751,7 +759,8 @@ def load_zone_event_history(
                 LIMIT ?
             """, params).fetchdf()
             return df
-        except Exception:
+        except Exception as exc:
+            logger.warning("load_zone_event_history failed: %s", exc)
             time.sleep(_RETRY_DELAY)
         finally:
             if conn is not None:
@@ -794,7 +803,8 @@ def load_vessel_trip(mmsi: int) -> dict:
                     "violations": int(row[4] or 0),
                 }
             return {}
-        except Exception:
+        except Exception as exc:
+            logger.warning("load_vessel_trip failed (mmsi=%s): %s", mmsi, exc)
             time.sleep(_RETRY_DELAY)
     return {}
 
@@ -971,7 +981,8 @@ def load_vessel_trail(mmsi: int, limit: int = 300) -> pd.DataFrame:
             """, [mmsi, limit]).fetchdf()
             conn.close()
             return df
-        except Exception:
+        except Exception as exc:
+            logger.warning("load_vessel_trail failed (mmsi=%s): %s", mmsi, exc)
             time.sleep(_RETRY_DELAY)
     return pd.DataFrame()
 
@@ -1011,7 +1022,8 @@ def load_timeline_points(
             """, params).fetchdf()
             conn.close()
             return df
-        except Exception:
+        except Exception as exc:
+            logger.warning("load_timeline_points failed: %s", exc)
             time.sleep(_RETRY_DELAY)
     return pd.DataFrame()
 
@@ -1062,7 +1074,8 @@ def load_seed_timeline_points(
         """, params).fetchdf()
         conn.close()
         return df
-    except Exception:
+    except Exception as exc:
+        logger.warning("load_seed_timeline_points failed: %s", exc)
         return pd.DataFrame()
 
 
@@ -1107,7 +1120,8 @@ def load_historical_vessel_track(
             df["timestamp"] = df["timestamp"].astype(str)
             
         return df
-    except Exception:
+    except Exception as exc:
+        logger.warning("load_historical_vessel_track failed (mmsi=%s): %s", mmsi, exc)
         return pd.DataFrame()
     finally:
         if conn is not None:
@@ -1164,7 +1178,8 @@ def load_historical_fishing_ground_at(
             ORDER BY SUM(ais.fishing_hours) DESC, SUM(ais.hours) DESC
             LIMIT ?
         """, params).fetchdf()
-    except Exception:
+    except Exception as exc:
+        logger.warning("load_historical_fishing_ground_at failed (day=%s): %s", day, exc)
         return pd.DataFrame()
     finally:
         if conn is not None:
