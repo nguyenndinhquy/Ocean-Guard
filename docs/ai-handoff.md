@@ -39,6 +39,42 @@
 
 <!-- Codex: append your entry here after each thread -->
 
+## 2026-06-07 — Thread codex/reset-db-worker: Ingestor + dashboard query tests
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Added `processor-py/test_ingestor.py` (5 unittest cases via `VmsTransformer.process()`) and
+`scripts/test_dashboard_queries.py` (3 test classes covering all major query functions against
+a temp DuckDB). All tests pass. No core files touched.
+
+### Files changed
+- `processor-py/test_ingestor.py` — new; 5 cases: missing field, lat/lon range, invalid msg_type, all-invalid batch
+- `scripts/test_dashboard_queries.py` — new; snapshot tests for live bundle, alerts, zone events, trip, trail, timeline
+- `context/TASK_BOARD.md` — marked both tasks done
+- `docs/ai-handoff.md` — this entry
+
+### Files NOT touched (intentionally)
+`processor-py/transformer.py`, `processor-py/ingestor.py`, `dashboard/queries.py` — read only.
+
+### How to test
+```bash
+python -m unittest processor-py/test_ingestor.py
+python scripts/test_dashboard_queries.py
+```
+
+### Known risks / edge cases
+`test_dashboard_queries.py` patches `queries._MAX_RETRIES = 1` — fragile if that attribute
+is renamed in queries.py. Dashboard test uses pandas (OK — in scripts/, not processor-py/).
+
+### Claude review notes
+- No code changes needed. Both files approved as-is.
+- `sys.path.insert` in test_ingestor.py is module-level (runs once) — no guard needed.
+- `test_dashboard_queries.py` uses try/finally sys.path cleanup correctly.
+- `pandas` import in scripts/test_dashboard_queries.py — allowed (not in processor-py/).
+- Merged to main 2026-06-07.
+
 ## 2026-06-07 — Thread codex/reset-db-worker: DB reset script
 
 ### Status

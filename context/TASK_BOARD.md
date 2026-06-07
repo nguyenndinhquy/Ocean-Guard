@@ -38,8 +38,8 @@ Add tasks here that are small, isolated, and don't require core logic changes.
 | Task                                                        | Scope                                     | Notes                                                                                                                                                          |
 | ----------------------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | ~~`scripts/reset_db.py` — DB reset script~~                 | ~~`scripts/reset_db.py` (new)~~           | ✅ Done — merged 2026-06-07                                                                                                                                    |
-| `processor-py/test_ingestor.py` — ingestor validation tests | `processor-py/test_ingestor.py` (new)     | Test `validate_record`: thiếu field bắt buộc → drop; lat/lon ngoài range → drop; msg_type không hợp lệ → drop. Dùng Polars, không pandas                       |
-| Dashboard query snapshot test                               | `scripts/test_dashboard_queries.py` (new) | Kết nối DB, gọi các hàm trong `dashboard/queries.py`, assert shape/dtype của kết quả. Không cần Streamlit chạy — import trực tiếp                              |
+| ~~`processor-py/test_ingestor.py` — ingestor validation tests~~ | ~~`processor-py/test_ingestor.py` (new)~~     | ✅ Done — merged 2026-06-07 |
+| ~~Dashboard query snapshot test~~                               | ~~`scripts/test_dashboard_queries.py` (new)~~ | ✅ Done — merged 2026-06-07 |
 
 ---
 
@@ -98,6 +98,7 @@ Owner
 
 | Date       | Thread                   | Task                           | Result                                                                                               |
 | ---------- | ------------------------ | ------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| 2026-06-07 | codex/reset-db-worker    | `processor-py/test_ingestor.py` + `scripts/test_dashboard_queries.py` | 5 ingestor tests + 3 dashboard query snapshot tests; all pass; merged to main |
 | 2026-06-07 | codex/reset-db-worker    | `scripts/reset_db.py`          | Reset script created; `--skip-seed` verified; sys.path guard added by Claude review; merged to main  |
 | 2026-06-06 | Claude                   | Update README setup section    | `README.md` updated: prerequisites, correct run order, Scenario Eval section, Tests section          |
 | 2026-06-06 | Claude                   | Add DuckDB verification SQL    | `scripts/verify_duckdb.py` created; verified on live DB (558k rows, 2,615 violations)                |
