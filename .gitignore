@@ -268,16 +268,10 @@ workspace/llms/
 # Workspace runtime (đã xóa, giữ ignore phòng trường hợp tái tạo)
 workspace/
 
-# Docs build artifacts only — source docs được track
+# Docs build artifacts only — source docs + context/ đều được track
+# context/, docs/, CLAUDE.md, AGENTS.md, DEMO_RUNBOOK.md → tracked in git (repo is private)
 docs/_build/
 .obsidian/
-
-# Internal docs / AI context — không đẩy lên GitHub
-context/
-docs/
-CLAUDE.md
-AGENTS.md
-DEMO_RUNBOOK.md
 
 # Added by code-review-graph
 .code-review-graph/
