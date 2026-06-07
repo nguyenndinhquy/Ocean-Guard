@@ -37,7 +37,7 @@ Add tasks here that are small, isolated, and don't require core logic changes.
 
 | Task                                                        | Scope                                     | Notes                                                                                                                                                          |
 | ----------------------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/reset_db.py` — DB reset script                     | `scripts/reset_db.py` (new)               | Xóa toàn bộ rows trong `raw_vms`, `vessel_static`, `zone_events`; giữ `vessels_registry`; sau đó gọi `seed_history.py` tự động. CLI: `--db PATH [--skip-seed]` |
+| ~~`scripts/reset_db.py` — DB reset script~~                 | ~~`scripts/reset_db.py` (new)~~           | ✅ Done — merged 2026-06-07                                                                                                                                    |
 | `processor-py/test_ingestor.py` — ingestor validation tests | `processor-py/test_ingestor.py` (new)     | Test `validate_record`: thiếu field bắt buộc → drop; lat/lon ngoài range → drop; msg_type không hợp lệ → drop. Dùng Polars, không pandas                       |
 | Dashboard query snapshot test                               | `scripts/test_dashboard_queries.py` (new) | Kết nối DB, gọi các hàm trong `dashboard/queries.py`, assert shape/dtype của kết quả. Không cần Streamlit chạy — import trực tiếp                              |
 
@@ -96,8 +96,9 @@ Owner
 
 ## Completed Threads
 
-| Date       | Thread | Task                           | Result                                                                                               |
-| ---------- | ------ | ------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| 2026-06-06 | Claude | Update README setup section    | `README.md` updated: prerequisites, correct run order, Scenario Eval section, Tests section          |
-| 2026-06-06 | Claude | Add DuckDB verification SQL    | `scripts/verify_duckdb.py` created; verified on live DB (558k rows, 2,615 violations)                |
-| 2026-06-06 | Claude | `is_violation` edge case tests | `test_analytics.py` +2 tests: fishing-outside-zone→False, suspected_fishing-in-zone→True; 12/12 pass |
+| Date       | Thread                   | Task                           | Result                                                                                               |
+| ---------- | ------------------------ | ------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| 2026-06-07 | codex/reset-db-worker    | `scripts/reset_db.py`          | Reset script created; `--skip-seed` verified; sys.path guard added by Claude review; merged to main  |
+| 2026-06-06 | Claude                   | Update README setup section    | `README.md` updated: prerequisites, correct run order, Scenario Eval section, Tests section          |
+| 2026-06-06 | Claude                   | Add DuckDB verification SQL    | `scripts/verify_duckdb.py` created; verified on live DB (558k rows, 2,615 violations)                |
+| 2026-06-06 | Claude                   | `is_violation` edge case tests | `test_analytics.py` +2 tests: fishing-outside-zone→False, suspected_fishing-in-zone→True; 12/12 pass |
