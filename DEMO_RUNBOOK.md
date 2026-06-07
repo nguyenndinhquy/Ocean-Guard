@@ -253,6 +253,20 @@ Open browser at **http://localhost:8501**.
 
 ## 5. Expected Dashboard Outputs
 
+### DuckDB Verification
+
+After seeding or running live/scenario data, verify the database contents:
+
+```bash
+python scripts/verify_duckdb.py
+```
+
+Expected output includes row counts for `raw_vms`, `vessels_registry`,
+`vessel_static`, and `zone_events`, plus `raw_vms` summary metrics:
+violations, outside-zone rows, distinct vessels, and timestamp range.
+
+### Dashboard Panels
+
 | Panel | Expected content |
 |---|---|
 | Live map | ~500 vessel dots + heading arrows over Vietnamese EEZ |
@@ -367,16 +381,19 @@ cd processor-py && python run_ingest.py
 # 3. Seed history (optional, recommended)
 python scripts/seed_history.py --vessels 500 --tick-secs 30
 
-# 4. Terminal 2 — Random simulator (live demo)
+# 4. Verify DuckDB contents
+python scripts/verify_duckdb.py
+
+# 5. Terminal 2 — Random simulator (live demo)
 cd sim-rust && cargo run
 
-# 5. Run all 8 scenarios + evaluator (thesis evaluation)
+# 6. Run all 8 scenarios + evaluator (thesis evaluation)
 python scripts/run_all_scenarios.py --tick-scale 0.01
 python scripts/evaluate_detector_scenarios.py \
     --db data/db/ocean_guard.db \
     --truth logs/ground-truth/ground_truth.jsonl
 
-# 6. Terminal 3 — Dashboard
+# 7. Terminal 3 — Dashboard
 cd dashboard && streamlit run main.py
 # → http://localhost:8501
 ```

@@ -39,6 +39,60 @@
 
 <!-- Codex: append your entry here after each thread -->
 
+## 2026-06-07 — Thread 019ea17d-903c-7593-be66-8e3c71db7d48: DuckDBWriter unit tests
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Added focused `DuckDBWriter` unit tests covering schema initialization, raw_vms migration without deleting existing rows, and successful Polars `write_batch` inserts.
+
+### Files changed
+- `processor-py/test_storage.py` — new unittest file for DuckDBWriter storage behavior
+- `context/TASK_BOARD.md` — claimed and closed this Codex task
+- `docs/ai-handoff.md` — this entry
+
+### Files NOT touched (intentionally)
+Core files were not edited. `processor-py/storage.py` was read only. `LIVE_DEMO_GUIDE.md` was left untouched.
+
+### How to test
+```bash
+python -m unittest processor-py/test_storage.py
+```
+
+### Known risks / edge cases
+The migration test asserts representative migrated columns rather than every raw_vms column.
+
+### Needs Claude deep review?
+[ ] Yes  [x] No, safe to merge as-is
+
+## 2026-06-07 — Thread codex/verify-duckdb-runbook: Add DuckDB verifier to demo runbook
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Documented `python scripts/verify_duckdb.py` in `DEMO_RUNBOOK.md` Quick Reference and Expected Outputs so demo users can verify DuckDB row counts and summary metrics.
+
+### Files changed
+- `DEMO_RUNBOOK.md` — added DuckDB verification command and expected output description
+- `context/TASK_BOARD.md` — claimed and closed the Codex task
+- `docs/ai-handoff.md` — this entry
+
+### Files NOT touched (intentionally)
+Core files not edited. `scripts/verify_duckdb.py` was read and executed only.
+
+### How to test
+```bash
+python scripts/verify_duckdb.py
+```
+
+### Known risks / edge cases
+None.
+
+### Needs Claude deep review?
+[ ] Yes  [x] No, safe to merge as-is
+
 ## 2026-06-07 — Thread codex/reset-db-worker: Ingestor + dashboard query tests
 
 ### Status

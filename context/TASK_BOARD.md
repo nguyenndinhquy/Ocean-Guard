@@ -2,31 +2,31 @@
 
 > **Purpose:** Assign isolated tasks to Codex threads. Claude reads this when planning or reviewing.
 > For overall project completion status, see `context/STATE.md`.
-> Last updated: 2026-06-06
+> Last updated: 2026-06-07
 
 ---
 
 ## How to Use (Codex)
 
-1. Read this file → find a task with status `[ ]` that fits your scope.
+1. Read this file -> find a task with status `[ ]` that fits your scope.
 2. Mark it `[~]` and add your Thread ID.
-3. Check **Allowed files** — stay strictly within that scope.
-4. Implement → verify locally.
+3. Check **Allowed files** -- stay strictly within that scope.
+4. Implement -> verify locally.
 5. Fill in `docs/ai-handoff.md` with your thread summary.
 6. Mark task `[x]` here when done.
 
 > **Rule:** If your task requires touching a **Core file** (see ownership map below),
 > stop. Add a note in `docs/ai-handoff.md` flagging it for Claude, and mark `[!]`.
 
----.
+---
 
 ## Active Threads
 
-| Thread | Task                  | Allowed files | Do NOT touch | Status |
-| ------ | --------------------- | ------------- | ------------ | ------ |
-| —      | _(no active threads)_ | —             | —            | —      |
+| Thread | Task | Allowed files | Do NOT touch | Status |
+| ------ | ---- | ------------- | ------------ | ------ |
+| -- | _(no active threads)_ | -- | -- | -- |
 
-> **Max recommended parallel threads: 3–4.**
+> **Max recommended parallel threads: 3-4.**
 > Never assign two threads to the same file.
 
 ---
@@ -35,45 +35,57 @@
 
 Add tasks here that are small, isolated, and don't require core logic changes.
 
-| Task                                                        | Scope                                     | Notes                                                                                                                                                          |
-| ----------------------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ~~`scripts/reset_db.py` — DB reset script~~                 | ~~`scripts/reset_db.py` (new)~~           | ✅ Done — merged 2026-06-07                                                                                                                                    |
-| ~~`processor-py/test_ingestor.py` — ingestor validation tests~~ | ~~`processor-py/test_ingestor.py` (new)~~     | ✅ Done — merged 2026-06-07 |
-| ~~Dashboard query snapshot test~~                               | ~~`scripts/test_dashboard_queries.py` (new)~~ | ✅ Done — merged 2026-06-07 |
-| `processor-py/test_storage.py` — DuckDBWriter unit tests | `processor-py/test_storage.py` (new) | Test: schema init tạo đủ 4 tables; migration thêm cột mới không xóa dữ liệu cũ; write_batch thành công. Không dùng pandas |
-| Add `verify_duckdb.py` step to DEMO_RUNBOOK | `DEMO_RUNBOOK.md` | Thêm bước "python scripts/verify_duckdb.py" vào section "Quick Reference" và "Expected Outputs". Chỉ đọc + edit DEMO_RUNBOOK.md |
-| `scripts/test_formatters.py` — dashboard formatter tests | `scripts/test_formatters.py` (new) | Test `dashboard/formatters.py`: format_speed, format_risk_badge, format_vessel_flag, format_timestamp. Import trực tiếp, không cần Streamlit |
+| Task | Scope | Notes |
+| ---- | ----- | ----- |
+| ~~`scripts/reset_db.py`~~ | ~~`scripts/reset_db.py` (new)~~ | Done 2026-06-07 |
+| ~~`processor-py/test_ingestor.py`~~ | ~~`processor-py/test_ingestor.py` (new)~~ | Done 2026-06-07 |
+| ~~Dashboard query snapshot test~~ | ~~`scripts/test_dashboard_queries.py` (new)~~ | Done 2026-06-07 |
+| ~~Add `verify_duckdb.py` step to DEMO_RUNBOOK~~ | ~~`DEMO_RUNBOOK.md`~~ | Done 2026-06-07 |
+| ~~`processor-py/test_storage.py` -- DuckDBWriter unit tests~~ | ~~`processor-py/test_storage.py` (new)~~ | Done 2026-06-07 |
+| `scripts/test_formatters.py` -- dashboard formatter tests | `scripts/test_formatters.py` (new) | Test `dashboard/formatters.py`: format_speed, format_risk_badge, format_vessel_flag, format_timestamp. Import truc tiep, khong can Streamlit chay |
+| `processor-py/test_trip.py` -- trip assignment unit tests | `processor-py/test_trip.py` (new) | Test VmsTransformer trip logic: (a) MMSI lan dau -> trip_id dang `{mmsi}_{unix_ts}`; (b) records trong 4h -> cung trip_id; (c) gap >= 4h -> trip_id moi; (d) timestamp=None -> trip_id rong |
+| `sim-rust` -- water_mask unit tests | `sim-rust/src/water_mask.rs` (append `#[cfg(test)]` block) | 3 tests: load_water_mask non-empty khi file ton tai; cell biet trong mask -> true; cell ngoai mask -> false. `cargo test water_mask` |
+| `scripts/check_prerequisites.py` -- pre-demo checklist | `scripts/check_prerequisites.py` (new) | In pass/fail cho: Python>=3.10, pip packages (polars duckdb h3 streamlit pydeck geopandas), seed files `data/seeds/`, geo files `data/geo/`, port 5000 available. Exit code 1 neu bat ky item fail |
+| `scripts/export_violations.py` -- export violations to CSV | `scripts/export_violations.py` (new) | Query `raw_vms WHERE is_violation=true`, export: mmsi, timestamp, lat, lon, risk_level, risk_reason, zone_status, activity_state. CLI: `--db PATH --out PATH [--since ISO_TS]`. Read-only connection |
+| `scripts/benchmark_ingest.py` -- transformer throughput benchmark | `scripts/benchmark_ingest.py` (new) | Sinh AIS records tong hop, time `VmsTransformer.process()` tai batch 100/500/1000/5000. In: batch_size, elapsed_ms, records/sec. Dung `restricted_zones=set(), water_cells=set()`. Cite duoc trong thesis |
+| `scripts/validate_seeds.py` -- seed file integrity check | `scripts/validate_seeds.py` (new) | In PASS/FAIL cho: restricted_zones_h3.json ton tai + H3 res-9 hop le; vietnam_water_h3_res9.json non-empty; vietnam_vessels.csv co mmsi/vessel_name/flag; *.parquet doc duoc bang polars |
+| `scripts/profile_queries.py` -- dashboard query latency profiler | `scripts/profile_queries.py` (new) | Import `dashboard/queries.py`, chay moi query 5 lan, in avg + max latency (ms). Queries: get_fleet_positions, get_active_violations, get_violation_history, get_zone_events. DuckDB read-only |
+| `dashboard/data_loaders.py` -- them `load_fleet_summary()` | `dashboard/data_loaders.py` (append 1 ham) | Return dict `{total_vessels, active_5min, violations_today}`. total=COUNT(DISTINCT mmsi); active=seen last 5 min; violations_today=is_violation AND date=today. Read-only |
+| `processor-py/run_ingest.py` -- LOG_LEVEL env var | `processor-py/run_ingest.py` (edit) | Doc `os.environ.get("LOG_LEVEL", "INFO")`, map sang Python logging level, truyen vao logging setup. Log 1 dong startup. Valid: DEBUG/INFO/WARNING/ERROR |
 
 ---
 
 ## File Ownership Map
 
-### Core files — Claude only
+### Core files -- Claude only
 
 > Codex **must not edit** these without explicit owner/Claude approval.
 
-| File                          | Reason                                   |
-| ----------------------------- | ---------------------------------------- |
-| `processor-py/transformer.py` | Core `is_violation` / `is_fishing` logic |
-| `processor-py/ingestor.py`    | TCP ingest pipeline                      |
-| `processor-py/config.py`      | Config constants (H3 res, zone paths)    |
-| `sim-rust/src/simulator.rs`   | Vessel simulation loops                  |
-| `sim-rust/src/main.rs`        | Simulator entry point + task spawning    |
-| `sim-rust/src/scenario.rs`    | Scenario evaluation logic                |
-| `dashboard/main.py`           | Dashboard UI orchestration               |
-| `dashboard/queries.py`        | DuckDB query logic                       |
+| File | Reason |
+| ---- | ------ |
+| `processor-py/transformer.py` | Core is_violation / is_fishing logic |
+| `processor-py/ingestor.py` | TCP ingest pipeline |
+| `processor-py/config.py` | Config constants (H3 res, zone paths) |
+| `sim-rust/src/simulator.rs` | Vessel simulation loops |
+| `sim-rust/src/main.rs` | Simulator entry point + task spawning |
+| `sim-rust/src/scenario.rs` | Scenario evaluation logic |
+| `dashboard/main.py` | Dashboard UI orchestration |
+| `dashboard/queries.py` | DuckDB query logic |
 
-### Safe files — Codex OK
+### Safe files -- Codex OK
 
-| Files                          | Notes                                     |
-| ------------------------------ | ----------------------------------------- |
-| `docs/`                        | All documentation                         |
-| `README.md`, `DEMO_RUNBOOK.md` | Runbooks, setup guides                    |
-| `scripts/` (non-pipeline)      | Helper/seed/eval scripts                  |
-| `processor-py/test_*.py`       | Test files                                |
+| Files | Notes |
+| ----- | ----- |
+| `docs/` | All documentation |
+| `README.md`, `DEMO_RUNBOOK.md` | Runbooks, setup guides |
+| `scripts/` (non-pipeline) | Helper/seed/eval scripts |
+| `processor-py/test_*.py` | Test files |
 | `sim-rust/src/*.rs` tests only | Unit tests appended inside existing files |
-| `context/TASK_BOARD.md`        | This file — Codex updates thread status   |
-| `docs/ai-handoff.md`           | Handoff log — Codex appends entries       |
+| `context/TASK_BOARD.md` | This file -- Codex updates thread status |
+| `docs/ai-handoff.md` | Handoff log -- Codex appends entries |
+| `dashboard/data_loaders.py` | Data fetch helpers (non-query logic) |
+| `dashboard/formatters.py` | Display formatters |
+| `processor-py/run_ingest.py` | Entry point config only |
 
 ---
 
@@ -81,28 +93,30 @@ Add tasks here that are small, isolated, and don't require core logic changes.
 
 ```
 Codex thread done
-  → fill docs/ai-handoff.md
-  → mark [x] in TASK_BOARD.md
+  => fill docs/ai-handoff.md
+  => mark [x] in TASK_BOARD.md
 
 Claude review
-  → read docs/ai-handoff.md (latest entry)
-  → run git diff on changed files
-  → check core file integrity
-  → flag issues or approve
+  => read docs/ai-handoff.md (latest entry)
+  => run git diff on changed files
+  => check core file integrity
+  => flag issues or approve
 
 Owner
-  → manual smoke test
-  → git add <specific files> && git commit
+  => manual smoke test
+  => git add <specific files> && git commit
 ```
 
 ---
 
 ## Completed Threads
 
-| Date       | Thread                   | Task                           | Result                                                                                               |
-| ---------- | ------------------------ | ------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| 2026-06-07 | codex/reset-db-worker    | `processor-py/test_ingestor.py` + `scripts/test_dashboard_queries.py` | 5 ingestor tests + 3 dashboard query snapshot tests; all pass; merged to main |
-| 2026-06-07 | codex/reset-db-worker    | `scripts/reset_db.py`          | Reset script created; `--skip-seed` verified; sys.path guard added by Claude review; merged to main  |
-| 2026-06-06 | Claude                   | Update README setup section    | `README.md` updated: prerequisites, correct run order, Scenario Eval section, Tests section          |
-| 2026-06-06 | Claude                   | Add DuckDB verification SQL    | `scripts/verify_duckdb.py` created; verified on live DB (558k rows, 2,615 violations)                |
-| 2026-06-06 | Claude                   | `is_violation` edge case tests | `test_analytics.py` +2 tests: fishing-outside-zone→False, suspected_fishing-in-zone→True; 12/12 pass |
+| Date | Thread | Task | Result |
+| ---- | ------ | ---- | ------ |
+| 2026-06-07 | 019ea17d (Codex) | `processor-py/test_storage.py` -- DuckDBWriter unit tests | 3 tests: schema init, migration data-safe, write_batch; 3/3 pass |
+| 2026-06-07 | codex/verify-duckdb-runbook | Add verify_duckdb.py step to DEMO_RUNBOOK | Documented in Quick Reference + Expected Outputs; spot-check passed |
+| 2026-06-07 | codex/reset-db-worker | test_ingestor.py + test_dashboard_queries.py | 5 ingestor tests + 3 query snapshot tests; all pass |
+| 2026-06-07 | codex/reset-db-worker | scripts/reset_db.py | Reset script; --skip-seed verified; merged to main |
+| 2026-06-06 | Claude | Update README setup section | Prerequisites, correct run order, Scenario Eval + Tests sections |
+| 2026-06-06 | Claude | Add DuckDB verification SQL | scripts/verify_duckdb.py; verified 558k rows, 2,615 violations |
+| 2026-06-06 | Claude | is_violation edge case tests | test_analytics.py +2 tests; 12/12 pass |
