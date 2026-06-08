@@ -52,7 +52,7 @@ Add tasks here that are small, isolated, and don't require core logic changes.
 | ~~`scripts/profile_queries.py` -- dashboard query latency profiler~~ | ~~`scripts/profile_queries.py` (new)~~ | Done 2026-06-08 |
 | ~~`dashboard/data_loaders.py` -- them `load_fleet_summary()`~~ | ~~`dashboard/data_loaders.py` (append 1 ham)~~ | Done 2026-06-08 |
 | ~~`processor-py/run_ingest.py` -- LOG_LEVEL env var~~ | ~~`processor-py/run_ingest.py` (edit)~~ | Done 2026-06-08 |
-| `dashboard/data_loaders.py` + `dashboard/sidebar.py` -- fix `load_fleet_summary()` dead code | `dashboard/data_loaders.py` (edit), `dashboard/sidebar.py` (edit) | **Claude task** (needs owner decision). `load_fleet_summary()` returns keys `total_vessels/active_5min/violations_today` but sidebar expects `total/active/fishing/violation` and never calls this function. Option A: align keys + wire in as daily KPI row. Option B: remove dead code. |
+| ~~`dashboard/data_loaders.py` -- fix `load_fleet_summary()` dead code~~ | ~~`dashboard/data_loaders.py` (edit)~~ | Done 2026-06-08 — removed function + `import duckdb` (owner chose Option B: delete) |
 | `processor-py/test_transformer.py` -- `_validate` stage unit tests | `processor-py/test_transformer.py` (new) | 5 tests: drop missing mmsi, drop out-of-range lat, drop bad timestamp, accept valid row, H3 resolution == 9. Use `VmsTransformer(restricted_zones=set(), water_cells=set())`. NOT covered by test_analytics.py. |
 | `scripts/run_demo_check.py` -- combined demo readiness check | `scripts/run_demo_check.py` (new) | Single command before demo. Import và gọi logic từ `check_prerequisites.py`, `validate_seeds.py`, `verify_duckdb.py`. Print `[1/3]...[2/3]...[3/3]` verdict. Exit 0=ready, 1=warning, 2=critical. |
 | `scripts/generate_thesis_numbers.py` -- performance report for thesis | `scripts/generate_thesis_numbers.py` (new) | Import `bench()` từ `benchmark_ingest.py` (batch 100/500/1k/5k). Import và time 4 queries từ `profile_queries.py` logic. Save `benchmarks/results/thesis_perf_YYYYMMDD.md` với 2 Markdown tables (throughput + query latency). Skip query section gracefully nếu DB không có. |
@@ -118,6 +118,7 @@ Owner
 
 | Date | Thread | Task | Result |
 | ---- | ------ | ---- | ------ |
+| 2026-06-08 | Claude | `dashboard/data_loaders.py` -- remove `load_fleet_summary()` dead code | Deleted 41-line function + `import duckdb`; sidebar fleet summary unchanged (uses live bundle from queries.py) |
 | 2026-06-08 | 019ea17d (Codex) | `processor-py/run_ingest.py` -- LOG_LEVEL env var | LOG_LEVEL DEBUG/INFO/WARNING/ERROR + invalid fallback verified via import-only checks |
 | 2026-06-08 | 019ea17d (Codex) | `dashboard/data_loaders.py` -- them `load_fleet_summary()` | Cached read-only fleet summary loader added; direct import verify returned int counts |
 | 2026-06-08 | 019ea17d (Codex) | `scripts/validate_seeds.py` -- seed file integrity check | Seed integrity validator added; `python scripts/validate_seeds.py` passes 5/5 checks |
