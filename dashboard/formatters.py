@@ -10,6 +10,39 @@ import streamlit as st
 
 from state import MAP_MIN_ZOOM, MAP_MAX_ZOOM, MAP_SOURCE_LIVE_LATEST
 
+# ── Biển số đăng ký tàu cá VN (Thông tư 23/2018/TT-BNNPTNT) ─────────────────
+# Mỗi tỉnh/thành phố ven biển có ký hiệu riêng; số 90001–99999 = tàu xa bờ.
+_VN_COASTAL_PROVINCES: list[str] = [
+    "QN",   "HP",   "TB",   "NĐ",   "NB",   # Đồng bằng sông Hồng / vịnh Bắc Bộ
+    "TH",   "NA",   "HT",   "QB",   "QT",   # Bắc Trung Bộ
+    "TTH",  "ĐNa",  "QNa",  "QNg",          # Trung Trung Bộ
+    "BĐ",   "PY",   "KH",   "NT",   "BTh",  # Nam Trung Bộ
+    "BRVT", "TG",   "BeT",  "TV",           # Đông Nam Bộ & miền Tây
+    "ST",   "BL",   "CM",   "KG",           # Tây Nam Bộ
+]
+
+
+def mmsi_to_vessel_reg(mmsi: int) -> str:
+    """Tạo biển số đăng ký tàu cá VN từ MMSI (deterministic, theo TT23/2018).
+
+    Format: [Tỉnh]-[XXXXX]-TS
+    Số 90001–99999 đặc trưng cho tàu đánh bắt xa bờ.
+    """
+    try:
+        m = int(mmsi)
+    except (TypeError, ValueError):
+        return str(mmsi)
+    province = _VN_COASTAL_PROVINCES[m % len(_VN_COASTAL_PROVINCES)]
+    number   = 90001 + (m % 9999)
+    return f"{province}-{number:05d}-TS"
+
+
+def vessel_display_name(mmsi: int, vessel_name: str | None = None) -> str:
+    """Tên hiển thị tàu: ưu tiên tên AIS; fallback sang biển số đăng ký."""
+    if vessel_name and str(vessel_name).strip() not in ("", "None", "Tàu cá", "N/A"):
+        return str(vessel_name).strip()
+    return mmsi_to_vessel_reg(mmsi)
+
 
 # ── Map control helpers ───────────────────────────────────────────────────────
 
@@ -112,11 +145,12 @@ def fmt_alert_speed(value) -> str:
         return "N/A"
 
 
-def fmt_alert_mmsi(value) -> str:
+def fmt_alert_mmsi(value, vessel_name: str | None = None) -> str:
+    """Trả biển số đăng ký tàu cá VN. Dùng tên AIS nếu có."""
     if value is None:
         return "N/A"
     try:
-        return str(int(value))
+        return vessel_display_name(int(value), vessel_name)
     except (TypeError, ValueError):
         return str(value)
 

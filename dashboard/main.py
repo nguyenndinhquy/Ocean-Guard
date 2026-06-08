@@ -66,15 +66,9 @@ if st.session_state.get("selected_region") not in REGIONS:
 if st.session_state.get("selected_region_last") not in REGIONS:
     st.session_state["selected_region_last"] = DEFAULT_REGION_KEY
 
-# Reset auto-refresh từ phiên browser cũ (chỉ chạy một lần)
-if not st.session_state.get("_refresh_migrated_v2"):
-    st.session_state["live_autorefresh"]     = False
-    st.session_state["_refresh_migrated_v2"] = True
-
-# ── Auto-refresh (tắt theo mặc định) ─────────────────────────────────────────
-if st.session_state.get("live_autorefresh"):
-    _refresh_ms = int(st.session_state.get("autorefresh_secs", 30)) * 1000
-    st_autorefresh(interval=_refresh_ms, key="ais_refresh")
+# ── Auto-refresh (luôn bật, interval điều chỉnh qua sidebar) ─────────────────
+_refresh_ms = int(st.session_state.get("autorefresh_secs", 30)) * 1000
+st_autorefresh(interval=_refresh_ms, key="ais_refresh")
 
 # ── Tải dữ liệu ───────────────────────────────────────────────────────────────
 _bust       = st.session_state.get("_cache_bust", 0)
@@ -416,6 +410,26 @@ if hits:
         if not st.session_state.get("lock_view_state"):
             st.session_state.pop("view_override", None)
         st.rerun()
+
+# ── Timeline overlay (chỉ hiện khi đang xem lộ trình / AIS seed) ─────────────
+if _map_source != MAP_SOURCE_LIVE_LATEST:
+    _ms_data = st.session_state.get("map_source_data")
+    if _ms_data is not None and not _ms_data.empty:
+        _ms_n = len(_ms_data)
+        with st.container(key="timeline_overlay"):
+            _idx_default = st.session_state.get("map_source_until_idx")
+            if _idx_default is None or _idx_default >= _ms_n:
+                _idx_default = _ms_n - 1
+            st.slider(
+                "Thời gian",
+                min_value=0,
+                max_value=_ms_n - 1,
+                value=_idx_default,
+                key="map_source_until_idx",
+                label_visibility="collapsed",
+            )
+            _until_ts = str(_ms_data.iloc[st.session_state["map_source_until_idx"]]["timestamp"])[:16]
+            st.caption(f"⏱ Hiển thị đến: {_until_ts}")
 
 # ── Panel chi tiết tàu được chọn ─────────────────────────────────────────────
 render_selected_vessel_overlay(sel_vessel_data)

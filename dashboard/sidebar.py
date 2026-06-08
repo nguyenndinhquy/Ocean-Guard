@@ -17,11 +17,10 @@ from formatters import (
     clear_map_source_cache,
     coerce_date_range,
     fmt_alert_mmsi,
+    fmt_alert_speed,
     fmt_alert_time,
     fmt_count,
-    fmt_zone_event,
     live_staleness_minutes,
-    render_alert_rows,
 )
 from state import TIME_WINDOW_MINUTES
 
@@ -56,7 +55,7 @@ def render_sidebar(
         unsafe_allow_html=True,
     )
     _render_map_layers(zone_hexes)
-    _render_advanced_config(vessels_all, all_boundary_data, zone_hexes, db_status)
+    _render_data_health_footer(all_boundary_data, zone_hexes, db_status)
 
 
 # ── Các section trong Tab Live ────────────────────────────────────────────────
@@ -79,112 +78,140 @@ def _render_fleet_overview(fleet_summary: dict, bundle_ok: bool, db_status: dict
             st.warning("Hệ thống không nhận được dữ liệu tàu", icon="⚠️")
 
 
-_ALERT_TYPE_VI = {
-    "violation":    ("🔴", "Vi phạm IUU",       "og-alert-item-red"),
-    "outside_zone": ("🟡", "Ngoài vùng EEZ",    "og-alert-item-orange"),
-    "both":         ("🔴", "Vi phạm + Ngoài EEZ", "og-alert-item-red"),
+_ALERT_TYPE_LABEL: dict[str, str] = {
+    "violation":    "Vi phạm IUU",
+    "outside_zone": "Ngoài vùng EEZ",
+    "both":         "Vi phạm + Ngoài EEZ",
 }
 
 
-def _alert_type_parts(alert_type: str) -> tuple[str, str, str]:
-    return _ALERT_TYPE_VI.get(alert_type, ("🔴", "Vi phạm", "og-alert-item-red"))
+def _render_alert_row_clean(row: dict) -> None:
+    """Một dòng cảnh báo gọn: biển số · loại · tốc độ · thời gian."""
+    reg    = fmt_alert_mmsi(row.get("mmsi"))
+    label  = _ALERT_TYPE_LABEL.get(row.get("alert_type", "violation"), "Vi phạm")
+    speed  = fmt_alert_speed(row.get("speed"))
+    ts     = fmt_alert_time(row.get("timestamp"))
+    st.markdown(
+        f"<div class='og-alert-item og-alert-item-red'>"
+        f"<span><b>{_html.escape(reg)}</b> · {_html.escape(label)}</span>"
+        f"<span style='font-size:10px;opacity:0.8;'>{_html.escape(ts)} · {_html.escape(speed)}</span>"
+        f"</div>",
+        unsafe_allow_html=True,
+    )
 
 
 def _render_alerts(alert_data: dict[str, list[dict]]) -> None:
-    with st.expander("CẢNH BÁO", expanded=True):
+    recent  = alert_data.get("recent_alerts", [])
+    history = alert_data.get("violation_history", [])
+    n_recent = len(recent)
 
-        # ── 1. Vừa phát hiện (3-5 tàu mới nhất) ─────────────────────────────
-        recent = alert_data.get("recent_alerts", [])
-        st.markdown("**🔴 Vừa phát hiện**")
-        if not recent:
-            st.caption("Không có vi phạm mới trong 3 phút qua")
-        else:
+    # ── Bell notification button → popover ───────────────────────────────────
+    badge = f"🔔  {n_recent} vi phạm mới" if n_recent > 0 else "🔔  Không có cảnh báo mới"
+    with st.popover(badge, use_container_width=True):
+        if recent:
+            st.markdown("**Vi phạm trong 3 phút qua**")
             for row in recent:
-                emoji, label, css_cls = _alert_type_parts(row.get("alert_type", "violation"))
-                ts     = fmt_alert_time(row.get("timestamp"))
-                mmsi_s = fmt_alert_mmsi(row.get("mmsi"))
-                detail = _html.escape(str(row.get("detail", "")))
-                st.markdown(
-                    f"<div class='og-alert-item {css_cls}'>"
-                    f"<span>{emoji} <b>{_html.escape(mmsi_s)}</b>"
-                    f" · {_html.escape(label)}</span>"
-                    f"<span style='font-size:10px;opacity:0.8;'>"
-                    f"{_html.escape(ts)} · {detail}</span>"
-                    f"</div>",
-                    unsafe_allow_html=True,
-                )
+                _render_alert_row_clean(row)
+        else:
+            st.caption("Không có vi phạm mới trong 3 phút qua")
 
-        # ── 2. Lịch sử vi phạm (50-75 tàu, collapsible) ─────────────────────
-        history = alert_data.get("violation_history", [])
         if history:
-            hist_label = f"📋 Lịch sử ({len(history)} cảnh báo)"
-            with st.expander(hist_label, expanded=False):
+            st.markdown(
+                "<hr style='margin:6px 0;border:none;border-top:1px solid #eeeff1;'/>",
+                unsafe_allow_html=True,
+            )
+            with st.expander(f"📋 Lịch sử ({len(history)} cảnh báo)", expanded=False):
                 for row in history:
-                    emoji, label, css_cls = _alert_type_parts(row.get("alert_type", "violation"))
-                    ts     = fmt_alert_time(row.get("timestamp"))
-                    mmsi_s = fmt_alert_mmsi(row.get("mmsi"))
+                    reg   = fmt_alert_mmsi(row.get("mmsi"))
+                    label = _ALERT_TYPE_LABEL.get(row.get("alert_type", "violation"), "Vi phạm")
+                    ts    = fmt_alert_time(row.get("timestamp"))
                     st.markdown(
-                        f"<div class='og-alert-item {css_cls}' style='padding:3px 6px;'>"
-                        f"<span style='font-size:11px;'>{emoji} <b>{_html.escape(mmsi_s)}</b>"
-                        f" <span style='opacity:0.75;'>{_html.escape(label)}</span></span>"
+                        f"<div class='og-alert-item og-alert-item-red'"
+                        f" style='padding:3px 6px;'>"
+                        f"<span style='font-size:11px;'>"
+                        f"<b>{_html.escape(reg)}</b>"
+                        f" <span style='opacity:0.75;'>· {_html.escape(label)}</span></span>"
                         f"<span style='font-size:10px;opacity:0.7;'>{_html.escape(ts)}</span>"
                         f"</div>",
                         unsafe_allow_html=True,
                     )
 
+    # ── Sự kiện vùng (zone events) ────────────────────────────────────────────
+    events = alert_data.get("zone_events", [])
+    if events:
         st.markdown(
-            "<hr style='margin: 8px 0; border: none; border-top: 1px solid #eeeff1;'/>",
+            "<div style='font-size:12px;font-weight:600;color:#374151;"
+            "margin:8px 0 4px;'>Sự kiện vùng gần nhất</div>",
             unsafe_allow_html=True,
         )
-
-        # ── 3. Theo dõi hành trình (zone events, giữ nguyên) ─────────────────
-        st.markdown("**Theo dõi hành trình**")
-        events = alert_data.get("zone_events", [])
-        if not events:
-            st.caption("Không có sự kiện hành trình")
-        else:
-            for row in events:
-                evt  = row.get("event", "")
-                acls = "og-alert-item-orange" if evt == "entered" else "og-alert-item-purple"
-                ts   = fmt_alert_time(row.get("timestamp"))
-                st.markdown(
-                    f"<div class='og-alert-item {acls}'>"
-                    f"<span><b>{_html.escape(fmt_alert_mmsi(row.get('mmsi')))}</b>"
-                    f" · {_html.escape(str(row.get('detail', 'N/A')))}</span>"
-                    f"<span style='font-size:10px; opacity:0.8;'>{_html.escape(ts)}</span>"
-                    f"</div>",
-                    unsafe_allow_html=True,
-                )
+        for row in events:
+            evt  = row.get("event", "")
+            acls = "og-alert-item-orange" if evt == "entered" else "og-alert-item-purple"
+            reg  = fmt_alert_mmsi(row.get("mmsi"))
+            ts   = fmt_alert_time(row.get("timestamp"))
+            st.markdown(
+                f"<div class='og-alert-item {acls}'>"
+                f"<span><b>{_html.escape(reg)}</b>"
+                f" · {_html.escape(str(row.get('detail', 'N/A')))}</span>"
+                f"<span style='font-size:10px;opacity:0.8;'>{_html.escape(ts)}</span>"
+                f"</div>",
+                unsafe_allow_html=True,
+            )
 
 
 def _render_live_filters() -> None:
-    with st.expander("BỘ LỌC", expanded=False):
+    with st.expander("LỌC & TÙY CHỈNH", expanded=False):
         st.radio(
             "Trạng thái tàu",
-            ["Tất cả", "Đang hoạt động", "Đánh cá", "Vi phạm", "Ngoài vùng"],
+            ["Tất cả", "Đang hoạt động", "Cảnh báo"],
             key="status_filter",
         )
-        st.selectbox(
-            "Khung thời gian",
-            list(TIME_WINDOW_MINUTES.keys()),
-            key="time_window",
-        )
-        if st.button("Làm mới", key="btn_refresh", width="stretch"):
+        if st.button("↺  Làm mới", key="btn_refresh", width="stretch"):
             st.session_state["_cache_bust"] = st.session_state.get("_cache_bust", 0) + 1
             st.rerun()
-        st.checkbox("Tự động làm mới", key="live_autorefresh")
         st.slider(
-            "Tần suất (giây)",
-            min_value=5,
+            "Tự động làm mới (giây)",
+            min_value=10,
             max_value=300,
-            step=5,
+            step=10,
             key="autorefresh_secs",
         )
 
 
 # ── Tab Lịch sử ───────────────────────────────────────────────────────────────
 
+def _render_map_source_section() -> None:
+    """Chọn chế độ nguồn điểm bản đồ (Live timeline / AIS 2024 seed)."""
+    with st.expander("Nguồn điểm bản đồ", expanded=False):
+        st.radio(
+            "Chế độ",
+            ["Live latest", "Live timeline", "AIS 2024 seed"],
+            key="map_source",
+            format_func=lambda s: config.MAP_SOURCE_LABEL_VI.get(s, s),
+        )
+        map_source = st.session_state.get("map_source", "Live latest")
+        if st.session_state.get("map_source_last") != map_source:
+            clear_map_source_cache()
+            st.session_state["map_source_last"] = map_source
+
+        if map_source == "Live latest":
+            st.caption("Hiển thị vị trí mới nhất của mỗi tàu.")
+            if st.button("↺  Tải lại", key="btn_load_live_latest", width="stretch"):
+                clear_map_source_cache()
+                st.session_state["map_source_loaded"] = "Live latest"
+                st.rerun()
+        else:
+            _render_timeline_source(map_source)
+
+
 def _render_historical_tab() -> None:
+    _render_map_source_section()
+
+    st.markdown(
+        "<hr style='margin:10px 0;border:none;border-top:1px solid #e2e8f0;'/>",
+        unsafe_allow_html=True,
+    )
+    st.markdown("**AIS 2024 — Ngư trường lịch sử**")
     meta = load_historical_metadata()
     if not meta["exists"] or not meta["min_date"] or not meta["max_date"]:
         st.caption("Không tìm thấy Data_AIS_VN_2024_Filtered.parquet")
@@ -229,7 +256,7 @@ def _render_historical_tab() -> None:
         q_s, q_e = quarter_map[sel_q]
         start_d = max(q_s, min_d)
         end_d   = min(q_e, max_d)
-        st.caption(f"📅 {start_d} → {end_d}")
+        st.caption(f"Thời gian: {start_d} → {end_d}")
     else:
         st.date_input(
             "Khoảng ngày",
@@ -273,11 +300,11 @@ def _render_historical_tab() -> None:
 # ── Footer sections ───────────────────────────────────────────────────────────
 
 def _render_map_layers(zone_hexes: list[dict]) -> None:
-    with st.sidebar.expander("LỚP BẢN ĐỒ", expanded=False):
-        st.checkbox("Chấm tàu cá",         key="layer_vessels")
-        st.checkbox("Ngư trường H3",        key="layer_h3")
-        st.checkbox("Ranh giới & Vùng cấm", key="layer_boundaries_and_zones")
-        st.checkbox("Lộ trình & Cảnh báo",  key="layer_track_and_events")
+    with st.sidebar.expander("Lớp phủ bản đồ", expanded=False):
+        st.checkbox("Vị trí tàu",               key="layer_vessels")
+        st.checkbox("Mật độ H3 (tàu hiện tại)", key="layer_h3")
+        st.checkbox("Ranh giới & Vùng cấm",     key="layer_boundaries_and_zones")
+        st.checkbox("Lộ trình & Sự kiện vùng",  key="layer_track_and_events")
 
         if st.session_state.get("layer_boundaries_and_zones") and config.RESTRICTED_ZONE_RECORDS:
             seen_zones: set[str] = set()
@@ -298,53 +325,14 @@ def _render_map_layers(zone_hexes: list[dict]) -> None:
                 )
 
 
-def _render_advanced_config(
-    vessels_all: list[dict],
+def _render_data_health_footer(
     all_boundary_data: dict[str, list[dict]],
     zone_hexes: list[dict],
     db_status: dict,
 ) -> None:
-    with st.sidebar.expander("Cấu hình nâng cao", expanded=False):
-        st.radio(
-            "Nguồn điểm",
-            ["Live latest", "Live timeline", "AIS 2024 seed"],
-            key="map_source",
-            format_func=lambda s: config.MAP_SOURCE_LABEL_VI.get(s, s),
-        )
-        map_source = st.session_state.get("map_source", "Live latest")
-        if st.session_state.get("map_source_last") != map_source:
-            clear_map_source_cache()
-            st.session_state["map_source_last"] = map_source
-
-        if map_source == "Live latest":
-            _render_live_latest_source(vessels_all)
-        else:
-            _render_timeline_source(map_source)
-
-        # Tình trạng dữ liệu
-        st.markdown(
-            "<hr style='margin: 8px 0; border: none; border-top: 1px solid #eeeff1;'/>",
-            unsafe_allow_html=True,
-        )
-        st.markdown("**Tình trạng dữ liệu**")
+    """Expander nhỏ ở footer — cảnh báo seed/geo còn thiếu."""
+    with st.sidebar.expander("Tình trạng dữ liệu", expanded=False):
         _render_data_health(all_boundary_data, zone_hexes, db_status)
-
-
-def _render_live_latest_source(vessels_all: list[dict]) -> None:
-    live_total = queries.load_live_range_summary()
-    st.caption("Vị trí mới nhất của mỗi tàu từ raw_vms")
-    col_a, col_b = st.columns(2)
-    col_a.metric("Điểm",         fmt_count(len(vessels_all)))
-    col_b.metric("MMSI trực tiếp", fmt_count(live_total.get("vessels")))
-    st.caption(
-        f"Dòng thô: {fmt_count(live_total.get('records'))} · "
-        f"Khoảng: {live_total.get('min_time') or 'N/A'} → "
-        f"{live_total.get('max_time') or 'N/A'}"
-    )
-    if st.button("Tải nguồn bản đồ", key="btn_load_live_latest", width="stretch"):
-        clear_map_source_cache()
-        st.session_state["map_source_loaded"] = "Live latest"
-        st.rerun()
 
 
 def _render_timeline_source(map_source: str) -> None:
@@ -437,6 +425,7 @@ def _load_map_source(map_source: str, ms_mmsi_raw) -> None:
 
 
 def _render_map_source_playback() -> None:
+    """Hiển thị summary sau khi tải data. Slider timeline nằm ở overlay dưới bản đồ."""
     ms_data    = st.session_state.get("map_source_data")
     ms_summary = st.session_state.get("map_source_summary")
 
@@ -449,19 +438,7 @@ def _render_map_source_playback() -> None:
 
     if ms_data is not None and not ms_data.empty:
         ms_n = len(ms_data)
-        st.caption(f"Đã tải {ms_n:,} điểm")
-        idx_default = st.session_state.get("map_source_until_idx")
-        if idx_default is None or idx_default >= ms_n:
-            idx_default = ms_n - 1
-        st.slider(
-            "Hiển thị đến",
-            min_value=0,
-            max_value=ms_n - 1,
-            value=idx_default,
-            key="map_source_until_idx",
-        )
-        until_ts = str(ms_data.iloc[st.session_state["map_source_until_idx"]]["timestamp"])[:19]
-        st.caption(f"Đến: {until_ts}")
+        st.caption(f"✅ Đã tải {ms_n:,} điểm — kéo thanh thời gian trên bản đồ để xem.")
         if st.button("Xóa nguồn bản đồ", key="btn_clear_map_source", width="stretch"):
             clear_map_source_cache()
             st.rerun()

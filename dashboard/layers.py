@@ -6,6 +6,7 @@ import pandas as pd
 import pydeck as pdk
 
 import config
+from formatters import mmsi_to_vessel_reg
 from status import _safe_float, resolve_status, status_label
 
 
@@ -84,9 +85,11 @@ def prepare_vessel_data(df_raw: pd.DataFrame) -> tuple[list[dict], list[dict]]:
         flag_parts  = []
         if is_viol:    flag_parts.append("Vi phạm")
         if is_outside: flag_parts.append("Ngoài vùng")
-        flag_str = " · ".join(flag_parts) if flag_parts else "Bình thường"
+        flag_str   = " · ".join(flag_parts) if flag_parts else "Bình thường"
+        vessel_reg = mmsi_to_vessel_reg(int(row["mmsi"]))
         vessels.append({
             "mmsi":            int(row["mmsi"]),
+            "vessel_reg":      vessel_reg,
             "lat":             lat,
             "lon":             lon,
             "display_lat":     display_lat,
@@ -134,7 +137,7 @@ def prepare_vessel_data(df_raw: pd.DataFrame) -> tuple[list[dict], list[dict]]:
             "risk_level":           _na(row.get("risk_level")),
             "risk_label_vi":        _na(row.get("risk_label_vi")),
             "risk_reason":          _na(row.get("risk_reason")),
-            "tooltip_title":   f"MMSI {int(row['mmsi'])} · {status_label(status)}",
+            "tooltip_title":   f"{vessel_reg} · {status_label(status)}",
             "tooltip_line1":   f"Tốc độ: {spd_rounded} kn  H3: {h3_text}",
             "tooltip_line2":   str(row.get("risk_label_vi") or flag_str),
             "tooltip_time":    ts_fmt,

@@ -1,7 +1,7 @@
 # Ocean Guard — Project State & Task List
 
 > **Primary LLM context file.** Read this first every session.
-> Last updated: 2026-06-08 (session-g — benchmarks)
+> Last updated: 2026-06-08 (session-h — dashboard UX overhaul)
 
 > **Remaining plan last updated: 2026-06-06** — see "Remaining Work Plan" section below.
 

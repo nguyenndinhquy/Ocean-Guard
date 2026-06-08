@@ -52,11 +52,9 @@ TIME_WINDOW_MINUTES: dict[str, int] = {
 
 # ── Bộ lọc trạng thái tàu ────────────────────────────────────────────────────
 STATUS_FILTER_MAP: dict[str, list[str]] = {
-    "Tất cả":         [],
-    "Đang hoạt động": ["Underway"],
-    "Đánh cá":        ["Fishing"],
-    "Vi phạm":        ["IUU Suspect"],
-    "Ngoài vùng":     ["Outside Zone"],
+    "Tất cả":          [],
+    "Đang hoạt động":  ["Underway", "Fishing"],          # gộp active + đánh bắt
+    "Cảnh báo":        ["IUU Suspect", "Outside Zone"],  # gộp vi phạm + ngoài vùng
 }
 
 
@@ -81,8 +79,7 @@ def init_session_state() -> None:
         "hist_effective_start": None,
         "hist_effective_end":   None,
         "track_data":       None,
-        # auto-refresh
-        "live_autorefresh": False,
+        # auto-refresh interval (luôn bật, chỉ lưu interval)
         "autorefresh_secs": 30,
         # map source markers
         "map_source":             MAP_SOURCE_LIVE_LATEST,
@@ -110,6 +107,11 @@ def init_session_state() -> None:
         if key not in st.session_state:
             st.session_state[key] = value
 
+    # Migrate: status_filter cũ ("Đánh cá", "Vi phạm", "Ngoài vùng") → "Tất cả"
+    _valid_filters = frozenset(STATUS_FILTER_MAP.keys())
+    if st.session_state.get("status_filter") not in _valid_filters:
+        st.session_state["status_filter"] = "Tất cả"
+
     # Migrate tên key cũ từ phiên browser trước
     if "sel_mmsi" in st.session_state:
         st.session_state.setdefault("selected_mmsi", st.session_state.pop("sel_mmsi"))
@@ -118,5 +120,6 @@ def init_session_state() -> None:
         "timeline_source", "timeline_mmsi", "timeline_date", "timeline_ts_range",
         "timeline_data", "timeline_loaded_source", "timeline_until_idx",
         "layer_boundaries", "layer_restricted", "layer_zone_events",
+        "_refresh_migrated_v2", "live_autorefresh",  # auto-refresh luôn bật, không cần nữa
     ):
         st.session_state.pop(_obsolete, None)

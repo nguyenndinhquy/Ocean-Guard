@@ -331,6 +331,40 @@ div[class*="st-key-map_search_overlay"] div[data-baseweb="select"] > div {
     transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
 }
 
+/* Fix: text color inside search overlay selectboxes */
+div[class*="st-key-map_search_overlay"] div[data-baseweb="select"] span,
+div[class*="st-key-map_search_overlay"] div[data-baseweb="select"] input,
+div[class*="st-key-map_search_overlay"] div[data-baseweb="select"] [data-testid="stSelectboxVirtualDropdown"] {
+    color: #111827 !important;
+}
+
+/* ── Timeline Overlay (bottom center of map) ────────────────────────────── */
+div[class*="st-key-timeline_overlay"] {
+    position: absolute !important;
+    bottom: 20px !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    z-index: 2000 !important;
+    width: 55% !important;
+    background: rgba(255, 255, 255, 0.94) !important;
+    backdrop-filter: blur(8px) !important;
+    -webkit-backdrop-filter: blur(8px) !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 14px !important;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12) !important;
+    padding: 8px 20px 6px !important;
+}
+div[class*="st-key-timeline_overlay"] [data-testid="stVerticalBlock"] > div {
+    padding: 0 !important;
+    margin: 0 !important;
+}
+div[class*="st-key-timeline_overlay"] [data-testid="stCaptionContainer"] p {
+    color: #64748b !important;
+    font-size: 11px !important;
+    text-align: center !important;
+    margin: 2px 0 0 !important;
+}
+
 /* ── Selected Vessel Floating Card (Right Side) ───────────────────────── */
 div[class*="st-key-selected_vessel_overlay"] {
     position: absolute !important;
