@@ -362,14 +362,32 @@ def build_h3_density_layer(df_raw: pd.DataFrame) -> pdk.Layer | None:
         return None
 
 
+_RESTRICTED_ZONE_VI: dict[str, str] = {
+    "Vinh_Bac_Bo": "Vịnh Bắc Bộ",
+    "Hoang_Sa":    "Quần đảo Hoàng Sa",
+    "Truong_Sa":   "Quần đảo Trường Sa",
+}
+
+
 def build_restricted_zones_layer(zone_records: list[dict]) -> pdk.Layer | None:
     """H3 overlay vùng cấm theo tên vùng, có tooltip. None nếu rỗng."""
     if not zone_records:
         return None
+    enriched = [
+        {
+            **r,
+            "tooltip_title": "🚫 Vùng cấm: "
+                + _RESTRICTED_ZONE_VI.get(r["zone_name"], r["zone_name"].replace("_", " ")),
+            "tooltip_line1": "Đánh bắt trong khu vực này bị phân loại IUU",
+            "tooltip_line2": "",
+            "tooltip_time":  "",
+        }
+        for r in zone_records
+    ]
     return pdk.Layer(
         "H3HexagonLayer",
         id="restricted_zones",
-        data=zone_records,
+        data=enriched,
         get_hexagon="hex_id",
         get_fill_color="color",
         get_line_color=[180, 40, 40, 60],
