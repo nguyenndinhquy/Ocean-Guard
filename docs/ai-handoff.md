@@ -39,6 +39,33 @@
 
 <!-- Codex: append your entry here after each thread -->
 
+## 2026-06-08 — Thread 019ea17d-903c-7593-be66-8e3c71db7d48: Trip assignment tests
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Added public-API tests for `VmsTransformer.process()` trip assignment covering first-trip format, within-gap reuse, exact 6-hour boundary, over-gap rollover, invalid timestamp drop, and cross-batch state retention.
+
+### Files changed
+- `processor-py/test_trip.py` — new unittest file for trip assignment behavior
+- `context/TASK_BOARD.md` — claimed, closed, moved to Completed Threads, and cleared Active Threads
+- `docs/ai-handoff.md` — this entry
+
+### Files NOT touched (intentionally)
+Core files were not edited. `processor-py/transformer.py` and `processor-py/config.py` were read only. `LIVE_DEMO_GUIDE.md` was left untouched.
+
+### How to test
+```bash
+python -m unittest processor-py/test_trip.py
+```
+
+### Known risks / edge cases
+Task board note mentioned a 4-hour gap and `>=` rollover, but current source uses `config.TRIP_GAP_HOURS = 6` and creates a new trip only when the gap is strictly greater than 6 hours. Tests pin the current source behavior. `timestamp=None` is dropped by validation before trip assignment, so it is tested through the public `process()` result returning `None`.
+
+### Needs Claude deep review?
+[ ] Yes  [x] No, safe to merge as-is
+
 ## 2026-06-08 — Thread 019ea17d-903c-7593-be66-8e3c71db7d48: Dashboard formatter tests
 
 ### Status
