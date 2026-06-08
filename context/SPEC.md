@@ -2,7 +2,7 @@
 
 > Load this file when: changing message fields, DuckDB schema, compliance logic, or wire protocol.
 > Full specs live in `docs/spec/` — this file is a quick-reference index.
-> Last updated: 2026-06-05 (Session B+ — seed_history.py)
+> Last updated: 2026-06-08 (session-h — dashboard display layer)
 
 ---
 
@@ -119,3 +119,35 @@ Evaluator acceptance is scenario-level rather than exact per-row equality:
 - legal fishing / near-restricted turn-away scenarios must not reach critical risk;
 - jump scenarios must produce at least one unreliable position at the jump point;
 - slow-transit false-positive suspected-fishing rate must stay at or below 10%.
+
+---
+
+## Display Layer — `dashboard/formatters.py`
+
+**Vessel identification in UI:**
+
+Raw MMSI is a backend identifier only. All UI surfaces (tooltips, alert rows, search, vessel panel) use the Vietnamese fishing vessel registration number.
+
+```
+Format:   [Province]-[5 digits]-TS
+Example:  QNg-95739-TS   BĐ-92046-TS   KG-90309-TS
+Standard: Thông tư 23/2018/TT-BNNPTNT
+Digits:   90001–99999  (offshore fishing fleet / tàu xa bờ)
+```
+
+**Key functions:**
+
+| Function | Behaviour |
+|---|---|
+| `mmsi_to_vessel_reg(mmsi)` | Deterministic: `province = PROVINCES[mmsi % 28]`, `number = 90001 + (mmsi % 9999)` |
+| `vessel_display_name(mmsi, vessel_name)` | Returns AIS static name if non-empty, else `mmsi_to_vessel_reg()` |
+| `fmt_alert_mmsi(value, vessel_name)` | `None → "N/A"`, valid int → `vessel_display_name()` |
+
+**28 coastal province codes** (index order determines province assignment):
+
+```
+QN HP TB NĐ NB TH NA HT QB QT TTH ĐNa QNa QNg BĐ PY KH NT BTh BRVT TG BeT TV ST BL CM KG
+```
+
+> These codes come from the 28 coastal provinces in Thông tư 23/2018. The mapping is
+> deterministic — same MMSI always produces same province code. Do not reorder the list.

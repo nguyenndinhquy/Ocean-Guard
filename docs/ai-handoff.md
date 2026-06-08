@@ -39,6 +39,60 @@
 
 <!-- Codex: append your entry here after each thread -->
 
+## 2026-06-08 — Claude session-h: Dashboard UX overhaul
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Full UX overhaul of the Streamlit dashboard across 8 files. Key changes: Vietnamese vessel
+registration numbers (`mmsi_to_vessel_reg()`) replace raw MMSI everywhere in UI; alert panel
+replaced with `st.popover()` bell button; status filter reduced to 3 options (removed
+"Khung thời gian"); auto-refresh always enabled (interval-only slider); map source selector
+moved to Lịch sử tab; timeline overlay added as floating slider at bottom of map; restricted
+zone opacity reduced; layer names renamed; search bar CSS fixed; safe-file list and display
+rules documented in RULES.md + SPEC.md.
+
+### Files changed
+- `dashboard/formatters.py` — `mmsi_to_vessel_reg()`, `vessel_display_name()`, `fmt_alert_mmsi()`
+- `dashboard/sidebar.py` — bell popover, 3-option filter, auto-refresh slider, layer renames, map source in Lịch sử tab
+- `dashboard/state.py` — `STATUS_FILTER_MAP` 3 entries, remove `live_autorefresh` key, migration
+- `dashboard/main.py` — `st_autorefresh` unconditional, timeline overlay floating container
+- `dashboard/layers.py` — `vessel_reg` field added, tooltip titles use biển số
+- `dashboard/vessel_panel.py` — search labels and overlay header use biển số
+- `dashboard/config.py` — restricted zone opacity alpha 55 → 18
+- `dashboard/styles.css` — search overlay text-color fix, timeline overlay `position:absolute`
+- `context/RULES.md` — Dashboard Display Rules section, updated safe-files list
+- `context/SPEC.md` — Display Layer section (vessel reg format, province codes, functions)
+- `context/STATE.md` — Last updated date
+- `docs/implementation/dashboard-state.md` — full rewrite of UI Capabilities + File Summary
+
+### Files NOT touched (intentionally)
+`dashboard/queries.py`, `dashboard/main.py` query logic, all `processor-py/` pipeline files,
+all `sim-rust/` files, `context/TASK_BOARD.md` (updated separately in same session).
+
+### How to test
+```bash
+cd dashboard && streamlit run main.py
+# 1. Click bell → popover shows "Không có vi phạm mới trong 3 phút qua" or N recent violations
+# 2. Alert history rows show biển số format (e.g. "BL-97504-TS · Ngoài vùng EEZ")
+# 3. LỌC & TÙY CHỈNH → exactly 3 radio options, no "Khung thời gian" selectbox
+# 4. Slider "Tự động làm mới" present, no checkbox
+# 5. Tab "Lịch sử & Ngư trường" → "Nguồn điểm bản đồ" section present
+# 6. Switch to "Lộ trình Live" → timeline slider floats at bottom of map
+# 7. Map tooltips/zone events show e.g. "ST-97503-TS"
+```
+
+### Known risks / edge cases
+- `mmsi_to_vessel_reg()` is purely deterministic/fake — DB has no real VN registration numbers.
+  This is intentional for demo purposes. Real registry integration is deferred.
+- Timeline overlay relies on `st.container(key="timeline_overlay")` + CSS `position:absolute`.
+  Works in Streamlit ≥1.31; earlier versions may not support the key parameter.
+- Bell popover uses `st.popover()` which requires Streamlit ≥1.31.
+
+### Needs Claude deep review?
+[ ] Yes  [x] No, safe to merge as-is — browser-verified on 2026-06-08, all 8 checks passed.
+
 ## 2026-06-08 — Thread codex/run-demo-check: Combined demo readiness check
 
 ### Status
