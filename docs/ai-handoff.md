@@ -39,6 +39,63 @@
 
 <!-- Codex: append your entry here after each thread -->
 
+## 2026-06-08 — Thread codex/run-demo-check: Combined demo readiness check
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Added `scripts/run_demo_check.py`, a single pre-demo command that runs prerequisite and seed checks in isolated subprocesses, performs an inline read-only DuckDB row/violation check, prints `[1/3]...[2/3]...[3/3]`, and returns exit 0/1/2 for ready/warn/critical.
+
+### Files changed
+- `scripts/run_demo_check.py` — new combined readiness checker
+- `context/TASK_BOARD.md` — claimed, closed, moved to Completed Threads, and cleared Active Threads
+- `docs/ai-handoff.md` — this entry
+
+### Files NOT touched (intentionally)
+`scripts/check_prerequisites.py`, `scripts/validate_seeds.py`, `scripts/verify_duckdb.py`, all core files, `Context_Claude/`, and `LIVE_DEMO_GUIDE.md` were left untouched.
+
+### How to test
+```powershell
+python scripts/run_demo_check.py
+```
+
+Observed result: prerequisites PASS, seed files PASS, database PASS (`558,958 rows, 2,615 violations`), exit code 0.
+
+### Known risks / edge cases
+The two subprocess checks use their existing exit contracts, so this wrapper maps any nonzero subprocess exit to a critical FAIL. The database check treats missing `raw_vms` or empty `raw_vms` as WARN, and DuckDB connection/query errors as FAIL.
+
+### Needs Claude deep review?
+[ ] Yes  [x] No, safe to merge as-is
+
+## 2026-06-08 — Thread codex/test-transformer: Transformer validation tests
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Added focused public-API tests for `VmsTransformer.process()` validation behavior: static Type 5 drop, required-field drop, out-of-range latitude drop, bad timestamp drop, and H3 res-9 output.
+
+### Files changed
+- `processor-py/test_transformer.py` — new unittest file pinning `_validate` behavior and H3 resolution through the public transformer API
+- `context/TASK_BOARD.md` — claimed, closed, moved to Completed Threads, and cleared Active Threads
+- `docs/ai-handoff.md` — this entry
+
+### Files NOT touched (intentionally)
+`processor-py/transformer.py`, `processor-py/config.py`, and all core files were read only. `Context_Claude/` and `LIVE_DEMO_GUIDE.md` were left untouched.
+
+### How to test
+```powershell
+cd processor-py
+python -m unittest test_transformer.py -v
+```
+
+### Known risks / edge cases
+Tests exercise validation through `process()`, so failures may also surface regressions in later transformer stages that depend on the minimal valid record shape.
+
+### Needs Claude deep review?
+[ ] Yes  [x] No, safe to merge as-is
+
 ## 2026-06-08 — Thread 019ea17d-903c-7593-be66-8e3c71db7d48: Processor LOG_LEVEL env var
 
 ### Status
