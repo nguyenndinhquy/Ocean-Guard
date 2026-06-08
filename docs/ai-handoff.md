@@ -39,6 +39,34 @@
 
 <!-- Codex: append your entry here after each thread -->
 
+## 2026-06-08 — Thread 019ea17d-903c-7593-be66-8e3c71db7d48: Transformer throughput benchmark
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Added `scripts/benchmark_ingest.py`, a synthetic throughput benchmark for `VmsTransformer.process()` across batch sizes 100, 500, 1,000, and 5,000 with configurable runs per size.
+
+### Files changed
+- `scripts/benchmark_ingest.py` — new benchmark CLI script
+- `context/TASK_BOARD.md` — claimed, closed, moved to Completed Threads, and cleared Active Threads
+- `docs/ai-handoff.md` — this entry
+
+### Files NOT touched (intentionally)
+Core files were not edited. `processor-py/transformer.py` and `processor-py/config.py` were read only. `LIVE_DEMO_GUIDE.md` was left untouched.
+
+### How to test
+```bash
+python scripts/benchmark_ingest.py
+python scripts/benchmark_ingest.py --runs 5
+```
+
+### Known risks / edge cases
+Importing `transformer.py` also imports `config.py`, which loads seed sets before the benchmark starts; benchmark timing only wraps `VmsTransformer.process(records)`. Reported throughput is synthetic and uses empty restricted/water sets, as requested.
+
+### Needs Claude deep review?
+[ ] Yes  [x] No, safe to merge as-is
+
 ## 2026-06-08 — Thread 019ea17d-903c-7593-be66-8e3c71db7d48: Export violations CSV
 
 ### Status
