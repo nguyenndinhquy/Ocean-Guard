@@ -1,0 +1,66 @@
+{
+  "name": "position_jump",
+  "start_time": "2026-05-31T10:00:00Z",
+  "tick_seconds": 30,
+  "vessels": [
+    {
+      "mmsi": 574100008,
+      "class": "B",
+      "ship_type": "fishing",
+      "vessel_name": "AIS SPOOF TEST",
+      "call_sign": "XVSC0008",
+      "segments": [
+        {
+          "type": "transit",
+          "from": [10.50, 108.80],
+          "to": [10.80, 109.10],
+          "duration_min": 25,
+          "speed_kn": 9.0,
+          "nav_status": 0,
+          "truth_activity": "transit",
+          "truth_violation": false,
+          "truth_anomaly": "none"
+        },
+        {
+          "type": "jump",
+          "from": [10.80, 109.10],
+          "to": [20.50, 115.30],
+          "nav_status": 0,
+          "truth_activity": "transit",
+          "truth_violation": false,
+          "truth_anomaly": "jump"
+        },
+        {
+          "type": "transit",
+          "from": [20.50, 115.30],
+          "to": [20.55, 115.35],
+          "duration_min": 10,
+          "speed_kn": 5.0,
+          "nav_status": 0,
+          "truth_activity": "transit",
+          "truth_violation": false,
+          "truth_anomaly": "none"
+        },
+        {
+          "type": "gap",
+          "position": [20.55, 115.35],
+          "duration_min": 30,
+          "truth_activity": "transit",
+          "truth_violation": false,
+          "truth_anomaly": "gap"
+        },
+        {
+          "type": "transit",
+          "from": [20.55, 115.35],
+          "to": [10.80, 109.10],
+          "duration_min": 60,
+          "speed_kn": 10.0,
+          "nav_status": 0,
+          "truth_activity": "transit",
+          "truth_violation": false,
+          "truth_anomaly": "none"
+        }
+      ]
+    }
+  ]
+}

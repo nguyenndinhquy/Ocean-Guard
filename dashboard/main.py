@@ -1,371 +1,421 @@
-"""
-Ocean Guard — AIS Vessel Monitoring Dashboard
-Single-file Streamlit implementation.
+"""Ocean Guard — AIS Vessel Monitoring Dashboard.
+
+Entry point duy nhất. Chỉ chứa logic điều phối (orchestration):
+  - Cấu hình trang + CSS
+  - Tải dữ liệu
+  - Xử lý deferred state
+  - Gọi các component: sidebar, vessel_panel, map layers, deck
 """
 
-import math
-import os
+import html
+import logging
 
-import duckdb
-import pandas as pd
 import pydeck as pdk
 import streamlit as st
 from streamlit_autorefresh import st_autorefresh
 
-from geo_layers import build_geo_boundary_layers
+import config
+import layers
+import queries
+from data_loaders import (
+    load_active_violations,
+    load_all_boundary_layers,
+    load_css,
+    load_historical_activity,
+    load_historical_top_vessels,
+    load_live_bundle,
+    load_live_zone_events,
+    load_maritime_zone_hexes,
+    load_outside_zone_vessels,
+    load_recent_alerts,
+    load_violation_history,
+)
+from formatters import (
+    clamp_map_zoom,
+    fmt_alert_speed,
+    fmt_zone_event,
+    map_controller_options,
+)
+from sidebar import render_sidebar
+from state import (
+    DEFAULT_REGION_KEY,
+    MAP_MIN_ZOOM,
+    MAP_SOURCE_LIVE_LATEST,
+    REGIONS,
+    STATUS_FILTER_MAP,
+    TIME_WINDOW_MINUTES,
+    init_session_state,
+)
+from vessel_panel import render_map_search, render_selected_vessel_overlay
 
-# ── Page config ───────────────────────────────────────────────────────────────
+logger = logging.getLogger(__name__)
+
+# ── Cấu hình trang ────────────────────────────────────────────────────────────
 st.set_page_config(
-    page_title="Ocean Guard",
-    page_icon="⚓",
+    page_title="Ocean Guard - Nền tảng giám sát",
     layout="wide",
     initial_sidebar_state="expanded",
 )
+load_css("styles.css")
 
-# ── CSS ───────────────────────────────────────────────────────────────────────
-st.markdown("""
-<style>
-#MainMenu, footer, header { visibility: hidden; }
+# ── Khởi tạo session state ────────────────────────────────────────────────────
+init_session_state()
 
-section[data-testid="stSidebar"] {
-    background: #ffffff;
-    min-width: 220px !important;
-    max-width: 220px !important;
-    border-right: 0.5px solid #e8e8e8;
+if st.session_state.get("selected_region") not in REGIONS:
+    st.session_state["selected_region"] = DEFAULT_REGION_KEY
+if st.session_state.get("selected_region_last") not in REGIONS:
+    st.session_state["selected_region_last"] = DEFAULT_REGION_KEY
+
+# Reset auto-refresh từ phiên browser cũ (chỉ chạy một lần)
+if not st.session_state.get("_refresh_migrated_v2"):
+    st.session_state["live_autorefresh"]     = False
+    st.session_state["_refresh_migrated_v2"] = True
+
+# ── Auto-refresh (tắt theo mặc định) ─────────────────────────────────────────
+if st.session_state.get("live_autorefresh"):
+    _refresh_ms = int(st.session_state.get("autorefresh_secs", 30)) * 1000
+    st_autorefresh(interval=_refresh_ms, key="ais_refresh")
+
+# ── Tải dữ liệu ───────────────────────────────────────────────────────────────
+_bust       = st.session_state.get("_cache_bust", 0)
+_tw_minutes = TIME_WINDOW_MINUTES.get(
+    st.session_state.get("time_window", "1 giờ gần đây"), 60
+)
+
+_live_bundle      = load_live_bundle(_tw_minutes, _bust)
+df_raw            = _live_bundle["vessels"]
+fleet_summary     = _live_bundle["fleet"]
+_db_status_cached = _live_bundle["db"]
+
+alert_data = {
+    # Legacy keys (giữ để không break các component khác có thể dùng)
+    "violations": [
+        {**row, "detail": fmt_alert_speed(row.get("speed"))}
+        for row in load_active_violations(_bust)
+    ],
+    "outside_zone": [
+        {**row, "detail": fmt_alert_speed(row.get("speed"))}
+        for row in load_outside_zone_vessels(_bust)
+    ],
+    "zone_events": [
+        {**row, "detail": fmt_zone_event(row)}
+        for row in load_live_zone_events(_bust)
+    ],
+    # Cảnh báo mới: vừa phát hiện (3-5 tàu) + lịch sử (50-75 tàu)
+    "recent_alerts": [
+        {**row, "detail": fmt_alert_speed(row.get("speed"))}
+        for row in load_recent_alerts(_bust)
+    ],
+    "violation_history": [
+        {**row, "detail": fmt_alert_speed(row.get("speed"))}
+        for row in load_violation_history(_bust)
+    ],
 }
-section[data-testid="stSidebar"] > div:first-child {
-    padding: 20px 16px 16px;
-}
 
-.block-container {
-    padding: 0 !important;
-    max-width: 100% !important;
-}
-iframe[title="pydeck"] {
-    height: 100vh !important;
-    display: block;
-}
+all_boundary_data = load_all_boundary_layers()
+zone_hexes        = load_maritime_zone_hexes("unclos-v2-sea-only")
 
-/* Toggle label sizing */
-[data-testid="stToggle"] label p {
-    font-size: 13px !important;
-    font-weight: 400 !important;
-    color: #1a1a1a !important;
-}
-</style>
-""", unsafe_allow_html=True)
+vessels_all, arrow_data_all = (
+    layers.prepare_vessel_data(df_raw) if not df_raw.empty else ([], [])
+)
 
-# ── Constants ─────────────────────────────────────────────────────────────────
-DB_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "db", "ocean_guard.db")
-ARROW_LEN_DEG = 0.06   # ~6 km visual arrow length
+# ── Deferred state (triggered bởi widgets ở cuối script) ─────────────────────
+if st.session_state.pop("_request_clear_selection", False):
+    st.session_state["selected_mmsi"] = None
+    st.session_state["layer_track"]   = False
+    st.session_state["track_data"]    = None
+    st.session_state["view_override"] = None
 
-STATUS_COLOR = {
-    "Underway":    [55,  138, 221],
-    "Fishing":     [216,  90,  48],
-    "IUU Suspect": [226,  75,  74],
-    "Anchored":    [136, 135, 128],
-}
-STATUS_HEX = {
-    "Underway":    "#3789DD",
-    "Fishing":     "#D85A30",
-    "IUU Suspect": "#E24B4A",
-    "Anchored":    "#888780",
-}
+if st.session_state.pop("_request_disable_track", False):
+    st.session_state["layer_track"] = False
+    st.session_state["track_data"]  = None
 
-# ── Auto-refresh every 5 s ────────────────────────────────────────────────────
-st_autorefresh(interval=5000, key="ais_refresh")
+# ── Resolve selected vessel ───────────────────────────────────────────────────
+_sel_mmsi: int | None = st.session_state.get("selected_mmsi")
+sel_vessel_data: dict | None = next(
+    (v for v in vessels_all if v["mmsi"] == _sel_mmsi), None
+)
 
-# ── Cached geo data ───────────────────────────────────────────────────────────
-@st.cache_data(show_spinner=False)
-def load_eez_paths() -> list[dict]:
-    return build_geo_boundary_layers().get("eez_200nm", [])
+# Xoá selection khi tàu ra ngoài cửa sổ thời gian
+if _sel_mmsi is not None and sel_vessel_data is None:
+    st.session_state["selected_mmsi"] = None
+    st.session_state["layer_track"]   = False
+    st.session_state["track_data"]    = None
+    _sel_mmsi = None
 
-
-# ── Live vessel data from DuckDB ──────────────────────────────────────────────
-def load_vessels() -> pd.DataFrame:
-    if not os.path.exists(DB_PATH):
-        return pd.DataFrame()
-    for _ in range(3):
-        try:
-            conn = duckdb.connect(DB_PATH, read_only=True)
-            df = conn.execute("""
-                SELECT mmsi, lat, lon, speed, timestamp
-                FROM (
-                    SELECT *,
-                        ROW_NUMBER() OVER (PARTITION BY mmsi ORDER BY timestamp DESC) AS rn
-                    FROM raw_vms
-                )
-                WHERE rn = 1
-            """).fetchdf()
-            conn.close()
-            # Fill optional AIS fields with defaults (schema may not have them yet)
-            df["heading"]      = df.get("heading",      511)
-            df["nav_status"]   = df.get("nav_status",     0)
-            df["is_fishing"]   = df.get("is_fishing",  False)
-            df["is_violation"] = df.get("is_violation", False)
-            return df
-        except Exception:
-            import time; time.sleep(0.3)
-    return pd.DataFrame()
-
-
-def _status(row: dict) -> str:
-    if row["is_violation"]:  return "IUU Suspect"
-    if row["is_fishing"] or row["nav_status"] == 7: return "Fishing"
-    if row["nav_status"] == 1: return "Anchored"
-    return "Underway"
-
-
-def _arrow_end(lat: float, lon: float, heading: int) -> list[float]:
-    if heading == 511:
-        return [lon, lat]
-    rad = math.radians(heading)
-    return [
-        lon + ARROW_LEN_DEG * math.sin(rad),
-        lat + ARROW_LEN_DEG * math.cos(rad),
-    ]
-
-
-# ── Load data ─────────────────────────────────────────────────────────────────
-df_raw     = load_vessels()
-eez_paths  = load_eez_paths()
-
-vessels    : list[dict] = []
-arrow_data : list[dict] = []
-
-if not df_raw.empty:
-    for _, row in df_raw.iterrows():
-        heading = int(row["heading"]) if pd.notna(row["heading"]) else 511
-        status  = _status({
-            "is_violation": bool(row.get("is_violation", False)),
-            "is_fishing":   bool(row.get("is_fishing",   False)),
-            "nav_status":   int(row.get("nav_status", 0)),
-        })
-        v = {
-            "mmsi":       int(row["mmsi"]),
-            "lat":        float(row["lat"]),
-            "lon":        float(row["lon"]),
-            "speed":      round(float(row["speed"]), 1),
-            "heading":    heading,
-            "nav_status": int(row.get("nav_status", 0)),
-            "is_fishing": bool(row.get("is_fishing", False)),
-            "is_violation": bool(row.get("is_violation", False)),
-            "timestamp":  str(row["timestamp"])[:19].replace("T", " "),
-            "status":     status,
-            "color":      STATUS_COLOR[status],
-        }
-        vessels.append(v)
-        arrow_data.append({
-            "src": [float(row["lon"]), float(row["lat"])],
-            "dst": _arrow_end(float(row["lat"]), float(row["lon"]), heading),
-        })
+# ── Deferred track load (từ nút "Hiện lộ trình") ─────────────────────────────
+if st.session_state.pop("_request_track", False) and _sel_mmsi:
+    _df_trail = queries.load_vessel_trail(_sel_mmsi, limit=300)
+    st.session_state["track_data"]  = _df_trail
+    st.session_state["layer_track"] = True
 
 # ── Sidebar ───────────────────────────────────────────────────────────────────
-with st.sidebar:
-    # ── Section 1 — Branding ─────────────────────────────────────────────────
-    st.markdown(
-        "<div style='font-size:17px;font-weight:500;color:#0d1117;letter-spacing:0.2px;'>"
-        "⚓&nbsp; Ocean Guard"
-        "</div>"
-        "<div style='font-size:11px;color:#9a9a9a;margin-top:3px;'>AIS Vessel Monitoring</div>",
-        unsafe_allow_html=True,
+render_sidebar(
+    fleet_summary,
+    vessels_all,
+    sel_vessel_data,
+    _db_status_cached,
+    _live_bundle["ok"],
+    alert_data,
+    zone_hexes,
+    all_boundary_data,
+)
+
+# ── Overlay lịch sử AIS 2024 (đọc state được set bởi sidebar) ────────────────
+historical_activity: list[dict] = []
+if st.session_state.get("layer_historical"):
+    _hist_start = st.session_state.get("hist_effective_start")
+    _hist_end   = st.session_state.get("hist_effective_end")
+    if _hist_start and _hist_end:
+        _hist_class       = st.session_state.get("hist_vessel_class", "All")
+        _hist_fishing     = bool(st.session_state.get("hist_fishing_only", True))
+        _hist_max_cells   = int(st.session_state.get("hist_max_cells", 8000))
+        historical_activity = load_historical_activity(
+            _hist_start, _hist_end, _hist_class, _hist_fishing, _hist_max_cells
+        )
+        top_vessels = load_historical_top_vessels(
+            _hist_start, _hist_end, _hist_class, _hist_fishing
+        )
+        if top_vessels:
+            with st.sidebar.expander("AIS 2024 — TÀU NỔI BẬT", expanded=False):
+                for item in top_vessels:
+                    vessel_class = item.get("vessel_class") or "unknown"
+                    st.markdown(
+                        f"<div class='og-violation-item'>"
+                        f"<span><b>{int(item['mmsi'])}</b></span>"
+                        f"<span>{html.escape(str(vessel_class))}</span>"
+                        f"<span>{float(item['fishing_hours'] or 0):,.0f}h</span>"
+                        f"</div>",
+                        unsafe_allow_html=True,
+                    )
+
+# ── Áp dụng bộ lọc trạng thái ────────────────────────────────────────────────
+_status_filter: list[str] = STATUS_FILTER_MAP.get(
+    st.session_state.get("status_filter", "Tất cả"), []
+)
+
+if _status_filter:
+    _filtered  = [
+        (v, a) for v, a in zip(vessels_all, arrow_data_all)
+        if v["status"] in _status_filter
+    ]
+    vessels    = [v for v, _ in _filtered]
+    arrow_data = [a for _, a in _filtered]
+else:
+    vessels    = vessels_all
+    arrow_data = arrow_data_all
+
+sel_vessel_on_map = (
+    sel_vessel_data
+    if sel_vessel_data and (
+        not _status_filter or sel_vessel_data["status"] in _status_filter
     )
-    st.markdown(
-        "<hr style='border:none;border-top:0.5px solid #e8e8e8;margin:14px 0;'/>",
-        unsafe_allow_html=True,
+    else None
+)
+
+# ── Dữ liệu trail của tàu được chọn ──────────────────────────────────────────
+trail_path:   list[dict] = []
+trail_points: list[dict] = []
+_track_df = st.session_state.get("track_data")
+if (
+    st.session_state.get("layer_track_and_events", True)
+    and st.session_state.get("layer_track")
+    and _track_df is not None
+    and not _track_df.empty
+):
+    trail_path, trail_points = layers.prepare_vessel_trail_data(_track_df)
+
+# ── Tính toán điểm map-source (timeline / AIS seed) ──────────────────────────
+_map_source        = st.session_state.get("map_source", MAP_SOURCE_LIVE_LATEST)
+_map_source_loaded = st.session_state.get("map_source_loaded", MAP_SOURCE_LIVE_LATEST)
+_ms_df_raw         = st.session_state.get("map_source_data")
+map_source_points: list[dict] = []
+map_source_path:   list[dict] = []
+
+if (
+    _map_source in ("Live timeline", "AIS 2024 seed")
+    and _map_source_loaded == _map_source
+    and _ms_df_raw is not None
+    and not _ms_df_raw.empty
+):
+    _ms_n   = len(_ms_df_raw)
+    _ms_idx = st.session_state.get("map_source_until_idx")
+    if _ms_idx is None or _ms_idx >= _ms_n:
+        _ms_idx = _ms_n - 1
+    _ms_until = str(_ms_df_raw.iloc[_ms_idx]["timestamp"])[:19]
+    _ms_src   = "ais_2024" if _map_source == "AIS 2024 seed" else "live"
+    map_source_points, map_source_path = layers.prepare_timeline_data(
+        _ms_df_raw, _ms_src, until_value=_ms_until
     )
 
-    # ── Section 2 — Layer toggles ─────────────────────────────────────────────
-    show_eez     = st.toggle("EEZ boundary",        value=True)
-    show_heading = st.toggle("Vessel heading",       value=True)
-    show_h3      = st.toggle("H3 fishing density",   value=False)
-    if show_h3:
-        st.markdown(
-            "<div style='font-size:10px;color:#aaaaaa;margin-top:-4px;margin-bottom:10px;"
-            "line-height:1.5;'>"
-            "H3 Resolution 9 · ~0.1 km²/cell · O(1) lookup"
-            "</div>",
-            unsafe_allow_html=True,
-        )
+# ── Zone alert points ─────────────────────────────────────────────────────────
+zone_event_points: list[dict] = []
+if st.session_state.get("layer_track_and_events", True):
+    _ze_records = load_live_zone_events(_bust)
+    if _ze_records:
+        zone_event_points = layers.prepare_zone_events_data(_ze_records)
 
-    st.markdown(
-        "<hr style='border:none;border-top:0.5px solid #e8e8e8;margin:14px 0;'/>",
-        unsafe_allow_html=True,
-    )
+# ── Build map layers ──────────────────────────────────────────────────────────
+map_layers: list = []
+_show_boundaries = st.session_state.get("layer_boundaries_and_zones", True)
 
-    # ── Section 3 — Vessel info panel ────────────────────────────────────────
-    sel_mmsi   = st.session_state.get("sel_mmsi")
-    sel_vessel = next((v for v in vessels if v["mmsi"] == sel_mmsi), None)
-
-    if sel_vessel:
-        sc = STATUS_HEX[sel_vessel["status"]]
-        st.markdown(
-            "<div style='font-size:10px;color:#9a9a9a;font-weight:400;"
-            "text-transform:uppercase;letter-spacing:0.5px;'>Vessel</div>"
-            f"<div style='font-size:16px;font-weight:500;color:#0d1117;margin:3px 0 12px;'>"
-            f"{sel_vessel['mmsi']}</div>",
-            unsafe_allow_html=True,
-        )
-
-        def _info_row(label: str, value: str) -> None:
-            st.markdown(
-                f"<div style='display:flex;justify-content:space-between;align-items:center;"
-                f"font-size:12px;padding:5px 0;border-bottom:0.5px solid #f2f2f2;'>"
-                f"<span style='color:#9a9a9a;'>{label}</span>"
-                f"<span style='color:#0d1117;font-weight:500;'>{value}</span>"
-                f"</div>",
-                unsafe_allow_html=True,
-            )
-
-        _info_row("Speed",      f"{sel_vessel['speed']} kn")
-        _info_row("Heading",    f"{sel_vessel['heading']}°" if sel_vessel["heading"] != 511 else "N/A")
-        _info_row("Last seen",  sel_vessel["timestamp"])
-        st.markdown(
-            f"<div style='margin-top:10px;'>"
-            f"<span style='background:{sc};color:#fff;font-size:11px;"
-            f"padding:3px 9px;border-radius:4px;font-weight:500;'>"
-            f"{sel_vessel['status']}"
-            f"</span></div>",
-            unsafe_allow_html=True,
-        )
-    else:
-        st.markdown(
-            "<div style='font-size:12px;color:#c0c0c0;'>Select a vessel on the map</div>",
-            unsafe_allow_html=True,
-        )
-
-# ── Map layers ────────────────────────────────────────────────────────────────
-layers: list = []
-
-# Layer 1 — Vessel dots (all)
-if vessels:
-    layers.append(pdk.Layer(
-        "ScatterplotLayer",
-        id="vessels",
-        data=vessels,
-        get_position="[lon, lat]",
+if _show_boundaries and zone_hexes:
+    map_layers.append(pdk.Layer(
+        "H3HexagonLayer",
+        id="maritime_zones",
+        data=zone_hexes,
+        get_hexagon="hex_id",
         get_fill_color="color",
-        get_radius=4000,
-        radius_min_pixels=4,
-        radius_max_pixels=6,
-        pickable=True,
-        stroked=False,
-        filled=True,
-        auto_highlight=False,
-    ))
-
-# Layer 1b — Selected vessel ring
-if sel_vessel:
-    layers.append(pdk.Layer(
-        "ScatterplotLayer",
-        id="vessel_ring",
-        data=[sel_vessel],
-        get_position="[lon, lat]",
-        get_fill_color=[255, 255, 255, 0],
-        get_line_color=[255, 255, 255, 180],
-        get_radius=6500,
-        radius_min_pixels=7,
-        radius_max_pixels=10,
-        pickable=False,
-        stroked=True,
-        filled=True,
+        extruded=False, filled=True, stroked=True,
+        get_line_color=[180, 180, 180, 40],
         line_width_min_pixels=1,
-    ))
-
-# Layer 2 — EEZ boundary
-if show_eez and eez_paths:
-    layers.append(pdk.Layer(
-        "PathLayer",
-        id="eez",
-        data=eez_paths,
-        get_path="path",
-        get_color=[250, 200, 60, 140],
-        get_width=1500,
-        width_min_pixels=1,
-        width_max_pixels=2,
-        pickable=False,
-        joint_rounded=True,
-        cap_rounded=True,
-    ))
-
-# Layer 3 — Heading arrows
-if show_heading and arrow_data:
-    layers.append(pdk.Layer(
-        "LineLayer",
-        id="headings",
-        data=arrow_data,
-        get_source_position="src",
-        get_target_position="dst",
-        get_color=[255, 255, 255, 100],
-        get_width=1,
-        width_min_pixels=1,
+        opacity=1.0,
         pickable=False,
     ))
 
-# Layer 4 — H3 fishing density
-if show_h3 and not df_raw.empty and "is_fishing" in df_raw.columns:
-    try:
-        import h3 as h3lib
-        fishing_rows = df_raw[df_raw["is_fishing"] == True]
-        if not fishing_rows.empty:
-            counts: dict[str, int] = {}
-            for _, r in fishing_rows.iterrows():
-                cell = h3lib.latlng_to_cell(float(r["lat"]), float(r["lon"]), 9)
-                counts[cell] = counts.get(cell, 0) + 1
-            max_cnt = max(counts.values())
-            h3_data = [
-                {
-                    "hex_id": cell,
-                    "color": [
-                        255,
-                        max(50, int(140 * (1 - cnt / max_cnt))),
-                        0,
-                        int(255 * 0.35),
-                    ],
-                }
-                for cell, cnt in counts.items()
-            ]
-            layers.append(pdk.Layer(
-                "H3HexagonLayer",
-                id="h3_density",
-                data=h3_data,
-                get_hexagon="hex_id",
-                get_fill_color="color",
-                extruded=False,
-                filled=True,
-                stroked=False,
-                opacity=0.35,
-                pickable=False,
-            ))
-    except Exception:
-        pass
+if _show_boundaries:
+    lyr = layers.build_restricted_zones_layer(config.RESTRICTED_ZONE_RECORDS)
+    if lyr:
+        map_layers.append(lyr)
+
+if historical_activity:
+    lyr = layers.build_historical_activity_layer(historical_activity)
+    if lyr:
+        map_layers.append(lyr)
+
+if _show_boundaries:
+    for bkey, blid in [
+        ("eez_200nm",        "eez_boundary"),
+        ("territorial_12nm", "territorial_boundary"),
+        ("contiguous_24nm",  "contiguous_boundary"),
+        ("internal_waters",  "internal_boundary"),
+    ]:
+        bpaths = all_boundary_data.get(bkey, [])
+        if bpaths:
+            blyr = layers.build_geo_line_layer(bpaths, blid)
+            if blyr:
+                map_layers.append(blyr)
+
+if zone_event_points:
+    ze_lyr = layers.build_zone_events_layer(zone_event_points)
+    if ze_lyr:
+        map_layers.append(ze_lyr)
+
+if (
+    _map_source == MAP_SOURCE_LIVE_LATEST
+    and st.session_state.get("layer_h3", True)
+    and not df_raw.empty
+):
+    lyr = layers.build_h3_density_layer(df_raw)
+    if lyr:
+        map_layers.append(lyr)
+
+_show_source_markers = st.session_state.get("layer_vessels", True)
+
+if _show_source_markers and map_source_path:
+    lyr = layers.build_timeline_path_layer(map_source_path)
+    if lyr:
+        map_layers.append(lyr)
+
+if _show_source_markers and map_source_points:
+    lyr = layers.build_timeline_points_layer(map_source_points)
+    if lyr:
+        map_layers.append(lyr)
+
+if trail_path:
+    lyr = layers.build_selected_trail_layer(trail_path)
+    if lyr:
+        map_layers.append(lyr)
+
+if trail_points:
+    lyr = layers.build_trail_points_layer(trail_points)
+    if lyr:
+        map_layers.append(lyr)
+
+if _map_source == MAP_SOURCE_LIVE_LATEST and _show_source_markers and vessels:
+    map_layers.append(layers.build_vessel_layer(vessels))
+
+if _map_source == MAP_SOURCE_LIVE_LATEST and sel_vessel_on_map:
+    map_layers.append(layers.build_selected_ring(sel_vessel_on_map))
+
+if _map_source == MAP_SOURCE_LIVE_LATEST and arrow_data:
+    map_layers.append(layers.build_heading_layer(arrow_data))
+
+# ── Resolve view state ────────────────────────────────────────────────────────
+_view_override = st.session_state.get("view_override")
+_locked_view   = bool(st.session_state.get("lock_view_state"))
+
+if _locked_view and st.session_state.get("_vs"):
+    view_lat, view_lon, view_zoom = st.session_state["_vs"]
+    view_zoom = clamp_map_zoom(view_zoom)
+elif not _locked_view and _view_override:
+    view_lat  = _view_override["lat"]
+    view_lon  = _view_override["lon"]
+    view_zoom = clamp_map_zoom(_view_override["zoom"])
+elif st.session_state.get("_vs"):
+    view_lat, view_lon, view_zoom = st.session_state["_vs"]
+    view_zoom = clamp_map_zoom(view_zoom)
+else:
+    _default  = REGIONS[DEFAULT_REGION_KEY]
+    view_lat, view_lon, view_zoom = _default["lat"], _default["lon"], _default["zoom"]
+    view_zoom = clamp_map_zoom(view_zoom)
+
+st.session_state["_vs"] = (view_lat, view_lon, view_zoom)
+
+# ── Thanh tìm kiếm nổi trên bản đồ ──────────────────────────────────────────
+render_map_search(vessels_all)
 
 # ── Deck ──────────────────────────────────────────────────────────────────────
 deck = pdk.Deck(
-    map_style="https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
+    map_style="https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+    views=[pdk.View(type="MapView", controller=map_controller_options(_locked_view))],
     initial_view_state=pdk.ViewState(
-        latitude=13.0,
-        longitude=110.5,
-        zoom=4.5,
+        latitude=view_lat,
+        longitude=view_lon,
+        zoom=view_zoom,
+        min_zoom=MAP_MIN_ZOOM,
+        max_zoom=14,
         pitch=0,
         bearing=0,
     ),
-    layers=layers,
-    tooltip=False,
+    layers=map_layers,
+    tooltip={
+        "html": (
+            "<div style='font-family:system-ui,sans-serif;font-size:12px;'>"
+            "<b style='font-size:13px;color:#0d1117;'>{tooltip_title}</b><br/>"
+            "{tooltip_line1}<br/>"
+            "{tooltip_line2}<br/>"
+            "<span style='color:#8a8f9e;font-size:10px;'>{tooltip_time}</span>"
+            "</div>"
+        ),
+        "style": {
+            "background":    "white",
+            "border":        "1px solid #e0e0e0",
+            "border-radius": "8px",
+            "padding":       "10px 12px",
+            "box-shadow":    "0 2px 8px rgba(0,0,0,0.10)",
+        },
+    },
 )
 
 chart = st.pydeck_chart(
     deck,
-    use_container_width=True,
-    height=800,
+    width="stretch",
     on_select="rerun",
     selection_mode="single-object",
 )
 
-# ── Handle vessel click → session state ───────────────────────────────────────
+# ── Xử lý click tàu trên bản đồ ──────────────────────────────────────────────
 sel_objects = chart.selection.objects if chart and chart.selection else {}
 hits = sel_objects.get("vessels", [])
 if hits:
-    st.session_state["sel_mmsi"] = hits[0].get("mmsi")
-elif not sel_mmsi:
-    st.session_state.pop("sel_mmsi", None)
+    clicked_mmsi = hits[0].get("mmsi")
+    if st.session_state.get("selected_mmsi") != clicked_mmsi:
+        st.session_state["selected_mmsi"] = clicked_mmsi
+        st.session_state["_request_disable_track"] = True
+        if not st.session_state.get("lock_view_state"):
+            st.session_state.pop("view_override", None)
+        st.rerun()
+
+# ── Panel chi tiết tàu được chọn ─────────────────────────────────────────────
+render_selected_vessel_overlay(sel_vessel_data)
