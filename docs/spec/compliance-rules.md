@@ -24,7 +24,7 @@ The processor should store two compliance flags:
 | `is_violation` | Vessel is fishing or suspected fishing and `h3_index in RESTRICTED_ZONES` |
 | `is_outside_zone` | `h3_index` is outside both water-mask cells and restricted-zone cells |
 
-Target H3 resolution for runtime restricted/water masks is 9 for better boundary precision. The active code and seed files may still be res-7 until migration. Processor config and generated seed JSON files must always use the same H3 resolution.
+H3 resolution for runtime restricted/water masks is **9** (~350 m precision). Migration from res-7 completed 2026-06-06. Processor config (`H3_RESOLUTION = 9`) and seed files (`*_res9.json`) are in sync. Dashboard map display coarsens to res-7 only for WebSocket rendering — detection always uses res-9.
 
 ## AIS Fishing Semantics
 
