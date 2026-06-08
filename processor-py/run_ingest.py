@@ -9,6 +9,7 @@
 #   cd processor-py && python run_ingest.py
 # =============================================================================
 
+import os
 import sys
 sys.stdout.reconfigure(encoding="utf-8")
 sys.stderr.reconfigure(encoding="utf-8")
@@ -21,12 +22,21 @@ def _setup_logging() -> None:
     log_dir = Path(__file__).parent.parent / "logs" / "processor"
     log_dir.mkdir(parents=True, exist_ok=True)
 
+    level_map = {
+        "DEBUG": logging.DEBUG,
+        "INFO": logging.INFO,
+        "WARNING": logging.WARNING,
+        "ERROR": logging.ERROR,
+    }
+    level_raw = os.environ.get("LOG_LEVEL", "INFO")
+    level = level_map.get(level_raw.upper(), logging.INFO)
+
     fmt = logging.Formatter(
         "%(asctime)s [%(levelname)s] %(name)s — %(message)s",
         datefmt="%Y-%m-%d %H:%M:%S",
     )
     root = logging.getLogger()
-    root.setLevel(logging.INFO)
+    root.setLevel(level)
 
     # Terminal
     stream_h = logging.StreamHandler(sys.stdout)
@@ -37,6 +47,13 @@ def _setup_logging() -> None:
     file_h = logging.FileHandler(log_dir / "processor.log", encoding="utf-8")
     file_h.setFormatter(fmt)
     root.addHandler(file_h)
+
+    logging.getLogger(__name__).log(
+        max(level, logging.INFO),
+        "Processor logging started: level=%s (LOG_LEVEL=%r)",
+        logging.getLevelName(level),
+        os.environ.get("LOG_LEVEL", "not set"),
+    )
 
 
 _setup_logging()
