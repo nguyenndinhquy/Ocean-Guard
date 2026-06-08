@@ -2,7 +2,7 @@
 
 > **Purpose:** Assign isolated tasks to Codex threads. Claude reads this when planning or reviewing.
 > For overall project completion status, see `context/STATE.md`.
-> Last updated: 2026-06-07
+> Last updated: 2026-06-08
 
 ---
 
@@ -52,6 +52,11 @@ Add tasks here that are small, isolated, and don't require core logic changes.
 | ~~`scripts/profile_queries.py` -- dashboard query latency profiler~~ | ~~`scripts/profile_queries.py` (new)~~ | Done 2026-06-08 |
 | ~~`dashboard/data_loaders.py` -- them `load_fleet_summary()`~~ | ~~`dashboard/data_loaders.py` (append 1 ham)~~ | Done 2026-06-08 |
 | ~~`processor-py/run_ingest.py` -- LOG_LEVEL env var~~ | ~~`processor-py/run_ingest.py` (edit)~~ | Done 2026-06-08 |
+| `dashboard/data_loaders.py` + `dashboard/sidebar.py` -- fix `load_fleet_summary()` dead code | `dashboard/data_loaders.py` (edit), `dashboard/sidebar.py` (edit) | **Claude task** (needs owner decision). `load_fleet_summary()` returns keys `total_vessels/active_5min/violations_today` but sidebar expects `total/active/fishing/violation` and never calls this function. Option A: align keys + wire in as daily KPI row. Option B: remove dead code. |
+| `processor-py/test_transformer.py` -- `_validate` stage unit tests | `processor-py/test_transformer.py` (new) | 5 tests: drop missing mmsi, drop out-of-range lat, drop bad timestamp, accept valid row, H3 resolution == 9. Use `VmsTransformer(restricted_zones=set(), water_cells=set())`. NOT covered by test_analytics.py. |
+| `scripts/run_demo_check.py` -- combined demo readiness check | `scripts/run_demo_check.py` (new) | Single command before demo. Import và gọi logic từ `check_prerequisites.py`, `validate_seeds.py`, `verify_duckdb.py`. Print `[1/3]...[2/3]...[3/3]` verdict. Exit 0=ready, 1=warning, 2=critical. |
+| `scripts/generate_thesis_numbers.py` -- performance report for thesis | `scripts/generate_thesis_numbers.py` (new) | Import `bench()` từ `benchmark_ingest.py` (batch 100/500/1k/5k). Import và time 4 queries từ `profile_queries.py` logic. Save `benchmarks/results/thesis_perf_YYYYMMDD.md` với 2 Markdown tables (throughput + query latency). Skip query section gracefully nếu DB không có. |
+| `docs/implementation/` -- update processor-py + dashboard state docs | `docs/implementation/processor-py-state.md` (edit), `docs/implementation/dashboard-state.md` (edit) | Add LOG_LEVEL section to processor-py-state.md. Add `load_fleet_summary()` note (dead code, pending Task 1) to dashboard-state.md. Update "Last updated" dates. |
 
 ---
 
