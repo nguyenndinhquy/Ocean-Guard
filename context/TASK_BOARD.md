@@ -2,7 +2,7 @@
 
 > **Purpose:** Assign isolated tasks to Codex threads. Claude reads this when planning or reviewing.
 > For overall project completion status, see `context/STATE.md`.
-> Last updated: 2026-06-08
+> Last updated: 2026-06-08 (session-h)
 
 ---
 
@@ -56,7 +56,8 @@ Add tasks here that are small, isolated, and don't require core logic changes.
 | ~~`processor-py/test_transformer.py` -- `_validate` stage unit tests~~ | ~~`processor-py/test_transformer.py` (new)~~ | Done 2026-06-08 — 5 tests cover Type 5 drop, required-field drop, out-of-range lat drop, bad timestamp drop, and H3 resolution 9. |
 | ~~`scripts/run_demo_check.py` -- combined demo readiness check~~ | ~~`scripts/run_demo_check.py` (new)~~ | Done 2026-06-08 — subprocess checks prerequisites/seeds, inline DuckDB row check, prints `[1/3]...[2/3]...[3/3]`, exit 0/1/2. |
 | `scripts/generate_thesis_numbers.py` -- performance report for thesis | `scripts/generate_thesis_numbers.py` (new) | Import `bench()` từ `benchmark_ingest.py` (batch 100/500/1k/5k). Import và time 4 queries từ `profile_queries.py` logic. Save `benchmarks/results/thesis_perf_YYYYMMDD.md` với 2 Markdown tables (throughput + query latency). Skip query section gracefully nếu DB không có. |
-| `docs/implementation/` -- update processor-py + dashboard state docs | `docs/implementation/processor-py-state.md` (edit), `docs/implementation/dashboard-state.md` (edit) | Add LOG_LEVEL section to processor-py-state.md. Add `load_fleet_summary()` note (dead code, pending Task 1) to dashboard-state.md. Update "Last updated" dates. |
+| `docs/implementation/processor-py-state.md` -- add LOG_LEVEL section | `docs/implementation/processor-py-state.md` (edit) | Add LOG_LEVEL env var section (DEBUG/INFO/WARNING/ERROR, default INFO, set in `run_ingest.py`). Update "Last updated" date. (`dashboard-state.md` đã được Claude cập nhật 2026-06-08.) |
+| `scripts/test_formatters.py` -- extend với VN vessel reg tests | `scripts/test_formatters.py` (edit) | Thêm ≥3 test cases cho: `mmsi_to_vessel_reg()` (kiểm tra format `XX-NNNNN-TS`, tính deterministic, edge case mmsi=0), `vessel_display_name()` (ưu tiên vessel_name, fallback biển số), `fmt_alert_mmsi()` (None → "N/A", valid int → biển số). Chạy `python -m unittest scripts/test_formatters.py -v` phải pass. |
 
 ---
 
