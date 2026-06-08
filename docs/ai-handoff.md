@@ -39,6 +39,35 @@
 
 <!-- Codex: append your entry here after each thread -->
 
+## 2026-06-08 — Thread 019ea17d-903c-7593-be66-8e3c71db7d48: Dashboard query latency profiler
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Added `scripts/profile_queries.py`, a read-only dashboard query profiler that patches `dashboard/config.DB_PATH` before importing `queries.py`, runs four live query paths, and reports average/max latency plus row counts.
+
+### Files changed
+- `scripts/profile_queries.py` — new profiler CLI script
+- `context/TASK_BOARD.md` — claimed, closed, moved to Completed Threads, and cleared Active Threads
+- `docs/ai-handoff.md` — this entry
+
+### Files NOT touched (intentionally)
+Core files were not edited. `dashboard/queries.py` and `dashboard/config.py` were read only. `LIVE_DEMO_GUIDE.md` was left untouched.
+
+### How to test
+```bash
+python scripts/profile_queries.py
+python scripts/profile_queries.py --runs 10
+python scripts/profile_queries.py --db nonexistent.db
+```
+
+### Known risks / edge cases
+Task board names differ from source names. The profiler maps them to current functions: `load_live_dashboard_bundle(30)`, `load_active_violations()`, `load_violation_history(limit=75)`, and `load_live_zone_events(limit=20, minutes=10)`. Missing DB returns exit code 1.
+
+### Needs Claude deep review?
+[ ] Yes  [x] No, safe to merge as-is
+
 ## 2026-06-08 — Thread 019ea17d-903c-7593-be66-8e3c71db7d48: Transformer throughput benchmark
 
 ### Status
