@@ -42,7 +42,7 @@ Add tasks here that are small, isolated, and don't require core logic changes.
 | ~~Dashboard query snapshot test~~ | ~~`scripts/test_dashboard_queries.py` (new)~~ | Done 2026-06-07 |
 | ~~Add `verify_duckdb.py` step to DEMO_RUNBOOK~~ | ~~`DEMO_RUNBOOK.md`~~ | Done 2026-06-07 |
 | ~~`processor-py/test_storage.py` -- DuckDBWriter unit tests~~ | ~~`processor-py/test_storage.py` (new)~~ | Done 2026-06-07 |
-| `scripts/test_formatters.py` -- dashboard formatter tests | `scripts/test_formatters.py` (new) | Test `dashboard/formatters.py`: format_speed, format_risk_badge, format_vessel_flag, format_timestamp. Import truc tiep, khong can Streamlit chay |
+| ~~`scripts/test_formatters.py` -- dashboard formatter tests~~ | ~~`scripts/test_formatters.py` (new)~~ | Done 2026-06-08 |
 | `processor-py/test_trip.py` -- trip assignment unit tests | `processor-py/test_trip.py` (new) | Test VmsTransformer trip logic: (a) MMSI lan dau -> trip_id dang `{mmsi}_{unix_ts}`; (b) records trong 4h -> cung trip_id; (c) gap >= 4h -> trip_id moi; (d) timestamp=None -> trip_id rong |
 | `sim-rust` -- water_mask unit tests | `sim-rust/src/water_mask.rs` (append `#[cfg(test)]` block) | 3 tests: load_water_mask non-empty khi file ton tai; cell biet trong mask -> true; cell ngoai mask -> false. `cargo test water_mask` |
 | `scripts/check_prerequisites.py` -- pre-demo checklist | `scripts/check_prerequisites.py` (new) | In pass/fail cho: Python>=3.10, pip packages (polars duckdb h3 streamlit pydeck geopandas), seed files `data/seeds/`, geo files `data/geo/`, port 5000 available. Exit code 1 neu bat ky item fail |
@@ -113,6 +113,7 @@ Owner
 
 | Date | Thread | Task | Result |
 | ---- | ------ | ---- | ------ |
+| 2026-06-08 | 019ea17d (Codex) | `scripts/test_formatters.py` -- dashboard formatter tests | 4 tests for existing formatter functions; 4/4 pass |
 | 2026-06-07 | 019ea17d (Codex) | `processor-py/test_storage.py` -- DuckDBWriter unit tests | 3 tests: schema init, migration data-safe, write_batch; 3/3 pass |
 | 2026-06-07 | codex/verify-duckdb-runbook | Add verify_duckdb.py step to DEMO_RUNBOOK | Documented in Quick Reference + Expected Outputs; spot-check passed |
 | 2026-06-07 | codex/reset-db-worker | test_ingestor.py + test_dashboard_queries.py | 5 ingestor tests + 3 query snapshot tests; all pass |

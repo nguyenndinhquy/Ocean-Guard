@@ -39,6 +39,33 @@
 
 <!-- Codex: append your entry here after each thread -->
 
+## 2026-06-08 — Thread 019ea17d-903c-7593-be66-8e3c71db7d48: Dashboard formatter tests
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Added standalone tests for the existing dashboard formatter helpers covering alert speed formatting, risk badge class mapping, vessel identifier formatting, and timestamp formatting/parsing.
+
+### Files changed
+- `scripts/test_formatters.py` — new unittest script importing `dashboard/formatters.py` read-only
+- `context/TASK_BOARD.md` — claimed and closed this Codex task
+- `docs/ai-handoff.md` — this entry
+
+### Files NOT touched (intentionally)
+Core files were not edited. `dashboard/formatters.py` was read only. `LIVE_DEMO_GUIDE.md` was left untouched.
+
+### How to test
+```bash
+python scripts/test_formatters.py
+```
+
+### Known risks / edge cases
+Task spec named `format_speed`, `format_risk_badge`, `format_vessel_flag`, and `format_timestamp`, but those exact functions do not exist in `dashboard/formatters.py`. Tests target the current equivalents: `fmt_alert_speed`, `risk_badge_class`, `fmt_alert_mmsi`, `fmt_alert_time`, and `parse_timestamp`.
+
+### Needs Claude deep review?
+[ ] Yes  [x] No, safe to merge as-is
+
 ## 2026-06-07 — Thread 019ea17d-903c-7593-be66-8e3c71db7d48: DuckDBWriter unit tests
 
 ### Status
