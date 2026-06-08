@@ -24,7 +24,7 @@
 
 | Thread | Task | Allowed files | Do NOT touch | Status |
 | ------ | ---- | ------------- | ------------ | ------ |
-| -- | _(no active threads)_ | -- | -- | -- |
+| 019ea17d-903c-7593-be66-8e3c71db7d48 | `processor-py/run_ingest.py` -- LOG_LEVEL env var | `processor-py/run_ingest.py` (edit) | Core files; `config.py`; `ingestor.py`; `transformer.py`; `LIVE_DEMO_GUIDE.md` | [~] |
 
 > **Max recommended parallel threads: 3-4.**
 > Never assign two threads to the same file.
