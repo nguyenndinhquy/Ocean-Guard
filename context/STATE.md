@@ -1,7 +1,7 @@
 # Ocean Guard — Project State & Task List
 
 > **Primary LLM context file.** Read this first every session.
-> Last updated: 2026-06-06 (session-f)
+> Last updated: 2026-06-08 (session-g — benchmarks)
 
 > **Remaining plan last updated: 2026-06-06** — see "Remaining Work Plan" section below.
 
@@ -148,6 +148,17 @@ Start order: processor → simulator → dashboard.
   - Log total messages sent every 60 successful writes and reconnect count using existing `log` + `fern`
   - Files: `sim-rust/src/simulator.rs`
   - Verified 2026-06-06: counters added to all four vessel loops; Rust validation passes; temporary TCP sink spot-check produced `MMSI=574000099 metrics: sent=60 msgs total, reconnects=0` in `sim.log`.
+
+- `[x]` **Performance benchmark scripts** (`benchmarks/`)
+  - 5 scripts đo: Throughput, E2E Latency, CPU/RAM, Reconnect Time, Logic Conformance
+  - `bench_conformance.py` verified: 140/140 test cases = 100% match
+  - `bench_latency.py`: dùng `datediff('millisecond', timestamp, ingest_time)` — cần processor đang chạy
+  - `bench_throughput.py` + `bench_reconnect.py`: tự spawn/kill sim-rust binary
+  - `bench_resources.py`: dùng psutil — cần `pip install psutil`
+  - `run_all_benchmarks.py`: master script, in bảng Markdown + CSV vào `benchmarks/results/`
+  - Chạy offline (conformance + throughput + reconnect): `python benchmarks/run_all_benchmarks.py`
+  - Chạy đầy đủ (cần processor + sim đang chạy): `python benchmarks/run_all_benchmarks.py --with-live`
+  - Done 2026-06-08
 
 ### Deferred — Do not reopen without explicit owner decision
 
