@@ -287,9 +287,39 @@ iframe[title="pydeck"] {
     padding: 4px 0; border-bottom: 1px solid #eeeff1; font-size: 11px;
 }
 .og-violation-item:last-child { border-bottom: none; }
-[data-testid="stToggle"] label p {
-    font-size: 13px !important; font-weight: 600 !important; color: #374151 !important;
+[data-testid="stToggle"] label p,
+[data-testid="stToggle"] label span,
+[data-testid="stToggle"] [data-testid="stWidgetLabel"] * {
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    color: #374151 !important;
 }
+
+/* Đảm bảo khung toggle switch (nút bật/tắt) hiển thị rõ trên nền sáng */
+[data-testid="stToggle"] [data-baseweb="checkbox"] {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+}
+
+/* Định dạng thanh trượt (track) khi chưa bật */
+[data-testid="stToggle"] [data-baseweb="checkbox"] input + span {
+    background-color: #cbd5e1 !important;
+    border: 1px solid #94a3b8 !important;
+}
+
+/* Định dạng thanh trượt (track) khi đã bật */
+[data-testid="stToggle"] [data-baseweb="checkbox"] input:checked + span {
+    background-color: #2f6fcb !important;
+    border-color: #2c5aa0 !important;
+}
+
+/* Định dạng nút tròn (thumb) */
+[data-testid="stToggle"] [data-baseweb="checkbox"] span > span {
+    background-color: #ffffff !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2) !important;
+}
+
 
 /* ── Floating Map Search Overlay ─────────────────────────────────────────── */
 /* Float the container at the top center of the map */
@@ -331,11 +361,57 @@ div[class*="st-key-map_search_overlay"] div[data-baseweb="select"] > div {
     transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
 }
 
-/* Fix: text color inside search overlay selectboxes */
-div[class*="st-key-map_search_overlay"] div[data-baseweb="select"] span,
-div[class*="st-key-map_search_overlay"] div[data-baseweb="select"] input,
-div[class*="st-key-map_search_overlay"] div[data-baseweb="select"] [data-testid="stSelectboxVirtualDropdown"] {
+/* Fix: Force dark text color inside the map search overlay (labels, selectbox text, input, icons) */
+div[class*="st-key-map_search_overlay"] div[data-baseweb="select"] * {
     color: #111827 !important;
+    fill: #111827 !important;
+}
+
+/* Style the lock viewport toggle switch text explicitly to be dark slate */
+div[class*="st-key-lock_view_state"] label,
+div[class*="st-key-lock_view_state"] label *,
+div[class*="st-key-lock_view_state"] p,
+div[class*="st-key-lock_view_state"] span,
+div[class*="st-key-map_search_overlay"] [data-testid="stToggle"] *,
+div[class*="st-key-map_search_overlay"] [data-testid="stCheckbox"] * {
+    color: #111827 !important;
+}
+
+/* Style selectbox dropdown popover / virtual list to have white background and dark text */
+[data-testid="stSelectboxVirtualDropdown"],
+div[data-baseweb="popover"] {
+    background-color: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08) !important;
+}
+
+/* Force light background on listbox and options */
+[data-testid="stSelectboxVirtualDropdown"] ul,
+[data-testid="stSelectboxVirtualDropdown"] li,
+div[data-baseweb="popover"] ul,
+div[data-baseweb="popover"] li {
+    background-color: #ffffff !important;
+}
+
+/* Force dark text color on options and their children */
+[data-testid="stSelectboxVirtualDropdown"] li *,
+div[data-baseweb="popover"] li * {
+    color: #111827 !important;
+}
+
+/* Hover/active option item styling */
+[data-testid="stSelectboxVirtualDropdown"] li:hover,
+[data-testid="stSelectboxVirtualDropdown"] li[aria-selected="true"],
+div[data-baseweb="popover"] li:hover,
+div[data-baseweb="popover"] li[aria-selected="true"] {
+    background-color: #f1f5f9 !important;
+}
+
+[data-testid="stSelectboxVirtualDropdown"] li:hover *,
+[data-testid="stSelectboxVirtualDropdown"] li[aria-selected="true"] *,
+div[data-baseweb="popover"] li:hover *,
+div[data-baseweb="popover"] li[aria-selected="true"] * {
+    color: #0f172a !important;
 }
 
 /* ── Timeline Overlay (bottom center of map) ────────────────────────────── */
@@ -580,39 +656,219 @@ div[class*="st-key-selected_vessel_overlay"]::-webkit-scrollbar-thumb:hover {
     background: #94a3b8;
 }
 
-/* Custom styles for colorful alert items */
+/* ── Alert bell button ───────────────────────────────────────────────────── */
+div[class*="st-key-alert_bell_wrap"] button[data-testid="stPopoverButton"],
+div[class*="st-key-alert_bell_wrap"] button[data-testid="stPopoverButton"] * {
+    color: #ffffff !important;
+    fill: #ffffff !important;
+}
+div[class*="st-key-alert_bell_wrap"] button[data-testid="stPopoverButton"] {
+    background: #1e3a5f !important;
+    border-color: #1a3354 !important;
+    font-weight: 700 !important;
+}
+div[class*="st-key-alert_bell_wrap"] button[data-testid="stPopoverButton"]:hover {
+    background: #16325a !important;
+}
+div[class*="st-key-alert_bell_wrap"]:has(.og-bell-active) button[data-testid="stPopoverButton"] {
+    background: #b45309 !important;
+    border-color: #92400e !important;
+    animation: bell-pulse 2s ease-in-out infinite;
+}
+@keyframes bell-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(180, 83, 9, 0.4); }
+    50%       { box-shadow: 0 0 0 6px rgba(180, 83, 9, 0); }
+}
+
+/* ── Popover body light theme enforcement ────────────────────────────────── */
+[data-testid="stPopoverBody"] {
+    background-color: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 12px !important;
+    box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.1), 0 8px 10px -6px rgba(15, 23, 42, 0.1) !important;
+}
+
+/* Force light background and remove dark container borders inside the popover */
+[data-testid="stPopoverBody"] [data-testid="stVerticalBlock"],
+[data-testid="stPopoverBody"] [data-testid="stVerticalBlock"] > div,
+[data-testid="stPopoverBody"] [data-testid="column"],
+[data-testid="stPopoverBody"] [data-testid="element-container"],
+[data-testid="stPopoverBody"] .stMarkdown {
+    background-color: transparent !important;
+    background: transparent !important;
+    border: none !important;
+}
+
+/* Enforce dark text color for standard Streamlit markdown elements inside popover */
+[data-testid="stPopoverBody"] [data-testid="stMarkdownContainer"] p,
+[data-testid="stPopoverBody"] [data-testid="stMarkdownContainer"] span,
+[data-testid="stPopoverBody"] [data-testid="stCaptionContainer"] p,
+[data-testid="stPopoverBody"] span,
+[data-testid="stPopoverBody"] label {
+    color: #374151 !important;
+}
+
+/* Force dark text color for custom plain divs (e.g. check status text) inside popover */
+[data-testid="stPopoverBody"] [data-testid="stMarkdownContainer"] div:not([class^="og-"]):not([class*=" og-"]) {
+    color: #374151 !important;
+}
+
+/* Style expanders inside the popover body to match light sidebar expanders */
+[data-testid="stPopoverBody"] [data-testid="stExpander"] {
+    border: 1px solid #dde5f0 !important;
+    border-radius: 10px !important;
+    margin-bottom: 10px !important;
+    background: #ffffff !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03) !important;
+}
+[data-testid="stPopoverBody"] [data-testid="stExpander"] details {
+    background: #ffffff !important;
+    border-radius: 10px !important;
+}
+[data-testid="stPopoverBody"] details summary {
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    color: #111827 !important;
+    background: #ffffff !important;
+    padding: 11px 12px !important;
+    letter-spacing: 0.2px !important;
+}
+[data-testid="stPopoverBody"] details summary *,
+[data-testid="stPopoverBody"] details summary svg {
+    color: #111827 !important;
+    fill: #111827 !important;
+    opacity: 1 !important;
+}
+[data-testid="stPopoverBody"] details summary:hover {
+    background: #f4f7fc !important;
+    border-radius: 9px !important;
+}
+[data-testid="stPopoverBody"] details > div > div {
+    padding: 10px 12px 12px !important;
+    background: #ffffff !important;
+}
+
+/* ── Alert notification cards (full) ────────────────────────────────────── */
+.og-alert-card {
+    border-radius: 10px;
+    padding: 8px 12px;
+    margin-bottom: 8px;
+}
+.og-alert-card-title {
+    font-size: 12px;
+    font-weight: 700;
+    margin-bottom: 3px;
+    line-height: 1.3;
+}
+.og-alert-card-vessel {
+    font-size: 11px;
+    font-weight: 600;
+    margin-bottom: 2px;
+}
+.og-alert-card-desc {
+    font-size: 11px;
+    margin-bottom: 3px;
+    line-height: 1.35;
+    color: #374151 !important; /* Force visible dark text for description */
+}
+.og-alert-card-time { 
+    font-size: 10px;
+    opacity: 0.75 !important;
+}
+
+/* Force specific alert card element colors inside the popover body */
+[data-testid="stPopoverBody"] .og-alert-card.og-alert-item-red {
+    background-color: #fef2f2 !important;
+    border: 1px solid #fecaca !important;
+    color: #7f1d1d !important;
+}
+[data-testid="stPopoverBody"] .og-alert-card.og-alert-item-red * {
+    color: #7f1d1d !important;
+}
+[data-testid="stPopoverBody"] .og-alert-card.og-alert-item-red .og-alert-card-title {
+    color: #b91c1c !important;
+}
+[data-testid="stPopoverBody"] .og-alert-card.og-alert-item-red .og-alert-card-vessel {
+    color: #991b1b !important;
+}
+
+[data-testid="stPopoverBody"] .og-alert-card.og-alert-item-orange {
+    background-color: #fff7ed !important;
+    border: 1px solid #fed7aa !important;
+    color: #7c2d12 !important;
+}
+[data-testid="stPopoverBody"] .og-alert-card.og-alert-item-orange * {
+    color: #7c2d12 !important;
+}
+[data-testid="stPopoverBody"] .og-alert-card.og-alert-item-orange .og-alert-card-title {
+    color: #ea580c !important;
+}
+[data-testid="stPopoverBody"] .og-alert-card.og-alert-item-orange .og-alert-card-vessel {
+    color: #c2410c !important;
+}
+
+.og-alert-card.og-alert-item-red {
+    color: #7f1d1d !important;
+}
+.og-alert-card.og-alert-item-red .og-alert-card-vessel {
+    color: #b91c1c !important;
+}
+.og-alert-card.og-alert-item-red .og-alert-card-time {
+    color: #991b1b !important;
+}
+
+.og-alert-card.og-alert-item-orange {
+    color: #7c2d12 !important;
+}
+.og-alert-card.og-alert-item-orange .og-alert-card-vessel {
+    color: #ea580c !important;
+}
+.og-alert-card.og-alert-item-orange .og-alert-card-time {
+    color: #c2410c !important;
+}
+
+/* ── Alert items (compact / history list) ───────────────────────────────── */
 .og-alert-item {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 6px 10px;
+    padding: 5px 10px;
     border-radius: 8px;
-    margin-bottom: 6px;
+    margin-bottom: 5px;
     font-size: 11px;
     font-weight: 500;
 }
-.og-alert-item-red {
+.og-alert-item-red,
+.og-alert-card.og-alert-item-red {
     background: #fef2f2 !important;
-    border: 1px solid #fee2e2 !important;
+    border: 1px solid #fecaca !important;
     color: #991b1b !important;
 }
-.og-alert-item-red span b {
-    color: #b91c1c !important;
-}
-.og-alert-item-orange {
+.og-alert-item-red span b,
+.og-alert-card.og-alert-item-red .og-alert-card-title { color: #b91c1c !important; }
+.og-alert-item-orange,
+.og-alert-card.og-alert-item-orange {
     background: #fff7ed !important;
-    border: 1px solid #ffedd5 !important;
+    border: 1px solid #fed7aa !important;
     color: #c2410c !important;
 }
-.og-alert-item-orange span b {
-    color: #ea580c !important;
-}
+.og-alert-item-orange span b,
+.og-alert-card.og-alert-item-orange .og-alert-card-title { color: #ea580c !important; }
 .og-alert-item-purple {
     background: #faf5ff !important;
-    border: 1px solid #f3e8ff !important;
+    border: 1px solid #e9d5ff !important;
     color: #6b21a8 !important;
 }
-.og-alert-item-purple span b {
-    color: #7e22ce !important;
+.og-alert-item-purple span b { color: #7e22ce !important; }
+
+/* ── Map layer legend: 12px consistent ──────────────────────────────────── */
+section[data-testid="stSidebar"] .og-zone-legend {
+    font-size: 12px !important;
+    color: #374151 !important;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 2px 0;
+    line-height: 1.4;
 }
 

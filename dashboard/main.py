@@ -264,7 +264,9 @@ if _show_boundaries and zone_hexes:
         get_line_color=[180, 180, 180, 40],
         line_width_min_pixels=1,
         opacity=1.0,
-        pickable=False,
+        pickable=True,
+        auto_highlight=True,
+        highlight_color=[200, 220, 255, 60],
     ))
 
 if _show_boundaries:
@@ -295,14 +297,16 @@ if zone_event_points:
     if ze_lyr:
         map_layers.append(ze_lyr)
 
-if (
-    _map_source == MAP_SOURCE_LIVE_LATEST
-    and st.session_state.get("layer_h3", True)
-    and not df_raw.empty
-):
-    lyr = layers.build_h3_density_layer(df_raw)
-    if lyr:
-        map_layers.append(lyr)
+if st.session_state.get("layer_h3", False):
+    if _map_source == MAP_SOURCE_LIVE_LATEST and not df_raw.empty:
+        lyr = layers.build_h3_density_layer(df_raw)
+        if lyr:
+            map_layers.append(lyr)
+    elif _ms_df_raw is not None and not _ms_df_raw.empty:
+        # Timeline / AIS seed mode — density from loaded source data
+        lyr = layers.build_h3_density_layer(_ms_df_raw)
+        if lyr:
+            map_layers.append(lyr)
 
 _show_source_markers = st.session_state.get("layer_vessels", True)
 

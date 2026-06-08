@@ -113,6 +113,17 @@ MAP_SOURCE_LABEL_VI: dict[str, str] = {
     "AIS 2024 seed": "AIS 2024",
 }
 
+# ── Nhãn loại tàu tiếng Việt (dùng format_func trong selectbox) ───────────────
+VESSEL_CLASS_LABEL_VI: dict[str, str] = {
+    "All":                 "Tất cả",
+    "dredge_fishing":      "Đánh bắt cào",
+    "drifting_longlines":  "Nghề câu giăng",
+    "fishing":             "Đánh bắt cá",
+    "fixed_gear":          "Ngư cụ cố định",
+    "other_purse_seines":  "Lưới vây",
+    "pole_and_line":       "Câu cần",
+}   
+
 # ── Màu HEX cho sidebar ───────────────────────────────────────────────────────
 STATUS_HEX: dict[str, str] = {
     "Underway":     "#3789DD",

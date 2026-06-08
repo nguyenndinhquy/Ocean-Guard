@@ -34,6 +34,19 @@ def load_all_boundary_layers() -> dict[str, list[dict]]:
     return build_geo_boundary_layers()
 
 
+_ZONE_VI_NAME: dict[str, str] = {
+    "eez":                       "Vùng đặc quyền kinh tế (EEZ · 200 hải lý)",
+    "exclusive economic zone":   "Vùng đặc quyền kinh tế (EEZ · 200 hải lý)",
+    "territorial sea":           "Lãnh hải (12 hải lý)",
+    "territorial":               "Lãnh hải (12 hải lý)",
+    "contiguous zone":           "Vùng tiếp giáp (24 hải lý)",
+    "contiguous":                "Vùng tiếp giáp (24 hải lý)",
+    "internal waters":           "Nội thủy",
+    "internal":                  "Nội thủy",
+    "high seas":                 "Biển quốc tế",
+}
+
+
 @st.cache_data(show_spinner=False)
 def load_maritime_zone_hexes(cache_v: str = "unclos-v2-sea-only") -> list[dict]:
     """Vùng biển UNCLOS phân loại theo H3 hex. cache_v force re-compute khi zones.py đổi."""
@@ -41,7 +54,12 @@ def load_maritime_zone_hexes(cache_v: str = "unclos-v2-sea-only") -> list[dict]:
     required = {"hex_id", "zone_name", "zone_type", "color"}
     if df is None or df.empty or not required.issubset(df.columns):
         return []
-    return df[["hex_id", "zone_name", "zone_type", "color"]].to_dict("records")
+    df = df[["hex_id", "zone_name", "zone_type", "color"]].copy()
+    df["tooltip_title"] = df["zone_type"].str.lower().map(_ZONE_VI_NAME).fillna(df["zone_name"])
+    df["tooltip_line1"] = "Vùng biển Việt Nam theo UNCLOS"
+    df["tooltip_line2"] = ""
+    df["tooltip_time"]  = ""
+    return df.to_dict("records")
 
 
 # ── Dữ liệu lịch sử AIS 2024 ─────────────────────────────────────────────────

@@ -78,26 +78,52 @@ def _render_fleet_overview(fleet_summary: dict, bundle_ok: bool, db_status: dict
             st.warning("Hệ thống không nhận được dữ liệu tàu", icon="⚠️")
 
 
-_ALERT_TYPE_LABEL: dict[str, str] = {
-    "violation":    "Vi phạm IUU",
-    "outside_zone": "Ngoài vùng EEZ",
-    "both":         "Vi phạm + Ngoài EEZ",
+_ALERT_TITLE: dict[str, str] = {
+    "violation":    "Đánh bắt trái phép trong vùng cấm",
+    "outside_zone": "Tàu ra ngoài vùng khai thác hợp lệ",
+    "both":         "Vi phạm IUU kết hợp vượt ranh giới EEZ",
+}
+_ALERT_DESC: dict[str, str] = {
+    "violation":    "Tàu đang hoạt động khai thác bên trong vùng biển bị kiểm soát (IUU).",
+    "outside_zone": "Tàu đã di chuyển ra ngoài ranh giới vùng đặc quyền kinh tế (EEZ).",
+    "both":         "Tàu vừa vi phạm vùng cấm khai thác, vừa vượt qua ranh giới EEZ.",
+}
+_ALERT_COLOR_CLASS: dict[str, str] = {
+    "violation":    "og-alert-item-red",
+    "outside_zone": "og-alert-item-orange",
+    "both":         "og-alert-item-red",
 }
 
 
-def _render_alert_row_clean(row: dict) -> None:
-    """Một dòng cảnh báo gọn: biển số · loại · tốc độ · thời gian."""
+def _render_alert_card(row: dict, compact: bool = False) -> None:
+    """Card thông báo vi phạm với tiêu đề + mô tả bằng tiếng Việt."""
+    atype  = row.get("alert_type", "violation")
     reg    = fmt_alert_mmsi(row.get("mmsi"))
-    label  = _ALERT_TYPE_LABEL.get(row.get("alert_type", "violation"), "Vi phạm")
+    title  = _ALERT_TITLE.get(atype, "Vi phạm phát hiện")
+    desc   = _ALERT_DESC.get(atype, "")
     speed  = fmt_alert_speed(row.get("speed"))
     ts     = fmt_alert_time(row.get("timestamp"))
-    st.markdown(
-        f"<div class='og-alert-item og-alert-item-red'>"
-        f"<span><b>{_html.escape(reg)}</b> · {_html.escape(label)}</span>"
-        f"<span style='font-size:10px;opacity:0.8;'>{_html.escape(ts)} · {_html.escape(speed)}</span>"
-        f"</div>",
-        unsafe_allow_html=True,
-    )
+    cls    = _ALERT_COLOR_CLASS.get(atype, "og-alert-item-red")
+    if compact:
+        st.markdown(
+            f"<div class='og-alert-item {cls}' style='padding:3px 8px;'>"
+            f"<span style='font-size:11px;'><b>{_html.escape(reg)}</b>"
+            f" <span style='opacity:0.75;'>· {_html.escape(title)}</span></span>"
+            f"<span style='font-size:10px;opacity:0.7;'>{_html.escape(ts)}</span>"
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+    else:
+        st.markdown(
+            f"<div class='og-alert-card {cls}'>"
+            f"<div class='og-alert-card-title'>{_html.escape(title)}</div>"
+            f"<div class='og-alert-card-vessel'>🚢 {_html.escape(reg)}"
+            f"  ·  {_html.escape(speed)}</div>"
+            f"<div class='og-alert-card-desc'>{_html.escape(desc)}</div>"
+            f"<div class='og-alert-card-time'>{_html.escape(ts)}</div>"
+            f"</div>",
+            unsafe_allow_html=True,
+        )
 
 
 def _render_alerts(alert_data: dict[str, list[dict]]) -> None:
@@ -106,74 +132,57 @@ def _render_alerts(alert_data: dict[str, list[dict]]) -> None:
     n_recent = len(recent)
 
     # ── Bell notification button → popover ───────────────────────────────────
-    badge = f"🔔  {n_recent} vi phạm mới" if n_recent > 0 else "🔔  Không có cảnh báo mới"
-    with st.popover(badge, use_container_width=True):
-        if recent:
-            st.markdown("**Vi phạm trong 3 phút qua**")
-            for row in recent:
-                _render_alert_row_clean(row)
-        else:
-            st.caption("Không có vi phạm mới trong 3 phút qua")
+    if n_recent > 0:
+        badge = f"🔔  {n_recent} vi phạm mới"
+        bell_cls = "og-bell-active"
+    else:
+        badge = "🔔  Không có cảnh báo mới"
+        bell_cls = "og-bell-inactive"
 
-        if history:
-            st.markdown(
-                "<hr style='margin:6px 0;border:none;border-top:1px solid #eeeff1;'/>",
-                unsafe_allow_html=True,
-            )
-            with st.expander(f"📋 Lịch sử ({len(history)} cảnh báo)", expanded=False):
-                for row in history:
-                    reg   = fmt_alert_mmsi(row.get("mmsi"))
-                    label = _ALERT_TYPE_LABEL.get(row.get("alert_type", "violation"), "Vi phạm")
-                    ts    = fmt_alert_time(row.get("timestamp"))
-                    st.markdown(
-                        f"<div class='og-alert-item og-alert-item-red'"
-                        f" style='padding:3px 6px;'>"
-                        f"<span style='font-size:11px;'>"
-                        f"<b>{_html.escape(reg)}</b>"
-                        f" <span style='opacity:0.75;'>· {_html.escape(label)}</span></span>"
-                        f"<span style='font-size:10px;opacity:0.7;'>{_html.escape(ts)}</span>"
-                        f"</div>",
-                        unsafe_allow_html=True,
-                    )
+    with st.container(key="alert_bell_wrap"):
+        st.markdown(f"<div class='{bell_cls}' style='display:none'></div>",
+                    unsafe_allow_html=True)
+        with st.popover(badge, use_container_width=True):
+            if recent:
+                st.markdown(
+                    "<div style='font-size:12px;font-weight:700;color:#374151;"
+                    "margin-bottom:6px;'>Vi phạm trong 3 phút qua</div>",
+                    unsafe_allow_html=True,
+                )
+                for row in recent:
+                    _render_alert_card(row, compact=False)
+            else:
+                st.markdown(
+                    "<div style='font-size:12px;color:#6b7280;padding:6px 0;'>"
+                    "✅ Không phát hiện vi phạm mới trong 3 phút qua.</div>",
+                    unsafe_allow_html=True,
+                )
 
-    # ── Sự kiện vùng (zone events) ────────────────────────────────────────────
-    events = alert_data.get("zone_events", [])
-    if events:
-        st.markdown(
-            "<div style='font-size:12px;font-weight:600;color:#374151;"
-            "margin:8px 0 4px;'>Sự kiện vùng gần nhất</div>",
-            unsafe_allow_html=True,
-        )
-        for row in events:
-            evt  = row.get("event", "")
-            acls = "og-alert-item-orange" if evt == "entered" else "og-alert-item-purple"
-            reg  = fmt_alert_mmsi(row.get("mmsi"))
-            ts   = fmt_alert_time(row.get("timestamp"))
-            st.markdown(
-                f"<div class='og-alert-item {acls}'>"
-                f"<span><b>{_html.escape(reg)}</b>"
-                f" · {_html.escape(str(row.get('detail', 'N/A')))}</span>"
-                f"<span style='font-size:10px;opacity:0.8;'>{_html.escape(ts)}</span>"
-                f"</div>",
-                unsafe_allow_html=True,
-            )
+            if history:
+                st.markdown(
+                    "<hr style='margin:8px 0;border:none;border-top:1px solid #e5e7eb;'/>",
+                    unsafe_allow_html=True,
+                )
+                with st.expander(f"📋 Lịch sử ({len(history)} cảnh báo)", expanded=False):
+                    for row in history:
+                        _render_alert_card(row, compact=True)
 
 
 def _render_live_filters() -> None:
     with st.expander("LỌC & TÙY CHỈNH", expanded=False):
         st.radio(
             "Trạng thái tàu",
-            ["Tất cả", "Đang hoạt động", "Cảnh báo"],
+            ["Tất cả", "Đang hoạt động", "Cảnh báo", "Vi phạm"],
             key="status_filter",
         )
-        if st.button("↺  Làm mới", key="btn_refresh", width="stretch"):
+        if st.button("↺ Làm mới", key="btn_refresh", width="stretch"):
             st.session_state["_cache_bust"] = st.session_state.get("_cache_bust", 0) + 1
             st.rerun()
         st.slider(
             "Tự động làm mới (giây)",
-            min_value=10,
+            min_value=30,
             max_value=300,
-            step=10,
+            step=30,
             key="autorefresh_secs",
         )
 
@@ -271,7 +280,12 @@ def _render_historical_tab() -> None:
     st.session_state["hist_effective_start"] = start_d.isoformat()
     st.session_state["hist_effective_end"]   = end_d.isoformat()
 
-    st.selectbox("Loại tàu", class_options, key="hist_vessel_class")
+    st.selectbox(
+        "Loại tàu",
+        class_options,
+        key="hist_vessel_class",
+        format_func=lambda s: config.VESSEL_CLASS_LABEL_VI.get(s, s.replace('_', ' ').title()),
+    )
     st.checkbox("Chỉ hoạt động đánh bắt", key="hist_fishing_only")
     st.select_slider(
         "Số ô tối đa",
@@ -316,10 +330,9 @@ def _render_map_layers(zone_hexes: list[dict]) -> None:
                 c = zrec["color"]
                 hex_c = "#{:02x}{:02x}{:02x}".format(c[0], c[1], c[2])
                 st.markdown(
-                    f"<div style='font-size:11px;margin:1px 0;'>"
-                    f"<span style='display:inline-block;width:10px;height:10px;"
-                    f"background:{hex_c};border-radius:2px;margin-right:5px;"
-                    f"vertical-align:middle;opacity:0.85;'></span>"
+                    f"<div class='og-zone-legend'>"
+                    f"<span style='display:inline-block;width:11px;height:11px;"
+                    f"background:{hex_c};border-radius:2px;flex-shrink:0;'></span>"
                     f"{zname.replace('_', ' ')}</div>",
                     unsafe_allow_html=True,
                 )

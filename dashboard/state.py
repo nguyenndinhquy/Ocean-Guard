@@ -52,9 +52,10 @@ TIME_WINDOW_MINUTES: dict[str, int] = {
 
 # ── Bộ lọc trạng thái tàu ────────────────────────────────────────────────────
 STATUS_FILTER_MAP: dict[str, list[str]] = {
-    "Tất cả":          [],
-    "Đang hoạt động":  ["Underway", "Fishing"],          # gộp active + đánh bắt
-    "Cảnh báo":        ["IUU Suspect", "Outside Zone"],  # gộp vi phạm + ngoài vùng
+    "Tất cả":         [],
+    "Đang hoạt động": ["Underway", "Fishing"],  # đang chạy / đánh bắt bình thường
+    "Cảnh báo":       ["Outside Zone"],          # ra ngoài vùng EEZ — hành vi đáng ngờ
+    "Vi phạm":        ["IUU Suspect"],           # đánh bắt trong vùng cấm — xác nhận IUU
 }
 
 
@@ -80,7 +81,7 @@ def init_session_state() -> None:
         "hist_effective_end":   None,
         "track_data":       None,
         # auto-refresh interval (luôn bật, chỉ lưu interval)
-        "autorefresh_secs": 30,
+        "autorefresh_secs": 120,
         # map source markers
         "map_source":             MAP_SOURCE_LIVE_LATEST,
         "map_source_last":        MAP_SOURCE_LIVE_LATEST,
