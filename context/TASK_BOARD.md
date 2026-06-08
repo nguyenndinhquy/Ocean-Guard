@@ -44,8 +44,8 @@ Add tasks here that are small, isolated, and don't require core logic changes.
 | ~~`processor-py/test_storage.py` -- DuckDBWriter unit tests~~ | ~~`processor-py/test_storage.py` (new)~~ | Done 2026-06-07 |
 | ~~`scripts/test_formatters.py` -- dashboard formatter tests~~ | ~~`scripts/test_formatters.py` (new)~~ | Done 2026-06-08 |
 | ~~`processor-py/test_trip.py` -- trip assignment unit tests~~ | ~~`processor-py/test_trip.py` (new)~~ | Done 2026-06-08 |
-| `sim-rust` -- water_mask unit tests | `sim-rust/src/water_mask.rs` (append `#[cfg(test)]` block) | 3 tests: load_water_mask non-empty khi file ton tai; cell biet trong mask -> true; cell ngoai mask -> false. `cargo test water_mask` |
-| `scripts/check_prerequisites.py` -- pre-demo checklist | `scripts/check_prerequisites.py` (new) | In pass/fail cho: Python>=3.10, pip packages (polars duckdb h3 streamlit pydeck geopandas), seed files `data/seeds/`, geo files `data/geo/`, port 5000 available. Exit code 1 neu bat ky item fail |
+| ~~`sim-rust` -- water_mask unit tests~~ | ~~`sim-rust/src/water_mask.rs` (append `#[cfg(test)]` block)~~ | Done 2026-06-08 |
+| ~~`scripts/check_prerequisites.py` -- pre-demo checklist~~ | ~~`scripts/check_prerequisites.py` (new)~~ | Done 2026-06-08 |
 | `scripts/export_violations.py` -- export violations to CSV | `scripts/export_violations.py` (new) | Query `raw_vms WHERE is_violation=true`, export: mmsi, timestamp, lat, lon, risk_level, risk_reason, zone_status, activity_state. CLI: `--db PATH --out PATH [--since ISO_TS]`. Read-only connection |
 | `scripts/benchmark_ingest.py` -- transformer throughput benchmark | `scripts/benchmark_ingest.py` (new) | Sinh AIS records tong hop, time `VmsTransformer.process()` tai batch 100/500/1000/5000. In: batch_size, elapsed_ms, records/sec. Dung `restricted_zones=set(), water_cells=set()`. Cite duoc trong thesis |
 | `scripts/validate_seeds.py` -- seed file integrity check | `scripts/validate_seeds.py` (new) | In PASS/FAIL cho: restricted_zones_h3.json ton tai + H3 res-9 hop le; vietnam_water_h3_res9.json non-empty; vietnam_vessels.csv co mmsi/vessel_name/flag; *.parquet doc duoc bang polars |
@@ -113,6 +113,8 @@ Owner
 
 | Date | Thread | Task | Result |
 | ---- | ------ | ---- | ------ |
+| 2026-06-08 | 019ea17d (Codex) | `scripts/check_prerequisites.py` -- pre-demo checklist | Pre-demo PASS/WARN/INFO checker added; `python scripts/check_prerequisites.py` exits 0 with 7/7 critical checks |
+| 2026-06-08 | 019ea17d (Codex) | `sim-rust` -- water_mask unit tests | 4 tests appended to existing water_mask test module; `cargo test water_mask -- --nocapture` 12/12 pass |
 | 2026-06-08 | 019ea17d (Codex) | `processor-py/test_trip.py` -- trip assignment unit tests | 6 tests: first trip, within gap, exact 6h boundary, over-gap rollover, invalid timestamp drop, cross-batch state; 6/6 pass |
 | 2026-06-08 | 019ea17d (Codex) | `scripts/test_formatters.py` -- dashboard formatter tests | 4 tests for existing formatter functions; 4/4 pass |
 | 2026-06-07 | 019ea17d (Codex) | `processor-py/test_storage.py` -- DuckDBWriter unit tests | 3 tests: schema init, migration data-safe, write_batch; 3/3 pass |

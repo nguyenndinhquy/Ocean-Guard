@@ -39,6 +39,61 @@
 
 <!-- Codex: append your entry here after each thread -->
 
+## 2026-06-08 — Thread 019ea17d-903c-7593-be66-8e3c71db7d48: Pre-demo prerequisite checker
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Added `scripts/check_prerequisites.py`, a pre-demo checklist that prints PASS/WARN/INFO lines, exits 1 only for critical failures, and checks Python, ETL/dashboard packages, required seed files, optional dashboard data files, port 5000, and Cargo.
+
+### Files changed
+- `scripts/check_prerequisites.py` — new CLI checklist script
+- `context/TASK_BOARD.md` — claimed, closed, moved to Completed Threads, and cleared Active Threads
+- `docs/ai-handoff.md` — this entry
+
+### Files NOT touched (intentionally)
+Core files were not edited. `requirements.txt`, `data/seeds/`, and `data/geo/` were read only. `LIVE_DEMO_GUIDE.md`, `benchmarks/`, Rust source, and processor/dashboard Python files were left untouched.
+
+### How to test
+```bash
+python scripts/check_prerequisites.py
+```
+
+### Known risks / edge cases
+Current critical count is 7/7: Python version, 3 ETL packages, and 3 seed files. Dashboard packages, historical/geo seed files, port 5000, and Cargo are non-fatal warnings/info per the approved plan.
+
+### Needs Claude deep review?
+[ ] Yes  [x] No, safe to merge as-is
+
+## 2026-06-08 — Thread 019ea17d-903c-7593-be66-8e3c71db7d48: Water mask unit tests
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Appended four focused tests to the existing `water_mask.rs` test module covering real seed loading, missing-file permissive fallback, deterministic one-cell mask true/false behavior, and the restricted-zone water exception.
+
+### Files changed
+- `sim-rust/src/water_mask.rs` — appended unit tests only; production water-mask logic unchanged
+- `context/TASK_BOARD.md` — claimed, closed, moved to Completed Threads, and cleared Active Threads
+- `docs/ai-handoff.md` — this entry
+
+### Files NOT touched (intentionally)
+No other Rust source files were edited. `sim-rust/src/config.rs` and `data/seeds/vietnam_water_h3_res9.json` were read only. `LIVE_DEMO_GUIDE.md`, `benchmarks/`, and Python files were left untouched.
+
+### How to test
+```bash
+cd sim-rust
+cargo test water_mask -- --nocapture
+```
+
+### Known risks / edge cases
+The first sandboxed `cargo test` attempt failed with `Access is denied` writing under `sim-rust/target`; rerunning with approved escalation succeeded. The real seed-load test depends on `../data/seeds/vietnam_water_h3_res9.json` existing from the `sim-rust/` working directory.
+
+### Needs Claude deep review?
+[ ] Yes  [x] No, safe to merge as-is
+
 ## 2026-06-08 — Thread 019ea17d-903c-7593-be66-8e3c71db7d48: Trip assignment tests
 
 ### Status

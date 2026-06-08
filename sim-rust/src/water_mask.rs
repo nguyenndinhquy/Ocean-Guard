@@ -101,7 +101,10 @@ fn cell_at(lat: f64, lon: f64) -> Option<CellIndex> {
 // ─────────────────────────────────────────────────────────────────────────────
 #[cfg(test)]
 mod tests {
-    use super::WaterMask;
+    use super::{LatLng, WaterMask};
+    use h3o::CellIndex;
+    use std::env;
+    use std::fs;
 
     fn load_mask() -> WaterMask {
         // Path relative to sim-rust/ working directory during `cargo test`
@@ -116,6 +119,54 @@ mod tests {
             }
         }
         panic!("Could not load water mask for tests — run generate_water_mask.py first");
+    }
+
+    #[test]
+    fn test_load_non_empty_when_file_exists() {
+        let m = WaterMask::load("../data/seeds/vietnam_water_h3_res9.json");
+        assert!(!m.is_empty(), "Water mask seed file should load");
+        assert!(
+            m.len() > 1_000_000,
+            "Water mask should contain the generated res-9 Vietnam water cells"
+        );
+    }
+
+    #[test]
+    fn test_missing_file_returns_empty_permissive_mask() {
+        let m = WaterMask::load("nonexistent_file_xyz123.json");
+        assert!(m.is_empty());
+        assert!(m.is_water(10.0, 106.0));
+    }
+
+    #[test]
+    fn test_known_cell_returns_true_unknown_returns_false() {
+        let path = env::temp_dir().join("ocean_guard_test_mask.json");
+        fs::write(&path, r#"{"all_cells":["89414000003ffff"],"resolution":9}"#)
+            .unwrap();
+
+        let m = WaterMask::load(path.to_str().unwrap());
+        assert!(!m.is_empty());
+
+        let cell: CellIndex = "89414000003ffff".parse().unwrap();
+        let center = LatLng::from(cell);
+        assert!(m.is_water(center.lat(), center.lng()));
+        assert!(!m.is_water(0.0, 0.0));
+
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn test_restr_zone_always_returns_true_for_nonempty_mask() {
+        let path = env::temp_dir().join("ocean_guard_test_mask_restr.json");
+        fs::write(&path, r#"{"all_cells":["89414000003ffff"],"resolution":9}"#)
+            .unwrap();
+
+        let m = WaterMask::load(path.to_str().unwrap());
+        assert!(!m.is_empty());
+        assert!(m.is_water(20.5, 109.0));
+        assert!(!m.is_water(15.0, 100.0));
+
+        let _ = fs::remove_file(path);
     }
 
     #[test]
