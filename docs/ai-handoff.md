@@ -39,6 +39,61 @@
 
 <!-- Codex: append your entry here after each thread -->
 
+## 2026-06-08 — Thread 019ea17d-903c-7593-be66-8e3c71db7d48: Fleet summary data loader
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Added cached `load_fleet_summary()` to `dashboard/data_loaders.py`, using a read-only DuckDB query anchored to `MAX(timestamp)` and returning `total_vessels`, `active_5min`, and `violations_today` integer counts.
+
+### Files changed
+- `dashboard/data_loaders.py` — added `duckdb` import and appended `load_fleet_summary()`
+- `context/TASK_BOARD.md` — claimed, closed, moved to Completed Threads, and cleared Active Threads
+- `docs/ai-handoff.md` — this entry
+
+### Files NOT touched (intentionally)
+Core files were not edited. `dashboard/queries.py` and `dashboard/main.py` were left untouched. `LIVE_DEMO_GUIDE.md` was left untouched.
+
+### How to test
+```bash
+cd dashboard
+python -c "import sys; sys.path.insert(0,'.'); import data_loaders; result = data_loaders.load_fleet_summary.__wrapped__(); print(result); assert set(result) == {'total_vessels','active_5min','violations_today'}; assert all(isinstance(v, int) for v in result.values())"
+```
+
+### Known risks / edge cases
+Importing cached Streamlit functions outside a Streamlit runtime prints expected `No runtime found` cache warnings; the direct `.__wrapped__()` verification returned integer counts successfully.
+
+### Needs Claude deep review?
+[ ] Yes  [x] No, safe to merge as-is
+
+## 2026-06-08 — Thread 019ea17d-903c-7593-be66-8e3c71db7d48: Seed file integrity validator
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Added `scripts/validate_seeds.py`, a seed integrity checker for restricted-zone H3 JSON, water-mask JSON, vessel registry CSV, and the two AIS/Vessels parquet files.
+
+### Files changed
+- `scripts/validate_seeds.py` — new seed validation CLI script
+- `context/TASK_BOARD.md` — claimed, closed, moved to Completed Threads, and cleared Active Threads
+- `docs/ai-handoff.md` — this entry
+
+### Files NOT touched (intentionally)
+Core files were not edited. Seed JSON/CSV/parquet files were read only. `LIVE_DEMO_GUIDE.md` was left untouched.
+
+### How to test
+```bash
+python scripts/validate_seeds.py
+```
+
+### Known risks / edge cases
+`vietnam_vessels.csv` has a leading-space header (`" mmsi"`), so the validator strips headers before checking required columns. Water-mask validation checks non-empty res-9 metadata without sampling all H3 cells to keep runtime short.
+
+### Needs Claude deep review?
+[ ] Yes  [x] No, safe to merge as-is
+
 ## 2026-06-08 — Thread 019ea17d-903c-7593-be66-8e3c71db7d48: Dashboard query latency profiler
 
 ### Status
