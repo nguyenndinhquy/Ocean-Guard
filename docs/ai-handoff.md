@@ -39,6 +39,35 @@
 
 <!-- Codex: append your entry here after each thread -->
 
+## 2026-06-08 — Thread 019ea17d-903c-7593-be66-8e3c71db7d48: Export violations CSV
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Added `scripts/export_violations.py`, a read-only DuckDB CSV exporter for `raw_vms WHERE is_violation = TRUE` with default DB path, required `--out`, optional parameterized `--since`, and fixed 8-column output.
+
+### Files changed
+- `scripts/export_violations.py` — new CLI exporter script
+- `context/TASK_BOARD.md` — claimed, closed, moved to Completed Threads, and cleared Active Threads
+- `docs/ai-handoff.md` — this entry
+
+### Files NOT touched (intentionally)
+Core files were not edited. `scripts/verify_duckdb.py`, `scripts/reset_db.py`, and current DuckDB contents were read only. `LIVE_DEMO_GUIDE.md` was left untouched.
+
+### How to test
+```bash
+python scripts/export_violations.py --out "$env:TEMP\all_violations.csv"
+python scripts/export_violations.py --out "$env:TEMP\recent_violations.csv" --since 2026-06-08T00:00:00
+python scripts/export_violations.py --db nonexistent.db --out "$env:TEMP\x.csv"
+```
+
+### Known risks / edge cases
+The sample CSV includes Vietnamese text in `risk_reason`; printing raw rows to a Windows cp1252 console can raise an encoding error, but the CSV is written as UTF-8. Missing DB returns exit code 1. Zero matching rows still writes a header-only CSV and exits 0.
+
+### Needs Claude deep review?
+[ ] Yes  [x] No, safe to merge as-is
+
 ## 2026-06-08 — Thread 019ea17d-903c-7593-be66-8e3c71db7d48: Pre-demo prerequisite checker
 
 ### Status
