@@ -39,6 +39,38 @@
 
 <!-- Codex: append your entry here after each thread -->
 
+## 2026-06-08 — Thread 019ea17d-903c-7593-be66-8e3c71db7d48: Processor LOG_LEVEL env var
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Verified `processor-py/run_ingest.py` logging level is controlled by `LOG_LEVEL`, accepting DEBUG/INFO/WARNING/ERROR case-insensitively and falling back to INFO for invalid values.
+
+### Files changed
+- `processor-py/run_ingest.py` — current HEAD already contains the LOG_LEVEL implementation; verified behavior with import-only checks
+- `context/TASK_BOARD.md` — claimed, closed, moved to Completed Threads, and cleared Active Threads
+- `docs/ai-handoff.md` — this entry
+
+### Files NOT touched (intentionally)
+`processor-py/config.py`, `processor-py/ingestor.py`, `processor-py/transformer.py`, and `LIVE_DEMO_GUIDE.md` were left untouched.
+
+### How to test
+```powershell
+cd processor-py
+$env:LOG_LEVEL='DEBUG'; python -c "import logging, run_ingest; print('ROOT_LEVEL', logging.getLevelName(logging.getLogger().level))"; Remove-Item Env:LOG_LEVEL
+$env:LOG_LEVEL='WARNING'; python -c "import logging, run_ingest; print('ROOT_LEVEL', logging.getLevelName(logging.getLogger().level))"; Remove-Item Env:LOG_LEVEL
+$env:LOG_LEVEL='ERROR'; python -c "import logging, run_ingest; print('ROOT_LEVEL', logging.getLevelName(logging.getLogger().level))"; Remove-Item Env:LOG_LEVEL
+$env:LOG_LEVEL='VERBOSE'; python -c "import logging, run_ingest; print('ROOT_LEVEL', logging.getLevelName(logging.getLogger().level))"; Remove-Item Env:LOG_LEVEL
+python -c "import logging, run_ingest; print('ROOT_LEVEL', logging.getLevelName(logging.getLogger().level))"
+```
+
+### Known risks / edge cases
+Verification used import-only commands to avoid starting the blocking TCP ingest loop. Startup logging uses the configured level for WARNING/ERROR so the startup line remains visible even when INFO logs are suppressed. There is no remaining `git diff` for `processor-py/run_ingest.py` because the current HEAD already includes this implementation.
+
+### Needs Claude deep review?
+[ ] Yes  [x] No, safe to merge as-is
+
 ## 2026-06-08 — Thread 019ea17d-903c-7593-be66-8e3c71db7d48: Fleet summary data loader
 
 ### Status
