@@ -137,9 +137,9 @@ STATUS_BG: dict[str, str] = {
 _MAP_DISPLAY_RESOLUTION = 7  # ~49× ít cell hơn res-9; ranh giới rõ hơn res-6
 
 _ZONE_COLORS: dict[str, list[int]] = {
-    "Vinh_Bac_Bo": [220, 60, 40, 55],
-    "Hoang_Sa":    [200, 80, 20, 55],
-    "Truong_Sa":   [180, 40, 60, 55],
+    "Vinh_Bac_Bo": [220, 60, 40, 18],   # alpha 18 = mờ khi zoom out
+    "Hoang_Sa":    [200, 80, 20, 18],
+    "Truong_Sa":   [180, 40, 60, 18],
 }
 
 def _load_zones() -> tuple[list[dict], set[str]]:

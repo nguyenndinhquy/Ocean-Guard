@@ -13,8 +13,10 @@ from formatters import (
     fmt_panel_float,
     fmt_panel_percent,
     fmt_panel_value,
+    mmsi_to_vessel_reg,
     render_info_rows,
     risk_badge_class,
+    vessel_display_name,
 )
 from state import DEFAULT_REGION_KEY, REGIONS
 from status import status_label
@@ -25,9 +27,11 @@ def render_selected_vessel_overlay(sel_vessel_data: dict | None) -> None:
     if sel_vessel_data is None:
         return
 
-    mmsi = int(sel_vessel_data["mmsi"])
-    trip = queries.load_vessel_trip(mmsi)
-    vessel_name = sel_vessel_data.get("static_vessel_name") or "Tàu cá"
+    mmsi        = int(sel_vessel_data["mmsi"])
+    trip        = queries.load_vessel_trip(mmsi)
+    vessel_reg  = sel_vessel_data.get("vessel_reg") or mmsi_to_vessel_reg(mmsi)
+    ais_name    = sel_vessel_data.get("static_vessel_name")
+    display_name = vessel_display_name(mmsi, ais_name)
     status_text = status_label(sel_vessel_data.get("status") or config.STATUS_FALLBACK)
     risk_label  = sel_vessel_data.get("risk_label_vi") or "Bình thường"
     risk_reason = sel_vessel_data.get("risk_reason") or "Chưa có tín hiệu rủi ro"
@@ -37,7 +41,7 @@ def render_selected_vessel_overlay(sel_vessel_data: dict | None) -> None:
         st.markdown(
             "<div class='og-vessel-card-head'>"
             "<div>"
-            f"<h3>{_html.escape(str(vessel_name))}</h3>"
+            f"<h3>{_html.escape(display_name)}</h3>"
             f"<p>MMSI {mmsi} · {_html.escape(status_text)}</p>"
             "</div>"
             f"<span class='og-risk-badge {risk_class}'>{_html.escape(str(risk_label))}</span>"
@@ -55,6 +59,7 @@ def render_selected_vessel_overlay(sel_vessel_data: dict | None) -> None:
 
         st.markdown("**Đăng ký / AIS**")
         registry_rows = [
+            ("Biển số",    vessel_reg),
             ("Loại tàu",   sel_vessel_data.get("vessel_class") or sel_vessel_data.get("static_ship_type")),
             ("Hô hiệu",    sel_vessel_data.get("static_call_sign")),
             ("Chiều dài",  fmt_panel_float(sel_vessel_data.get("length_m"), " m")),
@@ -160,10 +165,10 @@ def render_map_search(vessels_all: list[dict]) -> None:
             options = ["Tìm tàu cá..."]
             mmsi_map: dict[str, int] = {}
             for v in vessels_all:
-                mmsi_val = v["mmsi"]
-                v_name   = v.get("static_vessel_name") or "Tàu cá"
-                v_status = status_label(v["status"])
-                label    = f"{mmsi_val} - {v_name} ({v_status})"
+                mmsi_val   = v["mmsi"]
+                v_reg      = v.get("vessel_reg") or mmsi_to_vessel_reg(mmsi_val)
+                v_status   = status_label(v["status"])
+                label      = f"{v_reg} ({v_status})"
                 options.append(label)
                 mmsi_map[label] = mmsi_val
 
