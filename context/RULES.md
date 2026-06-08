@@ -1,7 +1,7 @@
 # Ocean Guard — Rules, Constraints & Decisions
 
 > Load this file when: implementing features, reviewing code, or checking if a pattern is allowed.
-> Last updated: 2026-06-05
+> Last updated: 2026-06-08 (session-h — dashboard UX overhaul)
 
 ---
 
@@ -38,6 +38,16 @@ cargo clippy -- -D warnings
 - Prefer focused tests or smoke checks around changed behavior.
 - **Update `context/STATE.md` and `docs/implementation/` after every feature change** (see "After Implementing" rule in STATE.md).
 - Commit style: `feat:`, `fix:`, `refactor:`, `docs:` — one module/concern per commit.
+
+### Dashboard Display Rules
+
+- **Never show raw MMSI in any UI element** (tooltip, label, search, alert row, header). Always call `mmsi_to_vessel_reg(mmsi)` from `dashboard/formatters.py` to generate the Vietnamese vessel registration number (`QNg-95739-TS` format, per Thông tư 23/2018/TT-BNNPTNT). MMSI is backend/DB only.
+- `vessel_display_name(mmsi, vessel_name)` is the canonical display function: uses AIS static name if available, falls back to `mmsi_to_vessel_reg()`.
+- Dashboard auto-refresh is **always enabled** — call `st_autorefresh()` unconditionally. No checkbox toggle. The user controls only the interval (10–300 s, default 30 s, key `autorefresh_secs`).
+- Status filter has **exactly 3 options**: "Tất cả", "Đang hoạt động" (Underway+Fishing), "Cảnh báo" (IUU Suspect+Outside Zone). Do not add new options without updating `STATUS_FILTER_MAP` in `state.py`.
+- Map layer labels: "Vị trí tàu", "Mật độ H3 (tàu hiện tại)", "Ranh giới & Vùng cấm", "Lộ trình & Sự kiện vùng". Keep these consistent across sidebar and any docs.
+- Restricted zone opacity: alpha=18 (reduced from 55). Do not increase without owner approval.
+- Map source selector lives in the "Lịch sử & Ngư trường" sidebar tab, not the Live tab.
 
 ### Git Workflow
 
@@ -111,7 +121,13 @@ dashboard/queries.py             ← DuckDB query logic
 docs/                  context/TASK_BOARD.md     docs/ai-handoff.md
 README.md              DEMO_RUNBOOK.md            scripts/ (non-pipeline)
 processor-py/test_*.py sim-rust tests (appended)
+dashboard/formatters.py   dashboard/styles.css
+dashboard/sidebar.py      dashboard/state.py
+dashboard/vessel_panel.py dashboard/data_loaders.py
+dashboard/layers.py       dashboard/config.py
 ```
+
+> Note: `dashboard/main.py` and `dashboard/queries.py` are **Claude-only** (core orchestration + query logic).
 
 ### Merge protocol
 
