@@ -93,7 +93,7 @@ Rule v1:
 - Dự đoán đi vào vùng cấm trong 15 phút -> `Cảnh báo`.
 - Nghi khai thác gần/trong vùng cấm -> `Cảnh báo` hoặc `Khẩn cấp`.
 
-H3 resolution mặc định tiếp tục là `7` để cân bằng performance và thời gian xử lý realtime.
+H3 resolution đã migrate lên `9` (~350 m/hex). Detection và seed files đều ở res-9. Dashboard map display coarsen về res-7 chỉ để render WebSocket hiệu quả.
 
 ### 3. Bộ ước lượng vị trí tin cậy nhất
 
