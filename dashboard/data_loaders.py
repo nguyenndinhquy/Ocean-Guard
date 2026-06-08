@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import os
 
-import duckdb
 import streamlit as st
 
 import config
@@ -126,43 +125,3 @@ def load_violation_history(_bust: int = 0) -> list[dict]:
     """Lịch sử vi phạm — tối đa 75 distinct MMSI, cache 30 giây."""
     df = queries.load_violation_history(limit=75)
     return df.to_dict("records") if not df.empty else []
-
-
-@st.cache_data(ttl=5, show_spinner=False)
-def load_fleet_summary(_bust: int = 0) -> dict:
-    """Fleet-level aggregate counts from raw_vms.
-
-    Returns zeros on DB error or missing table.
-    """
-    _empty = {"total_vessels": 0, "active_5min": 0, "violations_today": 0}
-    if not os.path.exists(config.DB_PATH):
-        return _empty
-    try:
-        conn = duckdb.connect(str(config.DB_PATH), read_only=True)
-        try:
-            row = conn.execute("""
-                WITH anchor AS (SELECT MAX(timestamp) AS max_ts FROM raw_vms)
-                SELECT
-                    COUNT(DISTINCT mmsi) AS total_vessels,
-                    COUNT(DISTINCT mmsi) FILTER (
-                        WHERE timestamp >=
-                            (SELECT max_ts FROM anchor) - INTERVAL '5 minutes'
-                    ) AS active_5min,
-                    COUNT(*) FILTER (
-                        WHERE is_violation = TRUE
-                          AND CAST(timestamp AS DATE) =
-                              CAST((SELECT max_ts FROM anchor) AS DATE)
-                    ) AS violations_today
-                FROM raw_vms
-            """).fetchone()
-        finally:
-            conn.close()
-        if row is None:
-            return _empty
-        return {
-            "total_vessels": int(row[0] or 0),
-            "active_5min": int(row[1] or 0),
-            "violations_today": int(row[2] or 0),
-        }
-    except Exception:
-        return _empty
