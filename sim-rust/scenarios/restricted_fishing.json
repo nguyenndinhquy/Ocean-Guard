@@ -1,0 +1,71 @@
+{
+  "name": "restricted_fishing",
+  "start_time": "2026-05-31T10:00:00Z",
+  "tick_seconds": 30,
+  "vessels": [
+    {
+      "mmsi": 574000099,
+      "class": "B",
+      "ship_type": "fishing",
+      "vessel_name": "TAU CA VI PHAM",
+      "call_sign": "XVVP0001",
+      "segments": [
+        {
+          "type": "transit",
+          "from": [20.28, 108.24],
+          "to": [20.70, 109.45],
+          "duration_min": 25,
+          "speed_kn": 10.0,
+          "nav_status": 0,
+          "truth_activity": "transit",
+          "truth_violation": false,
+          "truth_anomaly": "none"
+        },
+        {
+          "type": "transit",
+          "from": [20.70, 109.45],
+          "to": [20.80, 109.60],
+          "duration_min": 8,
+          "speed_kn": 8.0,
+          "nav_status": 0,
+          "truth_activity": "transit",
+          "truth_violation": false,
+          "truth_anomaly": "none"
+        },
+        {
+          "type": "circle",
+          "center": [20.80, 110.00],
+          "radius_nm": 2.0,
+          "duration_min": 30,
+          "speed_kn": 3.0,
+          "nav_status": 7,
+          "truth_activity": "fishing",
+          "truth_violation": true,
+          "truth_anomaly": "none"
+        },
+        {
+          "type": "circle",
+          "center": [20.82, 110.02],
+          "radius_nm": 2.0,
+          "duration_min": 30,
+          "speed_kn": 3.0,
+          "nav_status": 7,
+          "truth_activity": "fishing",
+          "truth_violation": true,
+          "truth_anomaly": "none"
+        },
+        {
+          "type": "transit",
+          "from": [20.80, 110.00],
+          "to": [20.28, 108.24],
+          "duration_min": 40,
+          "speed_kn": 10.0,
+          "nav_status": 0,
+          "truth_activity": "transit",
+          "truth_violation": false,
+          "truth_anomaly": "none"
+        }
+      ]
+    }
+  ]
+}

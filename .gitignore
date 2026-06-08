@@ -215,33 +215,68 @@ __pycache__/
 # Rust
 sim-rust/target/
 
-# Data (QUAN TRỌNG: Không đẩy dữ liệu lên git)
-# Dùng ** để bắt cả file trong subfolder (data/db/, data/seeds/...)
+# Runtime logs (nội dung log không đẩy lên git, chỉ giữ folder skeleton)
+run-logs/
+logs/**/*.log
+logs/**/*.jsonl
+
+# Data / database / seed artifacts
+# Không đẩy dữ liệu thô, seed nội bộ, DB runtime, hoặc file trung gian dung lượng lớn.
+data/db/
+data/seeds/
+data/geo/
 data/**/*.db
+data/**/*.duckdb
+data/**/*.sqlite
+data/**/*.sqlite3
+data/**/*.wal
+data/**/*.db-wal
+data/**/*.db-shm
 data/**/*.parquet
 data/**/*.csv
-
-# Geo data — file lớn (50–157 MB), không đẩy lên git
-# Tải về tại: xem README.md § Geo Data
-data/geo/
+data/**/*.json
+data/**/*.geojson
+data/**/*.gpkg
+data/**/*.shp
+data/**/*.shx
+data/**/*.dbf
+data/**/*.prj
+data/**/*.cpg
+data/**/*.sbn
+data/**/*.sbx
+outputs/
 
 # IDE
 .vscode/
 .idea/
 gha-creds-*.json
 
-# AI tool configs (Claude Code, Gemini — không đẩy lên git)
+# AI tool configs — local only, không đẩy lên git
 .claude/
 .gemini/
+.codex/
+.cursor/
+.continue/
+.aider*
+.opencode.json
+.mcp.json
+AGENTS.local.md
+llms/
+workspace/llms/
 .github/
 
-# Workspace — AI config, planning, process (không đẩy lên git)
+# Workspace runtime (đã xóa, giữ ignore phòng trường hợp tái tạo)
 workspace/
 
-# Tài liệu nội bộ (docs, obsidian, context files)
-docs/
+# Docs build artifacts only — source docs + context/ đều được track
+# context/, docs/, CLAUDE.md, AGENTS.md, DEMO_RUNBOOK.md → tracked in git (repo is private)
+docs/_build/
 .obsidian/
 
-# Markdown (trừ README.md public)
-*.md
-!README.md
+# Added by code-review-graph
+.code-review-graph/
+.codegraph/
+
+.code-review-graph
+.codegraph
+.codex-runlogs
