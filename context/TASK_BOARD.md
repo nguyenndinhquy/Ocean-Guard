@@ -24,7 +24,7 @@
 
 | Thread | Task | Allowed files | Do NOT touch | Status |
 | ------ | ---- | ------------- | ------------ | ------ |
-| 019ea17d-903c-7593-be66-8e3c71db7d48 | `scripts/validate_seeds.py` -- seed file integrity check | `scripts/validate_seeds.py` (new) | Core files; `LIVE_DEMO_GUIDE.md` | [~] |
+| -- | _(no active threads)_ | -- | -- | -- |
 
 > **Max recommended parallel threads: 3-4.**
 > Never assign two threads to the same file.
@@ -48,9 +48,9 @@ Add tasks here that are small, isolated, and don't require core logic changes.
 | ~~`scripts/check_prerequisites.py` -- pre-demo checklist~~ | ~~`scripts/check_prerequisites.py` (new)~~ | Done 2026-06-08 |
 | ~~`scripts/export_violations.py` -- export violations to CSV~~ | ~~`scripts/export_violations.py` (new)~~ | Done 2026-06-08 |
 | ~~`scripts/benchmark_ingest.py` -- transformer throughput benchmark~~ | ~~`scripts/benchmark_ingest.py` (new)~~ | Done 2026-06-08 |
-| `scripts/validate_seeds.py` -- seed file integrity check | `scripts/validate_seeds.py` (new) | In PASS/FAIL cho: restricted_zones_h3.json ton tai + H3 res-9 hop le; vietnam_water_h3_res9.json non-empty; vietnam_vessels.csv co mmsi/vessel_name/flag; *.parquet doc duoc bang polars |
+| ~~`scripts/validate_seeds.py` -- seed file integrity check~~ | ~~`scripts/validate_seeds.py` (new)~~ | Done 2026-06-08 |
 | ~~`scripts/profile_queries.py` -- dashboard query latency profiler~~ | ~~`scripts/profile_queries.py` (new)~~ | Done 2026-06-08 |
-| `dashboard/data_loaders.py` -- them `load_fleet_summary()` | `dashboard/data_loaders.py` (append 1 ham) | Return dict `{total_vessels, active_5min, violations_today}`. total=COUNT(DISTINCT mmsi); active=seen last 5 min; violations_today=is_violation AND date=today. Read-only |
+| ~~`dashboard/data_loaders.py` -- them `load_fleet_summary()`~~ | ~~`dashboard/data_loaders.py` (append 1 ham)~~ | Done 2026-06-08 |
 | `processor-py/run_ingest.py` -- LOG_LEVEL env var | `processor-py/run_ingest.py` (edit) | Doc `os.environ.get("LOG_LEVEL", "INFO")`, map sang Python logging level, truyen vao logging setup. Log 1 dong startup. Valid: DEBUG/INFO/WARNING/ERROR |
 
 ---
@@ -113,6 +113,8 @@ Owner
 
 | Date | Thread | Task | Result |
 | ---- | ------ | ---- | ------ |
+| 2026-06-08 | 019ea17d (Codex) | `dashboard/data_loaders.py` -- them `load_fleet_summary()` | Cached read-only fleet summary loader added; direct import verify returned int counts |
+| 2026-06-08 | 019ea17d (Codex) | `scripts/validate_seeds.py` -- seed file integrity check | Seed integrity validator added; `python scripts/validate_seeds.py` passes 5/5 checks |
 | 2026-06-08 | 019ea17d (Codex) | `scripts/profile_queries.py` -- dashboard query latency profiler | Dashboard query profiler added; default, `--runs 10`, and missing DB checks verified |
 | 2026-06-08 | 019ea17d (Codex) | `scripts/benchmark_ingest.py` -- transformer throughput benchmark | Synthetic VmsTransformer benchmark added; default and `--runs 5` runs verified with all 4 batch sizes |
 | 2026-06-08 | 019ea17d (Codex) | `scripts/export_violations.py` -- export violations to CSV | Read-only CSV exporter added; exported 2,615 rows on default DB; `--since` and missing DB checks verified |
