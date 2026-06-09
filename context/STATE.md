@@ -1,7 +1,7 @@
 # Ocean Guard — Project State & Task List
 
 > **Primary LLM context file.** Read this first every session.
-> Last updated: 2026-06-09 (codex/thesis-numbers — generate_thesis_numbers.py added)
+> Last updated: 2026-06-09 (session-h2 — benchmark results measured, summary.md written)
 
 > **Remaining plan last updated: 2026-06-06** — see "Remaining Work Plan" section below.
 
@@ -158,7 +158,7 @@ Start order: processor → simulator → dashboard.
   - `run_all_benchmarks.py`: master script, in bảng Markdown + CSV vào `benchmarks/results/`
   - Chạy offline (conformance + throughput + reconnect): `python benchmarks/run_all_benchmarks.py`
   - Chạy đầy đủ (cần processor + sim đang chạy): `python benchmarks/run_all_benchmarks.py --with-live`
-  - Done 2026-06-08
+  - Done 2026-06-08; results measured 2026-06-09 → `benchmarks/results/summary.md`
 
 ### Deferred — Do not reopen without explicit owner decision
 

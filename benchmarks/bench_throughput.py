@@ -49,22 +49,25 @@ SCENARIOS = [
         "name": "baseline",
         "vessel_count": 20,
         "tick_scale": 1.0,
-        "target_msg_s": 0.7,
+        # 20v × 1/30s ≈ 0.67 msg/s Class B; target 80%
+        "target_msg_s": 0.5,
         "description": "20 tàu @30s interval",
     },
     {
         "name": "load",
         "vessel_count": 200,
         "tick_scale": 0.15,
-        "target_msg_s": 1_000,
-        "description": "200 tàu @4.5s interval (~1k msg/s)",
+        # 200v × 1/4.5s ≈ 44 msg/s; target 80%
+        "target_msg_s": 35.0,
+        "description": "200 tàu @4.5s interval (~44 msg/s)",
     },
     {
         "name": "stress",
         "vessel_count": 500,
         "tick_scale": 0.03,
-        "target_msg_s": 5_000,
-        "description": "500 tàu @0.9s interval (~5k msg/s)",
+        # 500v × 1/0.9s ≈ 556 msg/s; target 80% (sim min_sleep=500ms đặt trần ~1k msg/s)
+        "target_msg_s": 400.0,
+        "description": "500 tàu @0.9s interval (~556 msg/s)",
     },
 ]
 
@@ -177,20 +180,22 @@ class MockSink:
 # ─────────────────────────────────────────────────────────────────────────────
 
 def _find_sim_binary() -> Path:
-    """Tìm binary sim-rust đã build; nếu không có thì build --release."""
+    """Tìm binary simulator đã build; nếu không có thì build --release."""
     candidates = [
+        SIM_DIR / "target" / "release" / "ais_simulator.exe",
+        SIM_DIR / "target" / "release" / "ais_simulator",
         SIM_DIR / "target" / "release" / "sim-rust.exe",
         SIM_DIR / "target" / "release" / "sim-rust",
     ]
     for p in candidates:
         if p.exists():
             return p
-    print("  [build] Không tìm thấy binary, đang build sim-rust --release...")
+    print("  [build] Không tìm thấy binary, đang build --release...")
     subprocess.run(["cargo", "build", "--release"], cwd=SIM_DIR, check=True)
     for p in candidates:
         if p.exists():
             return p
-    raise FileNotFoundError("Không tìm thấy sim-rust binary sau khi build.")
+    raise FileNotFoundError("Không tìm thấy simulator binary sau khi build.")
 
 
 def _spawn_sim(binary: Path, vessel_count: int, tick_scale: float) -> subprocess.Popen:
