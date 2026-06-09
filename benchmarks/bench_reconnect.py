@@ -54,18 +54,20 @@ VESSEL_COUNT = 5                # nhỏ để giảm noise; mỗi tàu đều c�
 
 def _find_sim_binary() -> Path:
     candidates = [
+        SIM_DIR / "target" / "release" / "ais_simulator.exe",
+        SIM_DIR / "target" / "release" / "ais_simulator",
         SIM_DIR / "target" / "release" / "sim-rust.exe",
         SIM_DIR / "target" / "release" / "sim-rust",
     ]
     for p in candidates:
         if p.exists():
             return p
-    print("  [build] Build sim-rust --release ...")
+    print("  [build] Build simulator --release ...")
     subprocess.run(["cargo", "build", "--release"], cwd=SIM_DIR, check=True)
     for p in candidates:
         if p.exists():
             return p
-    raise FileNotFoundError("Không tìm thấy sim-rust binary.")
+    raise FileNotFoundError("Không tìm thấy simulator binary.")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
