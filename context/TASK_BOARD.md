@@ -24,7 +24,7 @@
 
 | Thread | Task | Allowed files | Do NOT touch | Status |
 | ------ | ---- | ------------- | ------------ | ------ |
-| -- | _(no active threads)_ | -- | -- | -- |
+| codex/thesis-numbers | `scripts/generate_thesis_numbers.py` -- performance report for thesis | `scripts/generate_thesis_numbers.py`, `context/TASK_BOARD.md`, `docs/ai-handoff.md` | Core files; `sim-rust/src/config.rs`; untracked guide/context files | [~] |
 
 > **Max recommended parallel threads: 3-4.**
 > Never assign two threads to the same file.
