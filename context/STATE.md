@@ -1,7 +1,7 @@
 # Ocean Guard — Project State & Task List
 
 > **Primary LLM context file.** Read this first every session.
-> Last updated: 2026-06-08 (session-h — dashboard UX overhaul)
+> Last updated: 2026-06-09 (codex/thesis-numbers — generate_thesis_numbers.py added)
 
 > **Remaining plan last updated: 2026-06-06** — see "Remaining Work Plan" section below.
 
