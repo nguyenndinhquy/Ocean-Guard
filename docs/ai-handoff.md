@@ -39,6 +39,36 @@
 
 <!-- Codex: append your entry here after each thread -->
 
+## 2026-06-09 — Thread codex/thesis-numbers: Thesis performance report generator
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Added `scripts/generate_thesis_numbers.py`, a CLI that imports `benchmark_ingest.bench()` for transformer throughput and runs `profile_queries.py` through a subprocess for dashboard query latency. The script renders thesis-citable Markdown and saves it to `benchmarks/results/thesis_perf_YYYYMMDD.md`.
+
+### Files changed
+- `scripts/generate_thesis_numbers.py` — new report generator with `--runs`, `--db`, and `--no-queries`
+- `context/TASK_BOARD.md` — closed `codex/thesis-numbers` and moved task to completed
+- `docs/ai-handoff.md` — this handoff entry
+
+### Files NOT touched (intentionally)
+Core files, `dashboard/config.py`, `sim-rust/src/config.rs`, `Context_Claude/`, `LIVE_DEMO_GUIDE.md`, `context/SESSION_I_CONTEXT.md`, and `benchmarks/results/` were left untouched.
+
+### How to test
+```powershell
+python -c "import ast, pathlib; ast.parse(pathlib.Path('scripts/generate_thesis_numbers.py').read_text(encoding='utf-8'))"
+$env:PYTHONDONTWRITEBYTECODE='1'; python scripts/generate_thesis_numbers.py --help; Remove-Item Env:PYTHONDONTWRITEBYTECODE
+python scripts/generate_thesis_numbers.py --no-queries
+python scripts/generate_thesis_numbers.py --runs 5
+```
+
+### Known risks / edge cases
+The full generator command writes `benchmarks/results/thesis_perf_YYYYMMDD.md`. Codex did not run it because the owner allowed editing only `scripts/generate_thesis_numbers.py`, `context/TASK_BOARD.md`, and `docs/ai-handoff.md` in this turn. Query profiling is skipped gracefully when the DB is missing or `profile_queries.py` exits nonzero.
+
+### Needs Claude deep review?
+[ ] Yes  [x] No, safe to merge as-is
+
 ## 2026-06-08 — Claude session-h: Dashboard UX overhaul
 
 ### Status
