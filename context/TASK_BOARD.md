@@ -2,7 +2,7 @@
 
 > **Purpose:** Assign isolated tasks to Codex threads. Claude reads this when planning or reviewing.
 > For overall project completion status, see `context/STATE.md`.
-> Last updated: 2026-06-09 (codex/thesis-numbers)
+> Last updated: 2026-06-09 (codex/docs-and-tests)
 
 ---
 
@@ -37,8 +37,6 @@ Add tasks here that are small, isolated, and don't require core logic changes.
 
 | Task | Scope | Notes |
 | ---- | ----- | ----- |
-| `docs/implementation/processor-py-state.md` -- add LOG_LEVEL section | `docs/implementation/processor-py-state.md` (edit) | Add LOG_LEVEL env var section (DEBUG/INFO/WARNING/ERROR, default INFO, set in `run_ingest.py`). Update "Last updated" date. (`dashboard-state.md` đã được Claude cập nhật 2026-06-08.) |
-| `scripts/test_formatters.py` -- extend với VN vessel reg tests | `scripts/test_formatters.py` (edit) | Thêm ≥3 test cases cho: `mmsi_to_vessel_reg()` (kiểm tra format `XX-NNNNN-TS`, tính deterministic, edge case mmsi=0), `vessel_display_name()` (ưu tiên vessel_name, fallback biển số), `fmt_alert_mmsi()` (None → "N/A", valid int → biển số). Chạy `python -m unittest scripts/test_formatters.py -v` phải pass. |
 
 ---
 
@@ -102,6 +100,7 @@ Owner
 
 | Date | Thread | Task | Result |
 | ---- | ------ | ---- | ------ |
+| 2026-06-09 | codex/docs-and-tests | processor-py-state LOG_LEVEL + test_formatters VN reg | Both tasks verified |
 | 2026-06-09 | codex/thesis-numbers | `scripts/generate_thesis_numbers.py` | Added thesis performance report generator; syntax + CLI help verified |
 | 2026-06-08 | Claude (session-i) | Dashboard UX wave-2: bell popover, Vi phạm filter, VN alerts, zone tooltips, H3 timeline, timeline slider | Sidebar + map hoạt động ổn; 501 tàu, 453 active; DOM verified |
 | 2026-06-08 | codex/run-demo-check | `scripts/run_demo_check.py` | Combined readiness script; exit 0 with all checks passing |

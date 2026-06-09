@@ -13,8 +13,10 @@ from formatters import (
     fmt_alert_mmsi,
     fmt_alert_speed,
     fmt_alert_time,
+    mmsi_to_vessel_reg,
     parse_timestamp,
     risk_badge_class,
+    vessel_display_name,
 )
 
 
@@ -34,8 +36,8 @@ class TestDashboardFormatters(unittest.TestCase):
         self.assertEqual(risk_badge_class(None), "og-risk-normal")
 
     def test_fmt_alert_mmsi_formats_vessel_identifier_values(self):
-        self.assertEqual(fmt_alert_mmsi(574000001), "574000001")
-        self.assertEqual(fmt_alert_mmsi(574000001.0), "574000001")
+        self.assertEqual(fmt_alert_mmsi(574000001), "QB-97407-TS")
+        self.assertEqual(fmt_alert_mmsi(574000001.0), "QB-97407-TS")
         self.assertEqual(fmt_alert_mmsi("VN-TEST"), "VN-TEST")
         self.assertEqual(fmt_alert_mmsi(None), "N/A")
 
@@ -47,6 +49,36 @@ class TestDashboardFormatters(unittest.TestCase):
         self.assertEqual(parsed, datetime(2026, 6, 8, 3, 30, 0))
         self.assertEqual(parse_timestamp(None), None)
         self.assertEqual(parse_timestamp("not-a-date"), None)
+
+
+class TestVnVesselFormatters(unittest.TestCase):
+    def test_mmsi_to_vessel_reg_returns_vn_format(self):
+        """Kết quả phải match format TỈNH-NNNNN-TS."""
+        import re
+
+        result = mmsi_to_vessel_reg(574000001)
+        self.assertRegex(result, r"^[A-ZĐÔĂA-Za-z]+-\d{5}-TS$")
+
+    def test_mmsi_to_vessel_reg_is_deterministic(self):
+        """Cùng MMSI luôn cho cùng kết quả."""
+        self.assertEqual(mmsi_to_vessel_reg(574000001), mmsi_to_vessel_reg(574000001))
+        self.assertEqual(mmsi_to_vessel_reg(574099999), mmsi_to_vessel_reg(574099999))
+
+    def test_mmsi_to_vessel_reg_edge_case_zero(self):
+        """MMSI=0 → tỉnh đầu tiên, số serial gốc."""
+        self.assertEqual(mmsi_to_vessel_reg(0), "QN-90001-TS")
+
+    def test_vessel_display_name_prefers_ais_name_over_reg(self):
+        """Tên AIS hợp lệ được ưu tiên, không fallback sang biển số."""
+        self.assertEqual(vessel_display_name(574000001, "Ngư Phủ 1"), "Ngư Phủ 1")
+
+    def test_vessel_display_name_falls_back_for_generic_names(self):
+        """None, '', 'Tàu cá', 'N/A' đều phải fallback sang mmsi_to_vessel_reg."""
+        reg = mmsi_to_vessel_reg(574000001)
+        self.assertEqual(vessel_display_name(574000001, None), reg)
+        self.assertEqual(vessel_display_name(574000001, ""), reg)
+        self.assertEqual(vessel_display_name(574000001, "Tàu cá"), reg)
+        self.assertEqual(vessel_display_name(574000001, "N/A"), reg)
 
 
 if __name__ == "__main__":
