@@ -39,6 +39,36 @@
 
 <!-- Codex: append your entry here after each thread -->
 
+## 2026-06-09 — Thread codex/docs-and-tests: Processor LOG_LEVEL docs + formatter tests
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Documented `LOG_LEVEL` behavior in `docs/implementation/processor-py-state.md` and extended formatter coverage for Vietnamese vessel registration display. Fixed stale `fmt_alert_mmsi()` expectations to match current dashboard formatter behavior.
+
+### Files changed
+- `docs/implementation/processor-py-state.md` — added `## Environment Variables` section for `LOG_LEVEL` and updated status date
+- `scripts/test_formatters.py` — added VN vessel registration tests and updated `fmt_alert_mmsi()` assertions
+- `context/TASK_BOARD.md` — closed both backlog tasks and added completed-thread row
+- `docs/ai-handoff.md` — this entry
+
+### Files NOT touched (intentionally)
+Core files, `dashboard/formatters.py`, `processor-py/run_ingest.py`, `sim-rust/src/config.rs`, `LIVE_DEMO_GUIDE.md`, `Context_Claude/`, and other dashboard files were left untouched.
+
+### How to test
+```powershell
+python -m unittest scripts/test_formatters.py -v
+```
+
+Observed result: 9 tests passed, 0 failures.
+
+### Known risks / edge cases
+The formatter tests pin the current deterministic fake vessel-registration mapping in `dashboard/formatters.py`. If province ordering changes intentionally, the exact expected registration for `574000001` must be updated.
+
+### Needs Claude deep review?
+[ ] Yes  [x] No, safe to merge as-is
+
 ## 2026-06-09 — Thread codex/thesis-numbers: Thesis performance report generator
 
 ### Status
