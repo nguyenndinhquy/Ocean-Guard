@@ -44,10 +44,9 @@ cargo clippy -- -D warnings
 - **Never show raw MMSI in any UI element** (tooltip, label, search, alert row, header). Always call `mmsi_to_vessel_reg(mmsi)` from `dashboard/formatters.py` to generate the Vietnamese vessel registration number (`QNg-95739-TS` format, per Thông tư 23/2018/TT-BNNPTNT). MMSI is backend/DB only.
 - `vessel_display_name(mmsi, vessel_name)` is the canonical display function: uses AIS static name if available, falls back to `mmsi_to_vessel_reg()`.
 - Dashboard auto-refresh is **always enabled** — call `st_autorefresh()` unconditionally. No checkbox toggle. The user controls only the interval (10–300 s, default 30 s, key `autorefresh_secs`).
-- Status filter has **exactly 3 options**: "Tất cả", "Đang hoạt động" (Underway+Fishing), "Cảnh báo" (IUU Suspect+Outside Zone). Do not add new options without updating `STATUS_FILTER_MAP` in `state.py`.
-- Map layer labels: "Vị trí tàu", "Mật độ H3 (tàu hiện tại)", "Ranh giới & Vùng cấm", "Lộ trình & Sự kiện vùng". Keep these consistent across sidebar and any docs.
+- Status filter has **exactly 4 options**: "Tất cả", "Đang hoạt động" (Underway+Fishing), "Ngoài vùng EEZ" (Outside Zone), "Vi phạm IUU" (IUU Suspect). Do not add/remove options without updating `STATUS_FILTER_MAP` in `state.py`.
+- Map layer labels (sidebar checkboxes): "Ranh giới & Vùng cấm", "Mật độ H3", "Lộ trình & Sự kiện vùng", "Ngư trường AIS 2024". Vessel layer is always on — no checkbox.
 - Restricted zone opacity: alpha=18 (reduced from 55). Do not increase without owner approval.
-- Map source selector lives in the "Lịch sử & Ngư trường" sidebar tab, not the Live tab.
 
 ### Git Workflow
 
