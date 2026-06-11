@@ -8,6 +8,7 @@ import streamlit as st
 
 import config
 import queries
+from data_loaders import load_vessel_trip, load_vessel_violation_events
 from formatters import (
     fmt_count,
     fmt_panel_float,
@@ -42,6 +43,11 @@ def _modal_coord(lat: object, lon: object) -> str:
         return "N/A"
 
 
+def _prefer_live_value(vessel_live: dict, latest_alert: dict, key: str):
+    value = vessel_live.get(key)
+    return value if value is not None else latest_alert.get(key)
+
+
 @st.dialog("📋 Lịch sử vi phạm IUU", width="large")
 def show_violation_history_modal(
     init_mmsi: int,
@@ -49,7 +55,10 @@ def show_violation_history_modal(
     vessels_all: list[dict],
 ) -> None:
     """Dialog xem lịch sử vi phạm và chi tiết tàu theo MMSI được chọn."""
-    if st.session_state.get("modal_sel_mmsi_init") != init_mmsi:
+    if (
+        st.session_state.get("modal_sel_mmsi_init") != init_mmsi
+        or st.session_state.get("modal_open_mmsi") != init_mmsi
+    ):
         st.session_state["modal_sel_mmsi"] = init_mmsi
         st.session_state["modal_sel_mmsi_init"] = init_mmsi
 
@@ -61,6 +70,12 @@ def show_violation_history_modal(
 
     col_list, col_detail = st.columns([2, 3], gap="medium")
     with col_list:
+        if st.button("Đóng", key="modal_close_violation_history", width="stretch"):
+            st.session_state["modal_open_mmsi"] = None
+            st.session_state["modal_sel_mmsi"] = None
+            st.session_state["modal_sel_mmsi_init"] = None
+            st.rerun()
+
         search = st.text_input("Tìm theo biển số", key="modal_search").strip().lower()
         st.caption(f"{len(violation_history)} tàu có cảnh báo gần nhất")
 
@@ -115,12 +130,11 @@ def show_violation_history_modal(
             unsafe_allow_html=True,
         )
 
-        speed_val = vessel_live.get("speed", latest_alert.get("speed"))
-        lat_val = vessel_live.get("lat", latest_alert.get("lat"))
-        lon_val = vessel_live.get("lon", latest_alert.get("lon"))
-        trip = queries.load_vessel_trip(sel_mmsi)
-        events_df = queries.load_vessel_violations(sel_mmsi, limit=20)
-        events = events_df.to_dict("records") if not events_df.empty else []
+        speed_val = _prefer_live_value(vessel_live, latest_alert, "speed")
+        lat_val = _prefer_live_value(vessel_live, latest_alert, "lat")
+        lon_val = _prefer_live_value(vessel_live, latest_alert, "lon")
+        trip = load_vessel_trip(sel_mmsi)
+        events = load_vessel_violation_events(sel_mmsi, limit=20)
 
         dcol1, dcol2 = st.columns(2)
         dcol1.metric("Tốc độ", fmt_panel_float(speed_val, " kn"))

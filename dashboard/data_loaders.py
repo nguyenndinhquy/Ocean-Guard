@@ -143,3 +143,16 @@ def load_violation_history(_bust: int = 0) -> list[dict]:
     """Lịch sử vi phạm — tối đa 75 distinct MMSI, cache 30 giây."""
     df = queries.load_violation_history(limit=75)
     return df.to_dict("records") if not df.empty else []
+
+
+@st.cache_data(ttl=30, show_spinner=False)
+def load_vessel_trip(mmsi: int, _bust: int = 0) -> dict:
+    """Cached trip summary for one vessel."""
+    return queries.load_vessel_trip(int(mmsi))
+
+
+@st.cache_data(ttl=30, show_spinner=False)
+def load_vessel_violation_events(mmsi: int, limit: int = 20, _bust: int = 0) -> list[dict]:
+    """Cached violation/outside-zone events for one vessel."""
+    df = queries.load_vessel_violations(int(mmsi), limit=limit)
+    return df.to_dict("records") if not df.empty else []

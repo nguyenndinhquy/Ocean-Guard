@@ -346,7 +346,6 @@ if _modal_mmsi is not None:
         violation_history=alert_data["violation_history"],
         vessels_all=vessels_all,
     )
-    st.session_state["modal_open_mmsi"] = None
 
 # ── Zone alert points (tính ngoài fragment — layer_track_and_events trigger full rerun) ─
 zone_event_points: list[dict] = []

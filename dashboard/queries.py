@@ -815,6 +815,7 @@ def load_vessel_violations(mmsi: int, limit: int = 50) -> pd.DataFrame:
         return pd.DataFrame()
     limit = _clamp_int(limit, default=50, min_value=1, max_value=200)
     for _ in range(_MAX_RETRIES):
+        conn = None
         try:
             conn = _connect()
             df = conn.execute("""
@@ -841,11 +842,16 @@ def load_vessel_violations(mmsi: int, limit: int = 50) -> pd.DataFrame:
                 ORDER BY timestamp DESC
                 LIMIT ?
             """, [mmsi, limit]).fetchdf()
-            conn.close()
             return df
         except Exception as exc:
             logger.warning("load_vessel_violations failed (mmsi=%s): %s", mmsi, exc)
             time.sleep(_RETRY_DELAY)
+        finally:
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
     return pd.DataFrame()
 
 
