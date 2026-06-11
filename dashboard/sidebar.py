@@ -145,8 +145,11 @@ def _render_alert_card(
                         st.query_params["mmsi"] = str(int(mmsi_val))
         with col_modal:
             if mmsi_val is not None:
-                if st.button("📋", key=f"modal_open_{_bkey[-12:]}", help="Mở lịch sử vi phạm"):
-                    st.session_state["modal_open_mmsi"] = int(mmsi_val)
+                if st.button("📋", key=f"modal_open_{_bkey}", help="Mở lịch sử vi phạm"):
+                    _modal_mmsi = int(mmsi_val)
+                    st.session_state["modal_open_mmsi"] = _modal_mmsi
+                    st.session_state["modal_sel_mmsi"] = _modal_mmsi
+                    st.session_state["modal_sel_mmsi_init"] = _modal_mmsi
                     st.rerun()
     else:
         with col_card:
@@ -172,8 +175,11 @@ def _render_alert_card(
                         st.query_params["mmsi"] = str(int(mmsi_val))
         with col_modal:
             if mmsi_val is not None:
-                if st.button("📋", key=f"modal_open_{_bkey[-12:]}", help="Mở lịch sử vi phạm"):
-                    st.session_state["modal_open_mmsi"] = int(mmsi_val)
+                if st.button("📋", key=f"modal_open_{_bkey}", help="Mở lịch sử vi phạm"):
+                    _modal_mmsi = int(mmsi_val)
+                    st.session_state["modal_open_mmsi"] = _modal_mmsi
+                    st.session_state["modal_sel_mmsi"] = _modal_mmsi
+                    st.session_state["modal_sel_mmsi_init"] = _modal_mmsi
                     st.rerun()
 
 
