@@ -42,7 +42,7 @@ def render_selected_vessel_overlay(sel_vessel_data: dict | None) -> None:
             "<div class='og-vessel-card-head'>"
             "<div>"
             f"<h3>{_html.escape(display_name)}</h3>"
-            f"<p>MMSI {mmsi} · {_html.escape(status_text)}</p>"
+            f"<p>{_html.escape(status_text)}</p>"
             "</div>"
             f"<span class='og-risk-badge {risk_class}'>{_html.escape(str(risk_label))}</span>"
             "</div>",
@@ -57,32 +57,11 @@ def render_selected_vessel_overlay(sel_vessel_data: dict | None) -> None:
         col_c.metric("Vĩ độ",  fmt_panel_float(sel_vessel_data.get("lat"), digits=5))
         col_d.metric("Kinh độ", fmt_panel_float(sel_vessel_data.get("lon"), digits=5))
 
-        st.markdown("**Đăng ký / AIS**")
-        registry_rows = [
-            ("Biển số",    vessel_reg),
-            ("Loại tàu",   sel_vessel_data.get("vessel_class") or sel_vessel_data.get("static_ship_type")),
-            ("Hô hiệu",    sel_vessel_data.get("static_call_sign")),
-            ("Chiều dài",  fmt_panel_float(sel_vessel_data.get("length_m"), " m")),
-            ("Công suất",  fmt_panel_float(sel_vessel_data.get("engine_power_kw"), " kW", 0)),
-            ("Dung tích",  fmt_panel_float(sel_vessel_data.get("tonnage_gt"), " GT", 0)),
-            ("Mớn nước",   fmt_panel_float(sel_vessel_data.get("static_draught"), " m")),
-            ("Đích đến",   sel_vessel_data.get("static_destination")),
-            ("H3",         sel_vessel_data.get("h3_index")),
-            ("Cập nhật",   sel_vessel_data.get("timestamp")),
-        ]
-        for label, value in registry_rows:
-            st.caption(f"{label}: {fmt_panel_value(value)}")
-
         st.markdown("**Phân tích realtime**")
         render_info_rows([
             ("Mức rủi ro IUU",   fmt_panel_value(risk_label)),
             ("Trạng thái vùng",  fmt_panel_value(sel_vessel_data.get("zone_status_label_vi"))),
             ("Hành vi",          fmt_panel_value(sel_vessel_data.get("activity_label_vi"))),
-            ("Điểm đánh bắt",    fmt_panel_percent(sel_vessel_data.get("fishing_score"))),
-            ("Tin cậy hành vi",  fmt_panel_percent(sel_vessel_data.get("activity_confidence"))),
-            ("Chất lượng vị trí", fmt_panel_value(sel_vessel_data.get("position_quality_label_vi"))),
-            ("Tin cậy vị trí",   fmt_panel_percent(sel_vessel_data.get("location_confidence"))),
-            ("Phương pháp vị trí", fmt_panel_value(sel_vessel_data.get("location_method"))),
         ])
         st.markdown(
             "<div class='og-analysis-note'>"
@@ -109,14 +88,35 @@ def render_selected_vessel_overlay(sel_vessel_data: dict | None) -> None:
                 unsafe_allow_html=True,
             )
 
+        with st.expander("Thông tin đăng ký", expanded=False):
+            reg_rows = [
+                ("Biển số",   vessel_reg),
+                ("Loại tàu",  sel_vessel_data.get("vessel_class") or sel_vessel_data.get("static_ship_type")),
+                ("Hô hiệu",   sel_vessel_data.get("static_call_sign")),
+                ("Chiều dài", fmt_panel_float(sel_vessel_data.get("length_m"), " m")),
+                ("Công suất", fmt_panel_float(sel_vessel_data.get("engine_power_kw"), " kW", 0)),
+                ("Dung tích", fmt_panel_float(sel_vessel_data.get("tonnage_gt"), " GT", 0)),
+                ("Mớn nước",  fmt_panel_float(sel_vessel_data.get("static_draught"), " m")),
+                ("Đích đến",  sel_vessel_data.get("static_destination")),
+                ("Cập nhật",  sel_vessel_data.get("timestamp")),
+                ("MMSI",      str(mmsi)),
+            ]
+            for label, value in reg_rows:
+                st.caption(f"{label}: {fmt_panel_value(value)}")
+
+        with st.expander("Phân tích hành vi", expanded=False):
+            render_info_rows([
+                ("Điểm đánh bắt",      fmt_panel_percent(sel_vessel_data.get("fishing_score"))),
+                ("Tin cậy hành vi",    fmt_panel_percent(sel_vessel_data.get("activity_confidence"))),
+                ("Tin cậy vị trí",     fmt_panel_percent(sel_vessel_data.get("location_confidence"))),
+                ("Phương pháp vị trí", fmt_panel_value(sel_vessel_data.get("location_method"))),
+            ])
+
         st.markdown("**Chuyến đi hiện tại**")
         if trip:
             tcol1, tcol2 = st.columns(2)
-            tcol1.metric("Mã chuyến", str(trip.get("trip_id") or "N/A"))
-            tcol2.metric("Điểm", fmt_count(trip.get("points")))
-            tcol3, tcol4 = st.columns(2)
-            tcol3.metric("Vi phạm", fmt_count(trip.get("violations")))
-            tcol4.metric(" ", "", label_visibility="hidden")
+            tcol1.metric("Vi phạm",  fmt_count(trip.get("violations")))
+            tcol2.metric("Điểm GPS", fmt_count(trip.get("points")))
             st.caption(
                 f"Bắt đầu: {trip.get('start_time', 'N/A')} · "
                 f"Kết thúc: {trip.get('end_time', 'N/A')}"
@@ -124,19 +124,25 @@ def render_selected_vessel_overlay(sel_vessel_data: dict | None) -> None:
         else:
             st.caption("Chưa có dữ liệu chuyến đi cho tàu này")
 
-        col_track, col_hide, col_clear = st.columns(3)
+        col_track, col_clear = st.columns(2)
         with col_track:
-            if st.button("Hiện lộ trình", key="btn_overlay_show_track", width="stretch"):
-                st.session_state["_request_track"] = True
-                st.rerun()
-        with col_hide:
-            if st.button("Ẩn lộ trình", key="btn_overlay_hide_track", width="stretch"):
-                st.session_state["_request_disable_track"] = True
-                st.rerun()
+            is_tracking = bool(st.session_state.get("layer_track_fragment", False))
+            btn_label = "Ẩn lộ trình" if is_tracking else "Hiện lộ trình"
+            if st.button(btn_label, key="btn_overlay_trail_toggle", width="stretch"):
+                if is_tracking:
+                    st.session_state["layer_track_fragment"] = False
+                    st.session_state["track_data_fragment"]  = None
+                else:
+                    _df = queries.load_vessel_trail(mmsi, limit=300)
+                    st.session_state["track_data_fragment"]  = _df
+                    st.session_state["layer_track_fragment"] = True
+                st.rerun(scope="fragment")
         with col_clear:
             if st.button("Bỏ chọn", key="btn_overlay_clear_sel", width="stretch"):
-                st.session_state["_request_clear_selection"] = True
-                st.rerun()
+                st.query_params.pop("mmsi", None)
+                st.session_state["layer_track_fragment"] = False
+                st.session_state["track_data_fragment"]  = None
+                st.rerun(scope="fragment")
 
 
 def render_map_search(vessels_all: list[dict]) -> None:
@@ -156,7 +162,7 @@ def render_map_search(vessels_all: list[dict]) -> None:
                 st.session_state["selected_region_last"] = _sel_region
                 if not st.session_state.get("lock_view_state"):
                     _r = REGIONS[_sel_region]
-                    st.session_state.pop("view_override", None)
+                    st.session_state.pop("view_override_fragment", None)
                     st.session_state["_vs"] = (_r["lat"], _r["lon"], _r["zoom"])
                 st.rerun()
 
@@ -173,7 +179,8 @@ def render_map_search(vessels_all: list[dict]) -> None:
                 mmsi_map[label] = mmsi_val
 
             default_idx = 0
-            curr_selected = st.session_state.get("selected_mmsi")
+            _mmsi_str = st.query_params.get("mmsi")
+            curr_selected = int(_mmsi_str) if _mmsi_str and _mmsi_str.isdigit() else None
             if curr_selected is not None:
                 for i, opt in enumerate(options[1:], start=1):
                     if mmsi_map.get(opt) == curr_selected:
@@ -190,13 +197,14 @@ def render_map_search(vessels_all: list[dict]) -> None:
 
             if selected_opt != "Tìm tàu cá...":
                 chosen_mmsi = mmsi_map[selected_opt]
-                if chosen_mmsi != st.session_state.get("selected_mmsi"):
-                    st.session_state["selected_mmsi"] = chosen_mmsi
-                    st.session_state["_request_disable_track"] = True
+                if chosen_mmsi != curr_selected:
+                    st.query_params["mmsi"] = str(chosen_mmsi)
+                    st.session_state["layer_track_fragment"] = False
+                    st.session_state["track_data_fragment"]  = None
                     if not st.session_state.get("lock_view_state"):
                         found = next((v for v in vessels_all if v["mmsi"] == chosen_mmsi), None)
                         if found:
-                            st.session_state["view_override"] = {
+                            st.session_state["view_override_fragment"] = {
                                 "lat": found["lat"], "lon": found["lon"], "zoom": 11,
                             }
                     st.rerun()
