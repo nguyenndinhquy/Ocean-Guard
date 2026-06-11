@@ -39,6 +39,44 @@
 
 <!-- Codex: append your entry here after each thread -->
 
+## 2026-06-11 — Thread codex/violation-history-modal: Dashboard violation history modal
+
+### Status
+[x] Done  [x] Needs Claude review  [ ] Blocked
+
+### Task completed
+Implemented the approved violation-history modal plan. Sidebar alert cards now include a history button that opens a two-column dialog with searchable violation-history vessels and per-vessel violation/outside-zone event details.
+
+### Files changed
+- `dashboard/state.py` — added `modal_open_mmsi` session-state trigger.
+- `dashboard/sidebar.py` — added history buttons next to existing alert focus buttons.
+- `dashboard/vessel_panel.py` — added `show_violation_history_modal()` dialog and modal formatting helpers.
+- `dashboard/main.py` — calls the modal after sidebar render when `modal_open_mmsi` is set.
+- `dashboard/queries.py` — added `load_vessel_violations(mmsi, limit)` read-only DuckDB query.
+- `dashboard/styles.css` — added modal list/event-row styles.
+- `context/STATE.md`, `context/TASK_BOARD.md`, `docs/implementation/dashboard-state.md`, `docs/ai-handoff.md` — updated session/task documentation.
+
+### Files NOT touched (intentionally)
+Processor and simulator files were not touched. Core dashboard files `dashboard/main.py` and `dashboard/queries.py` were touched because the approved plan explicitly required them.
+
+### How to test
+```powershell
+$env:PYTHONPYCACHEPREFIX='.tmp\pycache'; python -m py_compile dashboard/state.py dashboard/queries.py dashboard/sidebar.py dashboard/vessel_panel.py dashboard/main.py; Remove-Item Env:PYTHONPYCACHEPREFIX
+$env:PYTHONPATH='dashboard'; python -c "from sidebar import render_sidebar; from vessel_panel import show_violation_history_modal, render_selected_vessel_overlay; import queries; assert hasattr(queries, 'load_vessel_violations'); print('OK')"; Remove-Item Env:PYTHONPATH
+$env:PYTHONPATH='dashboard'; python -c "import queries; h=queries.load_violation_history(limit=1); print('history_rows', len(h)); m=int(h.iloc[0]['mmsi']) if not h.empty else None; df=queries.load_vessel_violations(m, limit=3) if m else None; print('event_rows', 0 if df is None else len(df)); print(list(df.columns) if df is not None else [])"; Remove-Item Env:PYTHONPATH
+python scripts/run_demo_check.py
+cd dashboard; streamlit run main.py
+# Click 📋 on any sidebar alert, search/select vessels in the modal, then close it.
+```
+
+### Known risks / edge cases
+`st.dialog` behavior needs a browser smoke test because import checks cannot validate modal lifecycle. The first `py_compile` attempt hit a Windows access-denied error on the existing `dashboard/__pycache__`; rerunning with `PYTHONPYCACHEPREFIX=.tmp\pycache` passed. The modal uses live in-memory vessel details when available and falls back to the latest alert row for speed/position.
+
+### Needs Claude deep review?
+[x] Yes — this task touched core dashboard files (`main.py`, `queries.py`) and adds a new modal flow  [ ] No, safe to merge as-is
+
+---
+
 ## 2026-06-10 — Thread codex/sidebar-alert-key-fix: Streamlit duplicate alert keys
 
 ### Status

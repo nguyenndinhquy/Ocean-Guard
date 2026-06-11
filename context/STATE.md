@@ -1,7 +1,7 @@
 # Ocean Guard — Project State & Task List
 
 > **Primary LLM context file.** Read this first every session.
-> Last updated: 2026-06-10 (session-i5 — dashboard UX-08 map fragment + query params + view fix complete)
+> Last updated: 2026-06-11 (codex/violation-history-modal — dashboard violation history modal implemented)
 
 > **Remaining plan last updated: 2026-06-06** — see "Remaining Work Plan" section below.
 
@@ -159,6 +159,12 @@ Start order: processor → simulator → dashboard.
   - Chạy offline (conformance + throughput + reconnect): `python benchmarks/run_all_benchmarks.py`
   - Chạy đầy đủ (cần processor + sim đang chạy): `python benchmarks/run_all_benchmarks.py --with-live`
   - Done 2026-06-08; results measured 2026-06-09 → `benchmarks/results/summary.md`
+
+- `[x]` **Dashboard violation history modal**
+  - Sidebar alert cards now include a history button that opens a two-column modal.
+  - Modal left column lists recent violation-history vessels with search; right column shows selected vessel details and recent violation/outside-zone events.
+  - Files: `dashboard/state.py`, `dashboard/sidebar.py`, `dashboard/vessel_panel.py`, `dashboard/styles.css`, plus core dashboard files `dashboard/main.py`, `dashboard/queries.py`
+  - Verify: `python -m py_compile dashboard/state.py dashboard/queries.py dashboard/sidebar.py dashboard/vessel_panel.py dashboard/main.py`; dashboard smoke should confirm modal open/select/close behavior.
 
 ### Deferred — Do not reopen without explicit owner decision
 
