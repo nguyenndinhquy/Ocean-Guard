@@ -39,6 +39,42 @@
 
 <!-- Codex: append your entry here after each thread -->
 
+## 2026-06-11 — Thread codex/violation-history-modal-fix: Modal review fixes
+
+### Status
+[x] Done  [x] Needs Claude review  [ ] Blocked
+
+### Task completed
+Fixed the confirmed modal regressions from review: dialog no longer closes on internal reruns, modal alert button keys no longer collide, `load_vessel_violations()` closes DuckDB connections in `finally`, modal speed/lat/lon fall back when live values are `None`, and modal trip/event queries now use cached data-loader wrappers.
+
+### Files changed
+- `dashboard/main.py` — stopped clearing `modal_open_mmsi` immediately after calling the dialog.
+- `dashboard/sidebar.py` — changed modal button keys to use the full alert focus key.
+- `dashboard/queries.py` — wrapped `load_vessel_violations()` connection lifecycle in `finally`.
+- `dashboard/data_loaders.py` — added cached modal wrappers for trip summary and vessel violation events.
+- `dashboard/vessel_panel.py` — added explicit close button, fixed selected-vessel reset/fallback logic, and switched modal queries to cached wrappers.
+- `context/STATE.md`, `context/TASK_BOARD.md`, `docs/implementation/dashboard-state.md`, `docs/ai-handoff.md` — documented the bugfix pass.
+
+### Files NOT touched (intentionally)
+Processor and simulator files were not touched. Core dashboard files `dashboard/main.py` and `dashboard/queries.py` were touched because the review findings were in those files.
+
+### How to test
+```powershell
+$env:PYTHONPYCACHEPREFIX='.tmp\pycache'; python -m py_compile dashboard/main.py dashboard/sidebar.py dashboard/queries.py dashboard/data_loaders.py dashboard/vessel_panel.py; Remove-Item Env:PYTHONPYCACHEPREFIX
+$env:PYTHONPATH='dashboard'; python -c "from sidebar import render_sidebar; from vessel_panel import show_violation_history_modal; from data_loaders import load_vessel_trip, load_vessel_violation_events; import queries; assert hasattr(queries, 'load_vessel_violations'); print('OK')"; Remove-Item Env:PYTHONPATH
+python -c "import ast, pathlib; tree=ast.parse(pathlib.Path('dashboard/sidebar.py').read_text(encoding='utf-8')); keys=[]\nfor n in ast.walk(tree):\n    if isinstance(n, ast.Call) and isinstance(getattr(n.func, 'attr', None), str) and n.func.attr == 'button':\n        for kw in n.keywords:\n            if kw.arg == 'key': keys.append(ast.unparse(kw.value))\nassert not any('[-12:]' in k and 'modal_open' in k for k in keys)"
+$env:PYTHONPATH='dashboard'; python -c "from data_loaders import load_vessel_violation_events, load_vessel_trip; import queries; h=queries.load_violation_history(limit=1); m=int(h.iloc[0]['mmsi']) if not h.empty else None; print('events', len(load_vessel_violation_events.__wrapped__(m, 3)) if m else 0); print('trip_keys', sorted(load_vessel_trip.__wrapped__(m).keys()) if m else [])"; Remove-Item Env:PYTHONPATH
+python scripts/run_demo_check.py
+```
+
+### Known risks / edge cases
+Browser smoke is still needed to validate Streamlit `st.dialog` lifecycle with the X close affordance. The explicit "Đóng" button is the reliable close path because it clears `modal_open_mmsi`.
+
+### Needs Claude deep review?
+[x] Yes — this fixes review findings in core dashboard files (`main.py`, `queries.py`)  [ ] No, safe to merge as-is
+
+---
+
 ## 2026-06-11 — Thread codex/violation-history-modal: Dashboard violation history modal
 
 ### Status

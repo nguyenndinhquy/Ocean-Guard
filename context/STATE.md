@@ -1,7 +1,7 @@
 # Ocean Guard — Project State & Task List
 
 > **Primary LLM context file.** Read this first every session.
-> Last updated: 2026-06-11 (codex/violation-history-modal — dashboard violation history modal implemented)
+> Last updated: 2026-06-11 (codex/violation-history-modal-fix — modal lifecycle/key/connection fixes)
 
 > **Remaining plan last updated: 2026-06-06** — see "Remaining Work Plan" section below.
 
@@ -163,6 +163,7 @@ Start order: processor → simulator → dashboard.
 - `[x]` **Dashboard violation history modal**
   - Sidebar alert cards now include a history button that opens a two-column modal.
   - Modal left column lists recent violation-history vessels with search; right column shows selected vessel details and recent violation/outside-zone events.
+  - Fix 2026-06-11: modal trigger now persists across modal reruns, history button keys use full alert keys, DuckDB connection cleanup uses `finally`, modal speed/lat/lon fall back when live values are `None`, and modal trip/event queries use cached data-loader wrappers.
   - Files: `dashboard/state.py`, `dashboard/sidebar.py`, `dashboard/vessel_panel.py`, `dashboard/styles.css`, plus core dashboard files `dashboard/main.py`, `dashboard/queries.py`
   - Verify: `python -m py_compile dashboard/state.py dashboard/queries.py dashboard/sidebar.py dashboard/vessel_panel.py dashboard/main.py`; dashboard smoke should confirm modal open/select/close behavior.
 
