@@ -872,3 +872,60 @@ section[data-testid="stSidebar"] .og-zone-legend {
     line-height: 1.4;
 }
 
+/* ── Alert status banner ────────────────────────────────────────────────── */
+.og-alert-status {
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    margin-bottom: 8px;
+    display: block;
+}
+.og-alert-status-active {
+    background: #FEF2F2;
+    color: #B91C1C;
+    border: 1px solid #FECACA;
+}
+.og-alert-status-ok {
+    background: #F0FDF4;
+    color: #166534;
+    border: 1px solid #BBF7D0;
+}
+
+/* ── Alert card coordinate line ─────────────────────────────────────────── */
+.og-alert-card-coord {
+    font-size: 10px;
+    color: #6B7280;
+    font-family: monospace;
+    margin-top: 2px;
+    margin-bottom: 1px;
+}
+
+/* ── Ẩn Streamlit auto-generated multipage navigation ───────────────────── */
+[data-testid="stSidebarNav"] {
+    display: none !important;
+}
+
+/* ── Alert focus buttons (→) — ghost / icon style ───────────────────────── */
+/* Ghi đè CSS sidebar button toàn cục chỉ trong wrapper afbtn_* */
+[class*="st-key-afbtn_"] [data-testid="stButton"] > button {
+    background: rgba(255, 255, 255, 0.7) !important;
+    border: 1px solid #d1d5db !important;
+    color: #6b7280 !important;
+    min-height: 28px !important;
+    height: 28px !important;
+    width: auto !important;
+    padding: 0 8px !important;
+    font-size: 14px !important;
+    font-weight: 400 !important;
+    border-radius: 6px !important;
+    line-height: 1 !important;
+    box-shadow: none !important;
+}
+[class*="st-key-afbtn_"] [data-testid="stButton"] > button:hover {
+    background: #eff6ff !important;
+    border-color: #3b82f6 !important;
+    color: #1d4ed8 !important;
+    box-shadow: none !important;
+}
+

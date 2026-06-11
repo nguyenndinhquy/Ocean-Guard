@@ -80,28 +80,28 @@ def build_geo_boundary_layers() -> dict[str, list[dict]]:
             "eez_200nm",
             "eez_v12.gpkg",
             "EEZ 200nm",
-            [255, 215, 0, 220],   # gold
+            [240, 180, 0, 230],   # gold
             0.02,
         ),
         (
             "territorial_12nm",
             "eez_12nm_v4.gpkg",
             "Lãnh hải 12nm",
-            [0, 200, 255, 220],   # cyan
+            [0, 160, 200, 220],   # cyan
             0.01,
         ),
         (
             "contiguous_24nm",
             "eez_24nm_v4.gpkg",
             "Vùng tiếp giáp 24nm",
-            [100, 255, 150, 200], # light green
+            [80, 200, 120, 180],  # light green
             0.01,
         ),
         (
             "internal_waters",
             "eez_internal_waters_v4.gpkg",
             "Nội thủy",
-            [80, 180, 255, 200],  # light blue
+            [100, 180, 255, 160], # light blue
             0.005,
         ),
     ]
