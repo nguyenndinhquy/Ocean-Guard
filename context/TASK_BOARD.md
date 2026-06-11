@@ -921,6 +921,7 @@ Owner
 
 | Date | Thread | Task | Result |
 | ---- | ------ | ---- | ------ |
+| 2026-06-11 | codex/violation-history-modal | Dashboard violation history modal | Sidebar alert cards can open a two-column violation-history modal with searchable vessel list and per-vessel event details |
 | 2026-06-10 | Claude (session-i5) | UX-08 map fragment + query params + view fix | map_section wrapped in @st.fragment; selected_mmsi migrated to query_params; view reset fixed; boundary styled; TextLayer EEZ added |
 | 2026-06-10 | codex/ux-07-sidebar-wave3 | UX-07 sidebar alerts + historical page | Sidebar alerts moved from popover to inline expanders; historical AIS 2024 moved to separate Streamlit page |
 | 2026-06-10 | codex/ux-06-boundary-styles | UX-06 boundary line styling | Boundary colors softened and styled boundary PathLayer builder added for UX-08 integration |
