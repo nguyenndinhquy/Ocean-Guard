@@ -92,6 +92,8 @@ def init_session_state() -> None:
         "layer_track_fragment":   False,
         "track_data_fragment":    None,
         "view_override_fragment": None,
+        # modal state
+        "modal_open_mmsi": None,
     }
     for key, value in defaults.items():
         if key not in st.session_state:

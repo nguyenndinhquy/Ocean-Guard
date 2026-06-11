@@ -42,7 +42,11 @@ from state import (
     TIME_WINDOW_MINUTES,
     init_session_state,
 )
-from vessel_panel import render_map_search, render_selected_vessel_overlay
+from vessel_panel import (
+    render_map_search,
+    render_selected_vessel_overlay,
+    show_violation_history_modal,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -333,6 +337,16 @@ render_sidebar(
     _live_bundle["ok"],
     alert_data,
 )
+
+# ── Violation history modal ───────────────────────────────────────────────────
+_modal_mmsi = st.session_state.get("modal_open_mmsi")
+if _modal_mmsi is not None:
+    show_violation_history_modal(
+        init_mmsi=int(_modal_mmsi),
+        violation_history=alert_data["violation_history"],
+        vessels_all=vessels_all,
+    )
+    st.session_state["modal_open_mmsi"] = None
 
 # ── Zone alert points (tính ngoài fragment — layer_track_and_events trigger full rerun) ─
 zone_event_points: list[dict] = []

@@ -127,7 +127,7 @@ def _render_alert_card(
     _bkey = button_key or _alert_focus_key("card", id(row), row)
     _wrap = btn_container_key or f"afbtn_{_bkey[-12:]}"
 
-    col_card, col_btn = st.columns([5, 1])
+    col_card, col_focus, col_modal = st.columns([5, 1, 1])
     if compact:
         with col_card:
             st.markdown(
@@ -138,11 +138,16 @@ def _render_alert_card(
                 f"</div>",
                 unsafe_allow_html=True,
             )
-        with col_btn:
+        with col_focus:
             if mmsi_val is not None:
                 with st.container(key=_wrap):
                     if st.button("→", key=_bkey, help="Xem trên bản đồ"):
                         st.query_params["mmsi"] = str(int(mmsi_val))
+        with col_modal:
+            if mmsi_val is not None:
+                if st.button("📋", key=f"modal_open_{_bkey[-12:]}", help="Mở lịch sử vi phạm"):
+                    st.session_state["modal_open_mmsi"] = int(mmsi_val)
+                    st.rerun()
     else:
         with col_card:
             st.markdown(
@@ -160,11 +165,16 @@ def _render_alert_card(
                 f"</div>",
                 unsafe_allow_html=True,
             )
-        with col_btn:
+        with col_focus:
             if mmsi_val is not None:
                 with st.container(key=_wrap):
                     if st.button("→", key=_bkey, help="Xem trên bản đồ"):
                         st.query_params["mmsi"] = str(int(mmsi_val))
+        with col_modal:
+            if mmsi_val is not None:
+                if st.button("📋", key=f"modal_open_{_bkey[-12:]}", help="Mở lịch sử vi phạm"):
+                    st.session_state["modal_open_mmsi"] = int(mmsi_val)
+                    st.rerun()
 
 
 def _render_alerts(alert_data: dict[str, list[dict]]) -> None:
