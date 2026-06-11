@@ -3,22 +3,23 @@
 > Purpose: Record the current behavior of the Streamlit dashboard module.
 > Use when: You are changing UI, queries, map layers, or dashboard data access.
 
-Status: implemented. Browser smoke verified 2026-06-06. UX overhaul verified 2026-06-08.
+Status: implemented. UX overhaul (UX-01→08) complete 2026-06-10.
 
 ## File Summary
 
 | File | Summary |
 |---|---|
 | `dashboard/config.py` | Dashboard paths, status colors, restricted-zone H3 records (opacity alpha=18), historical Parquet inputs, and map constants. `_MAP_DISPLAY_RESOLUTION = 7` controls H3 coarsening for the map layer. |
-| `dashboard/formatters.py` | Display helpers: `mmsi_to_vessel_reg()` generates deterministic VN vessel registration numbers from MMSI; `vessel_display_name()` prefers AIS name then falls back to registration number. |
-| `dashboard/main.py` | Streamlit entry point: page layout, sidebar, map orchestration. Auto-refresh always on (`st_autorefresh` unconditional). Timeline overlay rendered as floating container below map. |
-| `dashboard/styles.css` | All dashboard CSS: app chrome, sidebar, map viewport, shared components. Includes search overlay text-color fix and timeline overlay absolute positioning. |
-| `dashboard/sidebar.py` | Sidebar: "Giám sát Live" tab (metrics, bell popover, zone events, filter radio, auto-refresh slider) and "Lịch sử & Ngư trường" tab (map source selector, AIS 2024 section). Footer: layer checkboxes + data health. |
-| `dashboard/state.py` | Session state init. `STATUS_FILTER_MAP` has 3 entries: Tất cả / Đang hoạt động / Cảnh báo. Migration resets obsolete filter values and removes deprecated keys. |
-| `dashboard/vessel_panel.py` | Selected vessel overlay and map search — display uses vessel registration number as primary identifier. |
+| `dashboard/formatters.py` | Display helpers: `mmsi_to_vessel_reg()` generates deterministic VN vessel registration numbers from MMSI; `vessel_display_name()` prefers AIS name then falls back to registration number; `live_staleness_minutes()` returns minutes since last DB update for staleness banner. |
+| `dashboard/main.py` | Streamlit entry point: page layout, sidebar, map orchestration. Auto-refresh always on (`st_autorefresh`). Staleness banner shown above map when data is > 5 min old. Map rendering is wrapped in `@st.fragment map_section()` — clicking a vessel triggers only a fragment re-run, not a full page reload. No map source / timeline / historical_activity overlay. |
+| `dashboard/styles.css` | All dashboard CSS: app chrome, sidebar, map viewport, shared components. Includes search overlay text-color fix. |
+| `dashboard/sidebar.py` | Sidebar: Tab "Giám sát Live" (fleet overview + inline refresh, inline alert status/expanders, layer controls, status filter) and Tab "Lịch sử & Ngư trường" linking to the dedicated AIS 2024 analysis page. Footer: auto-refresh slider only. `render_sidebar(fleet_summary, db_status, bundle_ok, alert_data)`. |
+| `dashboard/pages/1_Lich_su_Ngu_truong.py` | Streamlit multipage page for AIS 2024 historical fishing-ground analysis: quarter/custom date filters, vessel-class filter, fishing-only toggle, summary metrics, top-vessels table, and bar chart. |
+| `dashboard/state.py` | Session state init. `STATUS_FILTER_MAP` has 4 entries: Tất cả / Đang hoạt động / Ngoài vùng EEZ / Vi phạm IUU. `hist_max_cells` hardcoded default 8000. `hist_quarter` default "Q4". Fragment-local keys: `layer_track_fragment`, `track_data_fragment`, `view_override_fragment`. Deferred flags `_request_track/_clear_selection/_disable_track` removed — obsolete. |
+| `dashboard/vessel_panel.py` | Selected vessel overlay and map search. Primary identifier is VN vessel registration number. Header shows status only (no raw MMSI). Technical details in 2 collapsed expanders: "Thông tin đăng ký" and "Phân tích hành vi". Trail toggle is 1 button; trail uses fragment-local state (`layer_track_fragment`, `track_data_fragment`). Action buttons call `st.rerun(scope="fragment")`. Map search writes `st.query_params["mmsi"]` and `view_override_fragment`. |
 | `dashboard/queries.py` | DuckDB and Parquet query layer — all time-windowed live queries use event-time anchor (`MAX(timestamp)`) instead of `now()`. |
-| `dashboard/layers.py` | PyDeck layer builders. `prepare_vessel_data()` adds `vessel_reg` field; tooltip titles use registration number format. |
-| `dashboard/geo_layers.py` | Geo boundary loading helpers for EEZ/FAO datasets. |
+| `dashboard/layers.py` | PyDeck layer builders. `prepare_vessel_data()` adds `vessel_reg` field. All tooltips use vessel registration number. No timeline layer functions. Includes `_BOUNDARY_STYLES` and `build_geo_line_layer_styled()` — used by `main.py` boundary loop. Old `build_geo_line_layer()` retained but no longer called. |
+| `dashboard/geo_layers.py` | Geo boundary loading helpers for EEZ/FAO datasets. Boundary line colors are softened for EEZ, territorial, contiguous, and internal-waters layers. |
 | `dashboard/zones.py` | Maritime zone definitions and H3 zone/coverage helpers used by dashboard map layers. |
 
 Detailed feature documentation: `docs/implementation/dashboard-features.md`.
@@ -29,47 +30,40 @@ Detailed feature documentation: `docs/implementation/dashboard-features.md`.
 - Reads DuckDB in read-only mode.
 - Uses retry logic around short DuckDB write locks.
 - Auto-refreshes to show recent vessel positions.
-- Demo-live defaults keep the first render light: vessel markers, maritime
-  boundaries/restricted zones, and track/events are enabled; H3 density and
-  historical AIS overlays are disabled until the user turns them on.
+- Demo-live defaults: vessel markers, maritime boundaries/restricted zones, and track/events enabled; H3 density and historical AIS overlays disabled until user turns them on.
 - Separates query logic in `queries.py` and PyDeck layer construction in `layers.py`.
-- FAO zone rendering is disabled in the active dashboard path because FAO layer /
-  region selector work is deferred by `context/RULES.md`.
+- FAO zone rendering is disabled in the active dashboard path because FAO layer / region selector work is deferred by `context/RULES.md`.
 
 ## UI Capabilities
 
-- Latest vessel positions with standardised tooltip (vessel registration number [e.g. `QNg-95739-TS`], status, speed, H3, violation/outside-zone flags). Raw MMSI no longer exposed in UI.
+- Latest vessel positions with standardised tooltip (vessel registration number e.g. `QNg-95739-TS`, status, speed, violation/outside-zone flags). Raw MMSI never exposed in UI.
 - Vessel status styling (Underway / Fishing / IUU Suspect / Anchored / Outside Zone).
-- Selected vessel detail panel: displays Vietnamese vessel registration number (`mmsi_to_vessel_reg()`), position, H3 index, violation/outside-zone flags (colour-coded), registry metadata.
-- Vessel routes/trip details with trail up to 300 historical points; violation points coloured red.
-- **Alert bell (🔔)**: `st.popover()` button in "Giám sát Live" tab. Badge shows recent violation count or "Không có cảnh báo mới". Popover contains recent alerts (last 3 min) + collapsible history (up to 75 entries). All rows display vessel registration numbers.
-- Status filter radio: 3 options only — "Tất cả" / "Đang hoạt động" (Underway+Fishing) / "Cảnh báo" (IUU Suspect+Outside Zone). Deprecated "Khung thời gian" selectbox removed.
-- Auto-refresh always enabled; no checkbox toggle. Only interval slider (10–300s, default 30s).
-- Map source selector (Live mới nhất / Lộ trình Live / AIS 2024) moved into "Lịch sử & Ngư trường" tab.
-- Timeline overlay: horizontal slider floating at bottom of map, visible only when map source is not "Live latest".
-- Maritime boundary line layers (EEZ 200 nm, Territorial 12 nm, Contiguous 24 nm, Internal waters) from `data/geo/eez/`.
-- Restricted-zone H3 cell overlay from `data/seeds/restricted_zones_h3.json`. Opacity reduced to alpha=18 for less visual noise.
-  Display uses **res-7** coarsened cells (`_MAP_DISPLAY_RESOLUTION`); violation set lookup uses the full res-9 set (`RESTRICTED_ZONE_CELLS`). See §8 in `dashboard-features.md`.
-- Historical AIS 2024 summaries, activity cells, top vessels, and timeline points when Parquet seeds exist.
-- Quarter filter (Q1–Q4 presets) for historical AIS data; custom date range also available.
+- **Alert section**: inline status banner in "Giám sát Live" tab. Recent alerts open in an expanded section when present; alert history remains collapsed. Alert cards include vessel registration numbers, speed, timestamp, optional coordinates, and a focus button that writes `st.query_params["mmsi"]`.
+- **Fleet overview** (expanded by default): Vi phạm | Đang khai thác | Đang hoạt động | Tổng tàu (Vi phạm top-left for Z-scan). Inline refresh button next to timestamp.
+- **Layer controls** in Tab 1: Ranh giới & Vùng cấm / Mật độ H3 / Lộ trình & Sự kiện vùng / Ngư trường AIS 2024. Vessel layer always on — no checkbox.
+- **Status filter radio**: 4 options — "Tất cả" / "Đang hoạt động" (Underway+Fishing) / "Ngoài vùng EEZ" (Outside Zone) / "Vi phạm IUU" (IUU Suspect).
+- Auto-refresh always enabled; interval slider in footer (30–300s, default 30s).
+- **Staleness banner**: `st.warning` above map when `live_staleness_minutes > 5`.
+- Selected vessel detail panel: VN registration number, speed/heading/lat/lon, risk section (Mức rủi ro IUU + Trạng thái vùng + Hành vi), reason notes. Technical details in 2 collapsed expanders.
+- Vessel routes/trip details with trail up to 300 historical points; 1 trail toggle button.
+- Maritime boundary line layers (EEZ 200 nm, Territorial 12 nm, Contiguous 24 nm, Internal waters) from `data/geo/eez/`; each rendered with per-type width via `build_geo_line_layer_styled()`. TextLayer label "EEZ Việt Nam — 200 hải lý" always visible when EEZ boundary is shown.
+- Restricted-zone H3 cell overlay from `data/seeds/restricted_zones_h3.json`. Display uses **res-7** coarsened cells; violation lookup uses full res-9 set.
+- **Map selection via URL**: clicking a vessel sets `st.query_params["mmsi"]` — selection persists across page refresh. Fragment re-run on click keeps sidebar and data metrics stable.
+- Historical AIS 2024: detailed top-vessel analysis lives in the dedicated `pages/1_Lich_su_Ngu_truong.py` page. No historical activity overlay on the live map.
 - Fishing exploitation intensity layer: cells coloured/sized by `fishing_hours` from AIS 2024 Parquet.
-- Footer sidebar: "Lớp phủ bản đồ" + "Tình trạng dữ liệu" expanders (replaced old "Cấu hình nâng cao").
-- Map layers renamed: "Vị trí tàu", "Mật độ H3 (tàu hiện tại)", "Ranh giới & Vùng cấm", "Lộ trình & Sự kiện vùng".
-- Search bar CSS fixed: text visible in floating overlay (`st-key-map_search_overlay`).
 
 ## Map Layer Order (bottom → top)
 
 1. `fishing_grounds` — H3 hex zone fill (UNCLOS maritime zones)
 2. `restricted_zones` — H3 restricted-zone overlay
-3. `historical_activity` — AIS 2024 exploitation cells
-4. Boundary lines — EEZ/territorial/contiguous/internal waters path layers
+3. Boundary lines — EEZ/territorial/contiguous/internal waters path layers (styled widths via `build_geo_line_layer_styled`)
+4. `eez_label` — TextLayer label "EEZ Việt Nam — 200 hải lý" at lon=112.8, lat=14.5
 5. `zone_events` — Live maritime-zone entry/exit alerts
 6. `h3_density` — Fishing density H3 heatmap (available, off by default)
-7. `timeline_path` / `timeline_points` — Live timeline or AIS 2024 seed playback
-8. `selected_vessel_trail` / `selected_vessel_trail_points` — Selected vessel tracker
-9. `vessels` — Live vessel markers
-10. `vessel_ring` — Selected vessel highlight ring
-11. `headings` — Heading arrow lines
+7. `selected_vessel_trail` / `selected_vessel_trail_points` — Selected vessel tracker
+8. `vessels` — Live vessel markers
+9. `vessel_ring` — Selected vessel highlight ring
+10. `headings` — Heading arrow lines
 
 ## Data Sources
 

@@ -39,6 +39,276 @@
 
 <!-- Codex: append your entry here after each thread -->
 
+## 2026-06-10 — Thread codex/sidebar-alert-key-fix: Streamlit duplicate alert keys
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Fixed duplicate Streamlit button keys in the sidebar alert cards when multiple alert rows share the same vessel and second-level timestamp. Alert focus buttons now receive keys generated from list scope, row index, MMSI, raw timestamp, and alert type.
+
+### Files changed
+- `dashboard/sidebar.py` — added scoped alert focus key helper and passed unique keys from recent/history loops.
+- `docs/ai-handoff.md` — appended this handoff entry.
+
+### Files NOT touched (intentionally)
+`dashboard/main.py`, `dashboard/queries.py` — core dashboard files were not needed for this UI-only bug fix.
+
+### How to test
+```bash
+cd dashboard
+python -c "from sidebar import render_sidebar; print('OK')"
+
+cd ..
+python -c "import ast; tree=ast.parse(open('dashboard/sidebar.py', encoding='utf-8').read()); keys=[]\nfor n in ast.walk(tree):\n    if isinstance(n, ast.Call) and isinstance(getattr(n, 'func', None), ast.Attribute) and n.func.attr == 'button':\n        for kw in n.keywords:\n            if kw.arg == 'key': keys.append(ast.unparse(kw.value))\nassert not any('alert_focus_{mmsi_val}_{ts}' in k for k in keys)\nprint('button key check OK')"
+```
+
+### Known risks / edge cases
+The row index makes keys unique within one rendered alert list. If alert ordering changes between reruns, Streamlit treats the buttons as new widgets, which is acceptable for momentary focus buttons.
+
+### Needs Claude deep review?
+[ ] Yes  [x] No, safe to merge as-is
+
+---
+
+## 2026-06-10 — Thread Claude (session-i5): UX-08 map fragment + query params + view fix
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Wrapped the entire map rendering pipeline in a `@st.fragment` function (`map_section`), so clicking a vessel on the map triggers only a fragment re-run instead of a full page reload. Migrated `selected_mmsi` from `session_state` to `st.query_params["mmsi"]` for URL-persistent selection. Fixed the viewport-jump bug by popping `view_override_fragment` after `_vs` is saved. Updated vessel trail and clear buttons to use fragment-local state (`layer_track_fragment`, `track_data_fragment`) and `st.rerun(scope="fragment")`. Replaced `build_geo_line_layer()` boundary loop with `build_geo_line_layer_styled()`. Added `TextLayer` for EEZ 200nm label. Removed `historical_activity` overlay block (moved to dedicated page in UX-07).
+
+### Files changed
+- `dashboard/main.py` — removed deferred state block, added `@st.fragment map_section()`, updated boundary loop and TextLayer EEZ, removed historical_activity block
+- `dashboard/vessel_panel.py` — buttons use fragment-local state + `scope="fragment"`; search bar writes to `query_params` + `view_override_fragment`
+- `dashboard/state.py` — added 3 fragment-local keys, removed 3 deferred flag keys from defaults, added them to `_obsolete` migration list
+- `context/TASK_BOARD.md` — marked UX-08 done and added completed-thread row
+- `context/STATE.md` — updated session marker
+- `docs/ai-handoff.md` — this entry
+
+### Files NOT touched (intentionally)
+`dashboard/sidebar.py`, `dashboard/layers.py`, `dashboard/geo_layers.py` — no changes needed.
+
+### How to test
+```bash
+cd dashboard && streamlit run main.py
+# 1. Click tàu → sidebar không rebuild (metrics giữ nguyên)
+# 2. Click tàu → URL thay đổi ?mmsi=5XXXXXXX
+# 3. Refresh trang → tàu vẫn được chọn (query_params persist)
+# 4. Alert → button → URL thay đổi, panel hiện tàu
+# 5. Zoom out → TextLayer EEZ hiện ở vị trí đúng
+```
+
+### Known risks / edge cases
+- Fragment arg caching: khi fragment re-run do click tàu, `vessels_all` reused từ lần full-render trước — đây là hành vi đúng.
+- `render_map_search()` nằm ngoài fragment → search selection gây full rerun (acceptable, ít dùng).
+
+### Needs Claude deep review?
+[ ] Yes  [x] No, safe to merge as-is
+
+---
+
+## 2026-06-10 — Thread codex/ux-07-sidebar-wave3: UX-07 sidebar alerts + historical page
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Replaced the sidebar alert popover with inline status banners and recent/history expanders, adding coordinates and map-focus buttons to alert cards. Moved the historical AIS 2024 sidebar content to a dedicated Streamlit page and left the sidebar tab as a navigation link.
+
+### Files changed
+- `dashboard/sidebar.py` — replaced `_render_alert_card()` and `_render_alerts()`, removed `_render_historical_tab()`, replaced the history tab body with `st.page_link()`, and removed now-unused historical imports
+- `dashboard/styles.css` — appended alert status banner and coordinate-line CSS classes
+- `dashboard/pages/1_Lich_su_Ngu_truong.py` — new Streamlit page for AIS 2024 historical fishing-ground analysis
+- `context/TASK_BOARD.md` — marked UX-07 done and added completed-thread row
+- `context/STATE.md` — updated session marker
+- `docs/implementation/dashboard-state.md` — documented the new sidebar alert behavior and historical page
+- `docs/ai-handoff.md` — this entry
+
+### Files NOT touched (intentionally)
+`dashboard/main.py` and `dashboard/state.py` were not touched; UX-08 will read the `mmsi` query param and handle map fragment behavior.
+
+### How to test
+```powershell
+python -c "import ast; ast.parse(open('dashboard/pages/1_Lich_su_Ngu_truong.py', encoding='utf-8').read()); print('OK')"
+$env:PYTHONPATH='dashboard'; python -c "from sidebar import render_sidebar; print('OK')"; Remove-Item Env:PYTHONPATH
+python -c "import ast; tree = ast.parse(open('dashboard/sidebar.py', encoding='utf-8').read()); calls = [n.func.attr for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(getattr(n, 'func', None), ast.Attribute)]; assert 'popover' not in calls, 'popover vẫn còn trong sidebar.py'; print('popover removed OK')"
+python -m py_compile dashboard/sidebar.py dashboard/pages/1_Lich_su_Ngu_truong.py
+```
+
+Observed: page AST parse passed, sidebar import passed, `popover` check passed, and Python compile passed. A mistaken `py_compile dashboard/styles.css` was also tried and failed as expected because CSS is not Python.
+
+### Known risks / edge cases
+The alert focus buttons only write `st.query_params["mmsi"]`; selection behavior depends on UX-08. The new page filename follows the TASK_BOARD/link spelling `1_Lich_su_Ngu_truong.py`.
+
+### Needs Claude deep review?
+[x] Yes — UX-08 must wire query-param vessel selection and remove the old historical map block from `main.py`  [ ] No, safe to merge as-is
+
+## 2026-06-10 — Thread codex/ux-06-boundary-styles: UX-06 boundary line styling
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Softened the four maritime boundary colors and added a styled PathLayer builder that selects width/min/max pixels by boundary type. The legacy `build_geo_line_layer()` remains unchanged for the current `main.py` call path.
+
+### Files changed
+- `dashboard/geo_layers.py` — updated EEZ, territorial, contiguous, and internal-waters boundary colors
+- `dashboard/layers.py` — added `_BOUNDARY_STYLES` and `build_geo_line_layer_styled()`
+- `context/TASK_BOARD.md` — marked UX-06 done and added completed-thread row
+- `docs/implementation/dashboard-state.md` — documented the new boundary styling helper and color update
+- `docs/ai-handoff.md` — this entry
+
+### Files NOT touched (intentionally)
+`dashboard/main.py` was not touched; UX-08 will switch the call path to `build_geo_line_layer_styled()` and add the EEZ TextLayer.
+
+### How to test
+```powershell
+$env:PYTHONPATH='dashboard'; python -c "from layers import build_geo_line_layer_styled, _BOUNDARY_STYLES; print(list(_BOUNDARY_STYLES.keys()))"; Remove-Item Env:PYTHONPATH
+$env:PYTHONPATH='dashboard'; python -c "from geo_layers import build_geo_boundary_layers"; Remove-Item Env:PYTHONPATH
+python -m py_compile dashboard/layers.py dashboard/geo_layers.py
+```
+
+Observed: styled boundary keys printed `['eez', 'territorial', 'contiguous', 'internal']`; imports and compile checks passed.
+
+### Known risks / edge cases
+The root-level import form `from dashboard.layers import ...` still fails because `layers.py` imports sibling modules as top-level names (`import config`), an existing dashboard import convention. Use `PYTHONPATH=dashboard` or run from the dashboard app context.
+
+### Needs Claude deep review?
+[x] Yes — UX-08 still needs to wire the styled builder into `main.py` and add the EEZ TextLayer  [ ] No, safe to merge as-is
+
+## 2026-06-10 — Thread codex/ux-04-sidebar: UX-04 sidebar restructure
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Restructured the sidebar into focused live and historical controls. Removed the map source/data health sidebar sections, moved layer checkboxes into the Live tab, kept `coerce_date_range`, and added the historical top-vessels list.
+
+### Files changed
+- `dashboard/sidebar.py` — updated `render_sidebar()` signature/body, fleet metric ordering, layer controls, live filters, historical tab, and autorefresh footer
+- `context/TASK_BOARD.md` — marked UX-04 done and added completed-thread row
+- `docs/ai-handoff.md` — this entry
+
+### Files NOT touched (intentionally)
+`dashboard/main.py` was not touched; it still needs UX-05 to update the `render_sidebar()` call site. Core files and other dashboard files were left untouched for this task.
+
+### How to test
+```powershell
+python -m py_compile dashboard/sidebar.py
+$env:PYTHONPATH='dashboard'; python -c "from sidebar import render_sidebar"
+$env:PYTHONPATH='dashboard'; python -c "import inspect; from sidebar import render_sidebar; params=list(inspect.signature(render_sidebar).parameters.keys()); assert params == ['fleet_summary', 'db_status', 'bundle_ok', 'alert_data']; print('Signature OK:', params)"
+$env:PYTHONPATH='dashboard'; python -c "import sidebar as s
+for fn in ['_render_map_source_section','_render_timeline_source','_load_map_source','_render_map_source_playback','_render_map_layers','_render_data_health_footer','_render_data_health']:
+    assert not hasattr(s, fn), f'{fn} still exists'
+print('Deleted functions OK')"
+```
+
+Observed: compile/import/signature checks passed; removed-function check passed. Streamlit emitted expected cache warnings when imported outside a runtime.
+
+### Known risks / edge cases
+The dashboard app will still need UX-05 because `main.py` has not been updated to the new `render_sidebar()` signature or to remove map_source usage.
+
+### Needs Claude deep review?
+[x] Yes — sidebar API changed and requires UX-05 integration  [ ] No, safe to merge as-is
+
+## 2026-06-10 — Thread codex/ux-03-vessel-panel: UX-03 vessel panel restructure
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Simplified the selected-vessel overlay by removing raw MMSI from the header, showing only key risk rows upfront, moving technical details into collapsed expanders, compacting the trip section, and replacing two trail buttons with one toggle.
+
+### Files changed
+- `dashboard/vessel_panel.py` — refactored `render_selected_vessel_overlay()` per UX-03
+- `context/TASK_BOARD.md` — marked UX-03 done and added completed-thread row
+- `docs/ai-handoff.md` — this entry
+
+### Files NOT touched (intentionally)
+`render_map_search()` and all other files were left untouched for this task.
+
+### How to test
+```powershell
+python -m py_compile dashboard/vessel_panel.py
+$env:PYTHONPATH='dashboard'; python -c "from vessel_panel import render_selected_vessel_overlay, render_map_search"
+Select-String -Path dashboard/vessel_panel.py -Pattern 'btn_overlay_show_track','btn_overlay_hide_track','MMSI \{mmsi\}','h3_index'
+```
+
+Observed: compile/import checks passed; the `Select-String` check returned no matches for old keys/raw header/H3 field.
+
+### Known risks / edge cases
+MMSI remains in the collapsed "Thông tin đăng ký" expander as requested by the UX-03 plan for debug visibility.
+
+### Needs Claude deep review?
+[x] Yes — part of dashboard UX batch review  [ ] No, safe to merge as-is
+
+## 2026-06-10 — Thread codex/ux-02-layers: UX-02 layers tooltip cleanup
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Replaced raw MMSI in zone-event and historical-route tooltips with generated vessel registration labels, and removed the three obsolete timeline layer helpers.
+
+### Files changed
+- `dashboard/layers.py` — updated tooltip display strings and removed `prepare_timeline_data()`, `build_timeline_points_layer()`, and `build_timeline_path_layer()`
+- `context/TASK_BOARD.md` — marked UX-02 done and added completed-thread row
+- `docs/ai-handoff.md` — this entry
+
+### Files NOT touched (intentionally)
+`dashboard/main.py` was not touched; any remaining map_source references there are for UX-05.
+
+### How to test
+```powershell
+python -m py_compile dashboard/layers.py
+$env:PYTHONPATH='dashboard'; python -c "from layers import prepare_vessel_data, prepare_zone_events_data, build_h3_density_layer, build_vessel_layer, build_heading_layer"
+$env:PYTHONPATH='dashboard'; python -c "from layers import prepare_timeline_data"
+Select-String -Path dashboard/layers.py -Pattern 'MMSI \{','prepare_timeline_data','build_timeline_points_layer','build_timeline_path_layer'
+```
+
+Observed: compile/import checks passed; `prepare_timeline_data` import raised the expected `ImportError`; `Select-String` returned no matches for removed symbols/raw MMSI format.
+
+### Known risks / edge cases
+Timeline helpers are intentionally removed before UX-05 finishes deleting map_source usage in `main.py`.
+
+### Needs Claude deep review?
+[x] Yes — part of dashboard UX batch review  [ ] No, safe to merge as-is
+
+## 2026-06-10 — Thread codex/ux-01-state-formatters: UX-01 state + formatters + RULES
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Updated dashboard state defaults and status filter options for the UX overhaul, removed the obsolete map_source cache helper, and synchronized dashboard display rules with the new sidebar/filter plan.
+
+### Files changed
+- `dashboard/state.py` — changed `STATUS_FILTER_MAP` to four explicit options, bumped historical defaults, removed map_source defaults/constant, and added old map_source keys to migration cleanup
+- `dashboard/formatters.py` — removed `clear_map_source_cache()` and the `MAP_SOURCE_LIVE_LATEST` import
+- `context/RULES.md` — updated status-filter and map-layer display rules and removed the map-source selector rule
+- `context/TASK_BOARD.md` — claimed and closed UX-01, added completed-thread row
+- `docs/ai-handoff.md` — this entry
+
+### Files NOT touched (intentionally)
+Core files, `dashboard/main.py`, `dashboard/sidebar.py`, `dashboard/layers.py`, `dashboard/vessel_panel.py`, and other UX tasks were left untouched.
+
+### How to test
+```powershell
+$env:PYTHONIOENCODING='utf-8'; python -c "from dashboard.state import STATUS_FILTER_MAP, MAP_MIN_ZOOM; print(list(STATUS_FILTER_MAP.keys()))"
+$env:PYTHONPATH='dashboard'; python -c "from dashboard.formatters import mmsi_to_vessel_reg, fmt_count"
+python -c "from dashboard.state import MAP_SOURCE_LIVE_LATEST"
+```
+
+Observed: first command printed `['Tất cả', 'Đang hoạt động', 'Ngoài vùng EEZ', 'Vi phạm IUU']`; second command had no import error; third command raised the expected `ImportError`.
+
+### Known risks / edge cases
+`dashboard/main.py` and `dashboard/sidebar.py` may still reference map_source concepts until later UX tasks remove them. That is expected by the UX-01 plan and should be resolved before final smoke testing the whole dashboard.
+
+### Needs Claude deep review?
+[x] Yes — this is part of the dashboard UX overhaul batch and temporarily leaves downstream references for later tasks  [ ] No, safe to merge as-is
+
 ## 2026-06-09 — Thread codex/docs-and-tests: Processor LOG_LEVEL docs + formatter tests
 
 ### Status
