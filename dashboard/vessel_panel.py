@@ -22,6 +22,133 @@ from state import DEFAULT_REGION_KEY, REGIONS
 from status import status_label
 
 
+_VIOLATION_TYPE_LABELS: dict[str, str] = {
+    "violation": "Vùng cấm",
+    "outside_zone": "Ngoài EEZ",
+    "both": "Vùng cấm + ngoài EEZ",
+}
+
+
+def _modal_event_label(alert_type: object) -> str:
+    return _VIOLATION_TYPE_LABELS.get(str(alert_type or ""), "Cảnh báo")
+
+
+def _modal_coord(lat: object, lon: object) -> str:
+    if lat is None or lon is None:
+        return "N/A"
+    try:
+        return f"{float(lat):.4f}, {float(lon):.4f}"
+    except (TypeError, ValueError):
+        return "N/A"
+
+
+@st.dialog("📋 Lịch sử vi phạm IUU", width="large")
+def show_violation_history_modal(
+    init_mmsi: int,
+    violation_history: list[dict],
+    vessels_all: list[dict],
+) -> None:
+    """Dialog xem lịch sử vi phạm và chi tiết tàu theo MMSI được chọn."""
+    if st.session_state.get("modal_sel_mmsi_init") != init_mmsi:
+        st.session_state["modal_sel_mmsi"] = init_mmsi
+        st.session_state["modal_sel_mmsi_init"] = init_mmsi
+
+    sel_mmsi = int(st.session_state.get("modal_sel_mmsi") or init_mmsi)
+    live_by_mmsi = {int(v["mmsi"]): v for v in vessels_all if v.get("mmsi") is not None}
+    history_by_mmsi = {
+        int(r["mmsi"]): r for r in violation_history if r.get("mmsi") is not None
+    }
+
+    col_list, col_detail = st.columns([2, 3], gap="medium")
+    with col_list:
+        search = st.text_input("Tìm theo biển số", key="modal_search").strip().lower()
+        st.caption(f"{len(violation_history)} tàu có cảnh báo gần nhất")
+
+        matches = []
+        for row in violation_history:
+            raw_mmsi = row.get("mmsi")
+            if raw_mmsi is None:
+                continue
+            row_mmsi = int(raw_mmsi)
+            reg = mmsi_to_vessel_reg(row_mmsi)
+            if search and search not in reg.lower():
+                continue
+            matches.append((row_mmsi, reg, row))
+
+        if not matches:
+            st.info("Không tìm thấy tàu phù hợp.")
+
+        for idx, (row_mmsi, reg, row) in enumerate(matches[:75]):
+            is_selected = row_mmsi == sel_mmsi
+            cls = "og-modal-item og-modal-item-selected" if is_selected else "og-modal-item"
+            item_col, btn_col = st.columns([5, 1])
+            with item_col:
+                st.markdown(
+                    f"<div class='{cls}'>"
+                    f"<b>{_html.escape(reg)}</b><br/>"
+                    f"<span>{_html.escape(_modal_event_label(row.get('alert_type')))}</span>"
+                    f"<span style='float:right;'>{_html.escape(str(row.get('timestamp', ''))[:16])}</span>"
+                    f"</div>",
+                    unsafe_allow_html=True,
+                )
+            with btn_col:
+                if st.button("▶", key=f"modal_select_{idx}_{row_mmsi}", help="Xem chi tiết"):
+                    st.session_state["modal_sel_mmsi"] = row_mmsi
+                    st.rerun()
+
+    with col_detail:
+        vessel_live = live_by_mmsi.get(sel_mmsi, {})
+        latest_alert = history_by_mmsi.get(sel_mmsi, {})
+        reg = vessel_live.get("vessel_reg") or mmsi_to_vessel_reg(sel_mmsi)
+        display_name = vessel_display_name(sel_mmsi, vessel_live.get("static_vessel_name"))
+        risk_label = vessel_live.get("risk_label_vi") or "Đang theo dõi"
+        risk_class = risk_badge_class(vessel_live.get("risk_level"))
+
+        st.markdown(
+            "<div class='og-vessel-card-head'>"
+            "<div>"
+            f"<h3>{_html.escape(display_name)}</h3>"
+            f"<p>{_html.escape(reg)}</p>"
+            "</div>"
+            f"<span class='og-risk-badge {risk_class}'>{_html.escape(str(risk_label))}</span>"
+            "</div>",
+            unsafe_allow_html=True,
+        )
+
+        speed_val = vessel_live.get("speed", latest_alert.get("speed"))
+        lat_val = vessel_live.get("lat", latest_alert.get("lat"))
+        lon_val = vessel_live.get("lon", latest_alert.get("lon"))
+        trip = queries.load_vessel_trip(sel_mmsi)
+        events_df = queries.load_vessel_violations(sel_mmsi, limit=20)
+        events = events_df.to_dict("records") if not events_df.empty else []
+
+        dcol1, dcol2 = st.columns(2)
+        dcol1.metric("Tốc độ", fmt_panel_float(speed_val, " kn"))
+        dcol2.metric("Sự kiện", fmt_count(len(events)))
+        render_info_rows([
+            ("Loại tàu", fmt_panel_value(vessel_live.get("vessel_class") or vessel_live.get("static_ship_type"))),
+            ("Vị trí", _modal_coord(lat_val, lon_val)),
+            ("Trạng thái vùng", fmt_panel_value(vessel_live.get("zone_status_label_vi"))),
+            ("Chuyến hiện tại", fmt_panel_value(trip.get("trip_id")) if trip else "N/A"),
+            ("Điểm GPS", fmt_count(trip.get("points")) if trip else "0"),
+            ("Vi phạm chuyến", fmt_count(trip.get("violations")) if trip else "0"),
+        ])
+
+        st.markdown("**Sự kiện vi phạm gần nhất**")
+        if not events:
+            st.info("Chưa có sự kiện vi phạm cho tàu này.")
+        for event in events:
+            st.markdown(
+                "<div class='og-modal-violation-row'>"
+                f"<span><b>{_html.escape(str(event.get('timestamp', ''))[:16])}</b></span>"
+                f"<span>{_html.escape(_modal_event_label(event.get('alert_type')))}</span>"
+                f"<span>{_html.escape(fmt_panel_float(event.get('speed'), ' kn'))}</span>"
+                f"<span>{_html.escape(_modal_coord(event.get('lat'), event.get('lon')))}</span>"
+                "</div>",
+                unsafe_allow_html=True,
+            )
+
+
 def render_selected_vessel_overlay(sel_vessel_data: dict | None) -> None:
     """Panel nổi bên phải — thông tin chi tiết tàu được chọn trên bản đồ."""
     if sel_vessel_data is None:

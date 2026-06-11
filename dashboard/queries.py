@@ -809,6 +809,46 @@ def load_vessel_trip(mmsi: int) -> dict:
     return {}
 
 
+def load_vessel_violations(mmsi: int, limit: int = 50) -> pd.DataFrame:
+    """Các sự kiện vi phạm / ngoài vùng gần nhất của một tàu."""
+    if not os.path.exists(config.DB_PATH):
+        return pd.DataFrame()
+    limit = _clamp_int(limit, default=50, min_value=1, max_value=200)
+    for _ in range(_MAX_RETRIES):
+        try:
+            conn = _connect()
+            df = conn.execute("""
+                SELECT
+                    timestamp,
+                    lat,
+                    lon,
+                    speed,
+                    trip_id,
+                    is_violation,
+                    is_outside_zone,
+                    CASE
+                        WHEN COALESCE(is_violation, FALSE)
+                         AND COALESCE(is_outside_zone, FALSE) THEN 'both'
+                        WHEN COALESCE(is_violation, FALSE) THEN 'violation'
+                        ELSE 'outside_zone'
+                    END AS alert_type
+                FROM raw_vms
+                WHERE mmsi = ?
+                  AND (
+                      COALESCE(is_violation, FALSE) = TRUE
+                      OR COALESCE(is_outside_zone, FALSE) = TRUE
+                  )
+                ORDER BY timestamp DESC
+                LIMIT ?
+            """, [mmsi, limit]).fetchdf()
+            conn.close()
+            return df
+        except Exception as exc:
+            logger.warning("load_vessel_violations failed (mmsi=%s): %s", mmsi, exc)
+            time.sleep(_RETRY_DELAY)
+    return pd.DataFrame()
+
+
 def load_db_status() -> dict:
     """Trạng thái DB: tồn tại, lần ghi cuối, số bản ghi, kích thước file.
 
