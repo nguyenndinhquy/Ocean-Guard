@@ -146,13 +146,6 @@ def fmt_alert_mmsi(value, vessel_name: str | None = None) -> str:
         return str(value)
 
 
-def fmt_zone_event(row: dict) -> str:
-    event = str(row.get("event") or "").lower()
-    event_vi = {"entered": "Vào", "exited": "Ra"}.get(event, event or "?")
-    zone_type = str(row.get("zone_type") or "N/A").replace("_", " ")
-    return f"{event_vi} · {zone_type}"
-
-
 def fmt_panel_value(value, suffix: str = "") -> str:
     if value is None:
         return "N/A"
