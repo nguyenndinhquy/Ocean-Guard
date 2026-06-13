@@ -3,7 +3,7 @@
 > Purpose: Record the current behavior of the Streamlit dashboard module.
 > Use when: You are changing UI, queries, map layers, or dashboard data access.
 
-Status: implemented. UX overhaul (UX-01→08) complete 2026-06-10. Violation history modal added and bug-fixed 2026-06-11. Plan-01 sidebar safe-scope cleanup applied 2026-06-13. Plan-02 (map legend/layer) and Plan-03 (performance) complete 2026-06-13.
+Status: implemented. UX overhaul (UX-01→08) complete 2026-06-10. Violation history modal added and bug-fixed 2026-06-11. Plan-01–04 complete 2026-06-13: sidebar cleanup, map legend/layers, performance optimizations, dead-code removal.
 
 ## File Summary
 
@@ -20,7 +20,7 @@ Status: implemented. UX overhaul (UX-01→08) complete 2026-06-10. Violation his
 | `dashboard/queries.py` | DuckDB and Parquet query layer — all time-windowed live queries use event-time anchor (`MAX(timestamp)`) instead of `now()`. Includes `load_vessel_violations(mmsi, limit)` for modal event details. |
 | `dashboard/data_loaders.py` | Streamlit-cached wrappers for geo/live/historical data. `load_vessels_prepared()` caches vessel + arrow list by `window_end` anchor (TTL 60 s); uses `_df_raw` prefix so `st.cache_data` does not hash the DataFrame. Modal-specific wrappers `load_vessel_trip()` and `load_vessel_violation_events()` cache per-vessel details for 30 seconds. |
 | `dashboard/layers.py` | PyDeck layer builders. `prepare_vessel_data()` uses `itertuples(index=False)` + `getattr` (no `iterrows`). `build_h3_density_layer()` uses `value_counts()` instead of manual loop. All tooltips use vessel registration number. Includes `_BOUNDARY_STYLES` and `build_geo_line_layer_styled()` — used by `main.py` boundary loop. |
-| `dashboard/geo_layers.py` | Geo boundary loading helpers for EEZ/FAO datasets. Boundary line colors are softened for EEZ, territorial, contiguous, and internal-waters layers. |
+| `dashboard/geo_layers.py` | Geo boundary loading helpers for EEZ/FAO datasets. `FAO_DIR` and `build_fao_zone_paths` removed (plan-04) — 0 callers, FAO layer deferred. Only `build_geo_boundary_layers()` remains. Boundary line colors are softened for EEZ, territorial, contiguous, and internal-waters layers. |
 
 
 Detailed feature documentation: `docs/implementation/dashboard-features.md`.

@@ -1,7 +1,7 @@
 # Ocean Guard — Project State & Task List
 
 > **Primary LLM context file.** Read this first every session.
-> Last updated: 2026-06-13 (plan-02 complete: map legend, remove UNCLOS fill, restricted-zone display res, decouple toggles; plan-03 complete: cache vessel prep by anchor, drop legacy queries, itertuples, h3 value_counts)
+> Last updated: 2026-06-13 (plan-02: map legend, remove UNCLOS fill, restricted-zone display res, decouple toggles; plan-03: cache vessel prep by anchor, drop legacy queries, itertuples, h3 value_counts; plan-04: remove dead FAO layer code, all cleanup complete)
 
 > **Remaining plan last updated: 2026-06-06** — see "Remaining Work Plan" section below.
 
