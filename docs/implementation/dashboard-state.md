@@ -3,7 +3,7 @@
 > Purpose: Record the current behavior of the Streamlit dashboard module.
 > Use when: You are changing UI, queries, map layers, or dashboard data access.
 
-Status: implemented. UX overhaul (UX-01→08) complete 2026-06-10. Violation history modal added and bug-fixed 2026-06-11. Plan-01 sidebar safe-scope cleanup applied 2026-06-13; fixed 60s refresh and state-key cleanup still require Claude follow-up in `dashboard/main.py` and `dashboard/state.py`.
+Status: implemented. UX overhaul (UX-01→08) complete 2026-06-10. Violation history modal added and bug-fixed 2026-06-11. Plan-01 sidebar safe-scope cleanup applied 2026-06-13. Plan-02 (map legend/layer) and Plan-03 (performance) complete 2026-06-13.
 
 ## File Summary
 
@@ -18,8 +18,8 @@ Status: implemented. UX overhaul (UX-01→08) complete 2026-06-10. Violation his
 | `dashboard/state.py` | Session state init. `STATUS_FILTER_MAP` has 4 entries: Tất cả / Đang hoạt động / Ngoài vùng EEZ / Vi phạm IUU. `hist_max_cells` hardcoded default 8000. `hist_quarter` default "Q4". Fragment-local keys: `layer_track_fragment`, `track_data_fragment`, `view_override_fragment`. Modal trigger key: `modal_open_mmsi`. Deferred flags `_request_track/_clear_selection/_disable_track` removed — obsolete. |
 | `dashboard/vessel_panel.py` | Selected vessel overlay, map search, and violation-history dialog. Primary identifier is VN vessel registration number. Header shows status only (no raw MMSI). Technical details in 2 collapsed expanders: "Thông tin đăng ký" and "Phân tích hành vi". Trail toggle is 1 button; trail uses fragment-local state (`layer_track_fragment`, `track_data_fragment`). Action buttons call `st.rerun(scope="fragment")`. Map search writes `st.query_params["mmsi"]` and `view_override_fragment`. |
 | `dashboard/queries.py` | DuckDB and Parquet query layer — all time-windowed live queries use event-time anchor (`MAX(timestamp)`) instead of `now()`. Includes `load_vessel_violations(mmsi, limit)` for modal event details. |
-| `dashboard/data_loaders.py` | Streamlit-cached wrappers for geo/live/historical data. Modal-specific wrappers `load_vessel_trip()` and `load_vessel_violation_events()` cache per-vessel details for 30 seconds. |
-| `dashboard/layers.py` | PyDeck layer builders. `prepare_vessel_data()` adds `vessel_reg` field. All tooltips use vessel registration number. No timeline layer functions. Includes `_BOUNDARY_STYLES` and `build_geo_line_layer_styled()` — used by `main.py` boundary loop. Old `build_geo_line_layer()` retained but no longer called. |
+| `dashboard/data_loaders.py` | Streamlit-cached wrappers for geo/live/historical data. `load_vessels_prepared()` caches vessel + arrow list by `window_end` anchor (TTL 60 s); uses `_df_raw` prefix so `st.cache_data` does not hash the DataFrame. Modal-specific wrappers `load_vessel_trip()` and `load_vessel_violation_events()` cache per-vessel details for 30 seconds. |
+| `dashboard/layers.py` | PyDeck layer builders. `prepare_vessel_data()` uses `itertuples(index=False)` + `getattr` (no `iterrows`). `build_h3_density_layer()` uses `value_counts()` instead of manual loop. All tooltips use vessel registration number. Includes `_BOUNDARY_STYLES` and `build_geo_line_layer_styled()` — used by `main.py` boundary loop. |
 | `dashboard/geo_layers.py` | Geo boundary loading helpers for EEZ/FAO datasets. Boundary line colors are softened for EEZ, territorial, contiguous, and internal-waters layers. |
 
 
