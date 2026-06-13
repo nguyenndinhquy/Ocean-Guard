@@ -7,7 +7,6 @@ Sources (data/):
   eez_12nm_v4.gpkg        — Lãnh hải 12 nm
   eez_24nm_v4.gpkg        — Vùng tiếp giáp 24 nm
   eez_internal_waters_v4.gpkg — Nội thủy
-  World_Fao_Zones.shp     — Vùng đánh cá FAO (zone 71 — Tây Thái Bình Dương)
 """
 
 import os
@@ -15,7 +14,6 @@ import geopandas as gpd
 
 _DATA_ROOT = os.path.join(os.path.dirname(__file__), "..", "data")
 EEZ_DIR    = os.path.join(_DATA_ROOT, "geo", "eez")
-FAO_DIR    = os.path.join(_DATA_ROOT, "geo", "fao")
 
 
 def _geom_to_paths(geom, tolerance: float = 0.02) -> list[list]:
@@ -117,31 +115,3 @@ def build_geo_boundary_layers() -> dict[str, list[dict]]:
 
     return layers
 
-
-# ── FAO zone helper ───────────────────────────────────────────────────────────
-
-def build_fao_zone_paths(zone_ids: list[int] | None = None) -> list[dict]:
-    """
-    Load FAO fishing zones and return pydeck path records.
-    zone_ids: filter by zone number, e.g. [71] for Western Central Pacific.
-    If None, return all zones.
-    """
-    filepath = os.path.join(FAO_DIR, "World_Fao_Zones.shp")
-    try:
-        fao = gpd.read_file(filepath)
-        if zone_ids is not None:
-            fao = fao[fao["zone"].isin(zone_ids)]
-
-        records = []
-        for _, row in fao.iterrows():
-            paths = _geom_to_paths(row.geometry, tolerance=0.05)
-            for p in paths:
-                records.append({
-                    "path": p,
-                    "name": f"FAO Zone {row['zone']}",
-                    "color": [255, 140, 0, 180],   # orange
-                })
-        return records
-    except Exception as exc:
-        print(f"[geo_layers] Could not load FAO zones: {exc}")
-        return []
