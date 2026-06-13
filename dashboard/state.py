@@ -61,53 +61,41 @@ STATUS_FILTER_MAP: dict[str, list[str]] = {
 def init_session_state() -> None:
     """Khởi tạo tất cả session-state keys một lần duy nhất mỗi phiên browser."""
     defaults: dict = {
-        "time_window":      "1 giờ gần đây",
-        "status_filter":    "Tất cả",
-        "search_mmsi":      None,
-        "selected_mmsi":    None,
-        "layer_vessels":    True,
-        "layer_h3":         False,
-        "layer_track":      False,
+        # ── Bộ lọc & khung thời gian ──────────────────────────────────────
+        "time_window":   "1 giờ gần đây",
+        "status_filter": "Tất cả",
+        # ── Lớp bản đồ ────────────────────────────────────────────────────
+        "layer_h3":                   False,
         "layer_boundaries_and_zones": True,
-        "layer_track_and_events":    True,
-        "lock_view_state":           False,
-        "layer_historical": False,
-        "hist_vessel_class":    "All",
-        "hist_fishing_only":    True,
-        "hist_max_cells":       8000,
-        "hist_quarter":         "Q4",
-        "hist_effective_start": None,
-        "hist_effective_end":   None,
-        "track_data":       None,
-        # auto-refresh interval (luôn bật, chỉ lưu interval)
-        "autorefresh_secs": 120,
-        # region navigation
+        "layer_zone_alerts":          True,   # chấm vào/ra vùng (tách khỏi lộ trình)
+        "lock_view_state":            False,
+        # ── Region navigation ─────────────────────────────────────────────
         "selected_region":      DEFAULT_REGION_KEY,
         "selected_region_last": DEFAULT_REGION_KEY,
-        # internal / map state
-        "view_override":    None,
-        "_vs":              None,
-        "_cache_bust":      0,
-        # fragment-local state (map_section fragment)
+        # ── Map / internal state ──────────────────────────────────────────
+        "_vs":          None,
+        "_cache_bust":  0,
+        # ── Fragment-local state (map_section) ────────────────────────────
         "layer_track_fragment":   False,
         "track_data_fragment":    None,
         "view_override_fragment": None,
-        # modal state
-        "modal_open_mmsi": None,
+        # ── Modal ─────────────────────────────────────────────────────────
+        "modal_open_mmsi":       None,
+        "modal_sel_mmsi":        None,
+        "modal_sel_mmsi_init":   None,
     }
     for key, value in defaults.items():
         if key not in st.session_state:
             st.session_state[key] = value
 
-    # Migrate: status_filter cũ ("Đánh cá", "Vi phạm", "Ngoài vùng") → "Tất cả"
+    # Migrate: status_filter cũ → "Tất cả"
     _valid_filters = frozenset(STATUS_FILTER_MAP.keys())
     if st.session_state.get("status_filter") not in _valid_filters:
         st.session_state["status_filter"] = "Tất cả"
 
-    # Migrate tên key cũ từ phiên browser trước
-    if "sel_mmsi" in st.session_state:
-        st.session_state.setdefault("selected_mmsi", st.session_state.pop("sel_mmsi"))
+    # Dọn keys cũ khỏi phiên browser đang mở
     for _obsolete in (
+        # timeline feature (đã gỡ)
         "quick_filter", "mmsi_text", "map_region",
         "timeline_source", "timeline_mmsi", "timeline_date", "timeline_ts_range",
         "timeline_data", "timeline_loaded_source", "timeline_until_idx",
@@ -116,7 +104,14 @@ def init_session_state() -> None:
         "map_source_mmsi", "map_source_ts_range", "map_source_date_range",
         "map_source_max_markers",
         "layer_boundaries", "layer_restricted", "layer_zone_events",
-        "_refresh_migrated_v2", "live_autorefresh",  # auto-refresh luôn bật, không cần nữa
+        "_refresh_migrated_v2", "live_autorefresh",
         "_request_track", "_request_clear_selection", "_request_disable_track",
+        # keys đã đổi tên / gỡ bỏ (plan-01/02/04)
+        "layer_historical", "layer_track_and_events", "autorefresh_secs",
+        "layer_vessels", "layer_track", "track_data", "view_override",
+        "search_mmsi", "selected_mmsi",
+        "hist_vessel_class", "hist_fishing_only", "hist_max_cells",
+        "hist_quarter", "hist_effective_start", "hist_effective_end",
+        "sel_mmsi",
     ):
         st.session_state.pop(_obsolete, None)

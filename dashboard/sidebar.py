@@ -1,4 +1,4 @@
-"""Sidebar renderer — Tab Live + Tab Lịch sử + footer sections."""
+"""Sidebar renderer — one-column live controls + footer status."""
 
 from __future__ import annotations
 
@@ -6,11 +6,13 @@ import html as _html
 
 import streamlit as st
 
+import config
 from formatters import (
     fmt_alert_mmsi,
     fmt_alert_speed,
     fmt_alert_time,
 )
+from state import STATUS_FILTER_MAP, TIME_WINDOW_MINUTES
 
 
 def render_sidebar(
@@ -19,44 +21,30 @@ def render_sidebar(
     bundle_ok: bool,
     alert_data: dict[str, list[dict]],
 ) -> None:
-    """Render toàn bộ sidebar với 2 tab chính và footer cố định."""
+    """Render sidebar một cột: tổng quan, cảnh báo, lớp bản đồ, bộ lọc."""
 
-    tab_live, tab_hist = st.sidebar.tabs(["Giám sát Live", "Lịch sử & Ngư trường"])
-
-    # ── TAB 1: GIÁM SÁT LIVE ─────────────────────────────────────────────────
-    with tab_live:
-        _render_fleet_overview(fleet_summary, bundle_ok, db_status)
+    with st.sidebar:
+        _render_fleet_overview(fleet_summary)
         _render_alerts(alert_data)
         _render_layer_controls()
-        _render_live_filters()
-
-    # ── TAB 2: LỊCH SỬ & NGƯ TRƯỜNG ─────────────────────────────────────────
-    with tab_hist:
-        st.markdown(
-            "📊 **Dữ liệu ngư trường AIS 2024** đã được chuyển sang trang phân tích riêng.",
-            unsafe_allow_html=False,
-        )
-        st.page_link(
-            "pages/1_Lich_su_Ngu_truong.py",
-            label="Mở trang Lịch sử & Ngư trường",
-            icon="📈",
-        )
-        st.caption("Lọc theo quý, loại tàu, xem top tàu đánh bắt nhiều nhất.")
+        _render_live_filters(fleet_summary)
+        _render_legend()
 
     # ── Footer cố định (luôn hiện) ────────────────────────────────────────────
     st.sidebar.markdown(
         "<hr style='margin: 12px 0; border: none; border-top: 1px solid #d8e0ec;'/>",
         unsafe_allow_html=True,
     )
-    _render_autorefresh_footer()
+    _render_connection_status(db_status, bundle_ok)
 
 
 # ── Các section trong Tab Live ────────────────────────────────────────────────
 
-def _render_fleet_overview(fleet_summary: dict, bundle_ok: bool, db_status: dict) -> None:
+def _render_fleet_overview(fleet_summary: dict) -> None:
     with st.expander("Tổng quan tàu cá", expanded=True):
         col1, col2 = st.columns(2)
-        col1.metric("Vi phạm",        fleet_summary["violation"])
+        _viol = fleet_summary["violation"]
+        col1.metric("Vi phạm", _viol, delta=_viol if _viol else None, delta_color="inverse")
         col2.metric("Đang khai thác", fleet_summary["fishing"])
         col3, col4 = st.columns(2)
         col3.metric("Đang hoạt động", fleet_summary["active"])
@@ -104,7 +92,6 @@ def _alert_focus_key(scope: str, idx: int, row: dict) -> str:
 
 def _render_alert_card(
     row: dict,
-    compact: bool = False,
     button_key: str | None = None,
     btn_container_key: str | None = None,
 ) -> None:
@@ -128,59 +115,35 @@ def _render_alert_card(
     _wrap = btn_container_key or f"afbtn_{_bkey[-12:]}"
 
     col_card, col_focus, col_modal = st.columns([5, 1, 1])
-    if compact:
-        with col_card:
-            st.markdown(
-                f"<div class='og-alert-item {cls}' style='padding:3px 8px;'>"
-                f"<span style='font-size:11px;'><b>{_html.escape(reg)}</b>"
-                f" <span style='opacity:0.75;'>· {_html.escape(title)}</span></span>"
-                f"<span style='font-size:10px;opacity:0.7;'>{_html.escape(ts)}</span>"
-                f"</div>",
-                unsafe_allow_html=True,
+    with col_card:
+        st.markdown(
+            f"<div class='og-alert-card {cls}'>"
+            f"<div class='og-alert-card-title'>{_html.escape(title)}</div>"
+            f"<div class='og-alert-card-vessel'>🚢 {_html.escape(reg)}"
+            f"  ·  {_html.escape(speed)}</div>"
+            + (
+                f"<div class='og-alert-card-coord'>📍 {coord_str}</div>"
+                if coord_str
+                else ""
             )
-        with col_focus:
-            if mmsi_val is not None:
-                with st.container(key=_wrap):
-                    if st.button("→", key=_bkey, help="Xem trên bản đồ"):
-                        st.query_params["mmsi"] = str(int(mmsi_val))
-        with col_modal:
-            if mmsi_val is not None:
-                if st.button("📋", key=f"modal_open_{_bkey}", help="Mở lịch sử vi phạm"):
-                    _modal_mmsi = int(mmsi_val)
-                    st.session_state["modal_open_mmsi"] = _modal_mmsi
-                    st.session_state["modal_sel_mmsi"] = _modal_mmsi
-                    st.session_state["modal_sel_mmsi_init"] = _modal_mmsi
-                    st.rerun()
-    else:
-        with col_card:
-            st.markdown(
-                f"<div class='og-alert-card {cls}'>"
-                f"<div class='og-alert-card-title'>{_html.escape(title)}</div>"
-                f"<div class='og-alert-card-vessel'>🚢 {_html.escape(reg)}"
-                f"  ·  {_html.escape(speed)}</div>"
-                + (
-                    f"<div class='og-alert-card-coord'>📍 {coord_str}</div>"
-                    if coord_str
-                    else ""
-                )
-                + f"<div class='og-alert-card-desc'>{_html.escape(desc)}</div>"
-                f"<div class='og-alert-card-time'>{_html.escape(ts)}</div>"
-                f"</div>",
-                unsafe_allow_html=True,
-            )
-        with col_focus:
-            if mmsi_val is not None:
-                with st.container(key=_wrap):
-                    if st.button("→", key=_bkey, help="Xem trên bản đồ"):
-                        st.query_params["mmsi"] = str(int(mmsi_val))
-        with col_modal:
-            if mmsi_val is not None:
-                if st.button("📋", key=f"modal_open_{_bkey}", help="Mở lịch sử vi phạm"):
-                    _modal_mmsi = int(mmsi_val)
-                    st.session_state["modal_open_mmsi"] = _modal_mmsi
-                    st.session_state["modal_sel_mmsi"] = _modal_mmsi
-                    st.session_state["modal_sel_mmsi_init"] = _modal_mmsi
-                    st.rerun()
+            + f"<div class='og-alert-card-desc'>{_html.escape(desc)}</div>"
+            f"<div class='og-alert-card-time'>{_html.escape(ts)}</div>"
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+    with col_focus:
+        if mmsi_val is not None:
+            with st.container(key=_wrap):
+                if st.button("→", key=_bkey, help="Xem trên bản đồ"):
+                    st.query_params["mmsi"] = str(int(mmsi_val))
+    with col_modal:
+        if mmsi_val is not None:
+            if st.button("📋", key=f"modal_open_{_bkey}", help="Mở lịch sử vi phạm"):
+                _modal_mmsi = int(mmsi_val)
+                st.session_state["modal_open_mmsi"] = _modal_mmsi
+                st.session_state["modal_sel_mmsi"] = _modal_mmsi
+                st.session_state["modal_sel_mmsi_init"] = _modal_mmsi
+                st.rerun()
 
 
 def _render_alerts(alert_data: dict[str, list[dict]]) -> None:
@@ -206,46 +169,107 @@ def _render_alerts(alert_data: dict[str, list[dict]]) -> None:
             for idx, row in enumerate(recent):
                 _render_alert_card(
                     row,
-                    compact=False,
                     button_key=_alert_focus_key("recent", idx, row),
                     btn_container_key=f"afbtn_r_{idx}",
                 )
 
     if history:
-        with st.expander(f"📋 Lịch sử ({len(history)} cảnh báo)", expanded=False):
-            for idx, row in enumerate(history):
-                _render_alert_card(
-                    row,
-                    compact=True,
-                    button_key=_alert_focus_key("history", idx, row),
-                    btn_container_key=f"afbtn_h_{idx}",
+        with st.expander(f"📋 Lịch sử ({len(history)} tàu)", expanded=False):
+            for row in history[:5]:
+                atype = row.get("alert_type", "violation")
+                cls = _ALERT_COLOR_CLASS.get(atype, "og-alert-item-red")
+                reg = fmt_alert_mmsi(row.get("mmsi"))
+                ts = fmt_alert_time(row.get("timestamp"))
+                title = _ALERT_TITLE.get(atype, "Cảnh báo")
+                st.markdown(
+                    f"<div class='og-alert-item {cls}' style='padding:3px 8px;'>"
+                    f"<span style='font-size:11px;'><b>{_html.escape(reg)}</b>"
+                    f" <span style='opacity:0.75;'>· {_html.escape(title)}</span></span>"
+                    f"<span style='font-size:10px;opacity:0.7;'>{_html.escape(ts)}</span>"
+                    f"</div>",
+                    unsafe_allow_html=True,
                 )
+            first_mmsi = history[0].get("mmsi")
+            if first_mmsi is not None and st.button(
+                f"Xem toàn bộ {len(history)} tàu →",
+                key="btn_open_history_modal",
+                width="stretch",
+            ):
+                _modal_mmsi = int(first_mmsi)
+                st.session_state["modal_open_mmsi"] = _modal_mmsi
+                st.session_state["modal_sel_mmsi"] = _modal_mmsi
+                st.session_state["modal_sel_mmsi_init"] = _modal_mmsi
+                st.rerun()
 
 
 def _render_layer_controls() -> None:
     with st.expander("Lớp bản đồ", expanded=True):
-        st.checkbox("Ranh giới & Vùng cấm",    key="layer_boundaries_and_zones")
-        st.checkbox("Mật độ H3",               key="layer_h3")
-        st.checkbox("Lộ trình & Sự kiện vùng", key="layer_track_and_events")
-        st.checkbox("Ngư trường AIS 2024",     key="layer_historical")
+        st.checkbox("Ranh giới & Vùng cấm",  key="layer_boundaries_and_zones")
+        st.checkbox("Mật độ H3",             key="layer_h3")
+        st.checkbox("Cảnh báo vào/ra vùng",  key="layer_zone_alerts")
 
 
-def _render_live_filters() -> None:
+def _render_live_filters(fleet_summary: dict) -> None:
     with st.expander("Bộ lọc tàu", expanded=False):
+        _counts: dict[str, int] = {
+            "Tất cả":         fleet_summary.get("total", 0),
+            "Đang hoạt động": fleet_summary.get("active", 0),
+            "Ngoài vùng EEZ": 0,
+            "Vi phạm IUU":    fleet_summary.get("violation", 0),
+        }
         st.radio(
             "Trạng thái tàu",
-            ["Tất cả", "Đang hoạt động", "Ngoài vùng EEZ", "Vi phạm IUU"],
+            list(STATUS_FILTER_MAP.keys()),
             key="status_filter",
+            format_func=lambda k: f"{k} ({_counts.get(k, 0)})" if k != "Tất cả" else k,
         )
+        st.selectbox(
+            "Khung thời gian",
+            options=list(TIME_WINDOW_MINUTES.keys()),
+            key="time_window",
+        )
+
+
+# ── Legend ────────────────────────────────────────────────────────────────────
+
+def _legend_dot(color: str, label: str, shape: str = "dot") -> str:
+    cls = "og-legend-line" if shape == "line" else "og-legend-dot"
+    return (
+        f"<div class='og-legend-row'>"
+        f"<span class='{cls}' style='background:{color};'></span>"
+        f"<span>{_html.escape(label)}</span></div>"
+    )
+
+
+def _render_legend() -> None:
+    with st.expander("Chú giải", expanded=False):
+        rows = ["<div class='og-legend-group'>Trạng thái tàu</div>"]
+        rows += [
+            _legend_dot(config.STATUS_HEX[k], config.STATUS_LABEL_VI[k])
+            for k in config.STATUS_PRIORITY
+            if k in config.STATUS_HEX
+        ]
+        rows += ["<div class='og-legend-group'>Ranh giới biển</div>"]
+        rows += [_legend_dot(c, lbl, "line") for lbl, c in config.BOUNDARY_LEGEND.items()]
+        rows += ["<div class='og-legend-group'>Sự kiện & vùng cấm</div>"]
+        rows += [_legend_dot(c, lbl) for lbl, c in config.EXTRA_LEGEND.items()]
+        st.markdown("".join(rows), unsafe_allow_html=True)
 
 
 # ── Footer sections ───────────────────────────────────────────────────────────
 
-def _render_autorefresh_footer() -> None:
-    st.sidebar.slider(
-        "Tự động làm mới (giây)",
-        min_value=30,
-        max_value=300,
-        step=30,
-        key="autorefresh_secs",
-    )
+def _render_connection_status(db_status: dict, bundle_ok: bool) -> None:
+    """Footer: trạng thái kết nối và độ tươi dữ liệu."""
+    ok = bool(bundle_ok and db_status.get("ok"))
+    if ok:
+        last = db_status.get("last_update") or "N/A"
+        st.sidebar.markdown(
+            f"<div class='og-conn og-conn-ok'>🟢 Live · cập nhật {_html.escape(str(last))}</div>",
+            unsafe_allow_html=True,
+        )
+    else:
+        err = db_status.get("error") or "DB chưa sẵn sàng"
+        st.sidebar.markdown(
+            f"<div class='og-conn og-conn-err'>🔴 Mất kết nối - {_html.escape(str(err))}</div>",
+            unsafe_allow_html=True,
+        )
