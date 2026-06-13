@@ -39,6 +39,41 @@
 
 <!-- Codex: append your entry here after each thread -->
 
+## 2026-06-13 — Thread codex/plan-01-sidebar-safe: Plan-01 sidebar safe scope
+
+### Status
+[x] Done  [x] Needs Claude review  [ ] Blocked
+
+### Task completed
+Implemented the safe-file portion of Plan 01: the sidebar is now one column, the dead `Ngư trường AIS 2024` checkbox is gone from the sidebar, alert history renders a 5-row preview plus a single modal-open button, and the footer shows DB/live connection status instead of an interval slider.
+
+### Files changed
+- `dashboard/sidebar.py` — removed the two-tab structure, removed the dead historical layer checkbox, replaced the 75-row history card/button loop with a 5-row preview and one modal trigger, and added `_render_connection_status()`.
+- `dashboard/styles.css` — added connection-status classes and stopped hiding Streamlit multipage navigation so the historical page remains reachable after removing the sidebar tab link.
+- `docs/implementation/dashboard-state.md` — documented the safe-scope sidebar behavior and the remaining Claude follow-up.
+- `context/TASK_BOARD.md` — recorded the completed safe-scope Codex thread.
+- `docs/ai-handoff.md` — this entry.
+
+### Files NOT touched (intentionally)
+`dashboard/main.py` and `dashboard/state.py` were not touched because the owner requested safe files only. `dashboard/queries.py` and all processor/simulator core files were also left untouched.
+
+### How to test
+```powershell
+$env:PYTHONPYCACHEPREFIX='.tmp\pycache'; python -m py_compile dashboard/sidebar.py; Remove-Item Env:PYTHONPYCACHEPREFIX
+$env:PYTHONPATH='dashboard'; python -c "from sidebar import render_sidebar; print('OK')"; Remove-Item Env:PYTHONPATH
+python -c "import ast, pathlib; src=pathlib.Path('dashboard/sidebar.py').read_text(encoding='utf-8'); tree=ast.parse(src); assert 'st.sidebar.tabs' not in src; assert 'layer_historical' not in src; assert '_render_autorefresh_footer' not in src; print('sidebar safe checks OK')"
+$css = Get-Content -Raw dashboard/styles.css; if ($css -notmatch '\.og-conn-ok' -or $css -notmatch '\.og-conn-err') { throw 'missing og-conn classes' }; if ($css -match 'stSidebarNav') { throw 'stSidebarNav still hidden' }; 'css checks OK'
+cd dashboard; streamlit run main.py
+```
+
+Manual smoke in browser should verify: sidebar has no tabs, Streamlit page navigation shows the historical page, recent alert focus/history buttons still work, history preview opens the existing modal, and DB unavailable state shows a red footer status.
+
+### Known risks / edge cases
+Plan 01 is not fully complete until Claude updates `dashboard/main.py` to fixed `st_autorefresh(interval=60_000, key="ais_refresh")` and updates `dashboard/state.py` to remove `layer_historical`/`autorefresh_secs` defaults and add both keys to `_obsolete`. Until then, auto-refresh still uses the legacy default from session state and `layer_historical` may remain as an unused stale session key.
+
+### Needs Claude deep review?
+[x] Yes — Plan 01 still has required core-file follow-up in `dashboard/main.py` and `dashboard/state.py`  [ ] No, safe to merge as-is
+
 ## 2026-06-11 — Thread codex/violation-history-modal-fix: Modal review fixes
 
 ### Status

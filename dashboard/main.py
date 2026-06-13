@@ -16,20 +16,18 @@ import config
 import layers
 import queries
 from data_loaders import (
-    load_active_violations,
     load_all_boundary_layers,
     load_css,
     load_live_bundle,
     load_live_zone_events,
     load_maritime_zone_hexes,
-    load_outside_zone_vessels,
     load_recent_alerts,
+    load_vessels_prepared,
     load_violation_history,
 )
 from formatters import (
     clamp_map_zoom,
     fmt_alert_speed,
-    fmt_zone_event,
     live_staleness_minutes,
     map_controller_options,
 )
@@ -99,8 +97,7 @@ def map_section(
     trail_points: list[dict] = []
     _track_df = st.session_state.get("track_data_fragment")
     if (
-        st.session_state.get("layer_track_and_events", True)
-        and st.session_state.get("layer_track_fragment")
+        st.session_state.get("layer_track_fragment")
         and _track_df is not None
         and not _track_df.empty
     ):
@@ -283,9 +280,8 @@ if st.session_state.get("selected_region") not in REGIONS:
 if st.session_state.get("selected_region_last") not in REGIONS:
     st.session_state["selected_region_last"] = DEFAULT_REGION_KEY
 
-# ── Auto-refresh (luôn bật, interval điều chỉnh qua sidebar) ─────────────────
-_refresh_ms = int(st.session_state.get("autorefresh_secs", 30)) * 1000
-st_autorefresh(interval=_refresh_ms, key="ais_refresh")
+# ── Auto-refresh cố định 60s ─────────────────────────────────────────────────
+st_autorefresh(interval=60_000, key="ais_refresh")
 
 # ── Tải dữ liệu ───────────────────────────────────────────────────────────────
 _bust       = st.session_state.get("_cache_bust", 0)
@@ -300,19 +296,6 @@ _db_status_cached   = _live_bundle["db"]
 _zone_events_cached = load_live_zone_events(_bust)
 
 alert_data = {
-    # Legacy keys (giữ để không break các component khác có thể dùng)
-    "violations": [
-        {**row, "detail": fmt_alert_speed(row.get("speed"))}
-        for row in load_active_violations(_bust)
-    ],
-    "outside_zone": [
-        {**row, "detail": fmt_alert_speed(row.get("speed"))}
-        for row in load_outside_zone_vessels(_bust)
-    ],
-    "zone_events": [
-        {**row, "detail": fmt_zone_event(row)}
-        for row in _zone_events_cached
-    ],
     "recent_alerts": [
         {**row, "detail": fmt_alert_speed(row.get("speed"))}
         for row in load_recent_alerts(_bust)
@@ -326,8 +309,11 @@ alert_data = {
 all_boundary_data = load_all_boundary_layers()
 zone_hexes        = load_maritime_zone_hexes("unclos-v2-sea-only")
 
-vessels_all, arrow_data_all = (
-    layers.prepare_vessel_data(df_raw) if not df_raw.empty else ([], [])
+vessels_all, arrow_data_all = load_vessels_prepared(
+    fleet_summary.get("window_end"),
+    _tw_minutes,
+    _bust,
+    df_raw,
 )
 
 # ── Sidebar ───────────────────────────────────────────────────────────────────
@@ -347,9 +333,9 @@ if _modal_mmsi is not None:
         vessels_all=vessels_all,
     )
 
-# ── Zone alert points (tính ngoài fragment — layer_track_and_events trigger full rerun) ─
+# ── Zone alert points ────────────────────────────────────────────────────────
 zone_event_points: list[dict] = []
-if st.session_state.get("layer_track_and_events", True) and _zone_events_cached:
+if st.session_state.get("layer_zone_alerts", True) and _zone_events_cached:
     zone_event_points = layers.prepare_zone_events_data(_zone_events_cached)
 
 # ── Thanh tìm kiếm nổi trên bản đồ ──────────────────────────────────────────

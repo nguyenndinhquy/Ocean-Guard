@@ -2,7 +2,7 @@
 
 > **Purpose:** Assign isolated tasks to Codex threads. Claude reads this when planning or reviewing.
 > For overall project completion status, see `context/STATE.md`.
-> Last updated: 2026-06-10 (dashboard-ux-wave3: UX-06 boundary styling, UX-07 sidebar/alerts/pages, UX-08 fragment+queryparams)
+> Last updated: 2026-06-13 (codex/plan-01-sidebar-safe: safe sidebar cleanup + Claude handoff)
 
 ---
 
@@ -24,6 +24,7 @@
 
 | Thread | Task | Allowed files | Do NOT touch | Status |
 | ------ | ---- | ------------- | ------------ | ------ |
+| codex/plan-01-sidebar-safe | Plan-01 Sidebar safe scope: one-column sidebar, lightweight history preview, connection footer | `dashboard/sidebar.py`, `dashboard/styles.css`, `docs/implementation/dashboard-state.md`, `context/TASK_BOARD.md`, `docs/ai-handoff.md` | `dashboard/main.py`, `dashboard/state.py`, `dashboard/queries.py`, core files | [x] |
 | codex/ux-06-boundary-styles | UX-06 Boundary line styling + EEZ TextLayer | `dashboard/layers.py`, `dashboard/geo_layers.py` | `dashboard/main.py` hoặc bất kỳ file nào khác | [x] |
 | codex/ux-07-sidebar-wave3 | UX-07 Sidebar Wave-3: Alert redesign + Historical page | `dashboard/sidebar.py`, `dashboard/styles.css`, `dashboard/pages/1_Lich_su_Ngu_truong.py` | `dashboard/main.py`, `dashboard/state.py`, bất kỳ file nào khác | [x] |
 
@@ -921,6 +922,7 @@ Owner
 
 | Date | Thread | Task | Result |
 | ---- | ------ | ---- | ------ |
+| 2026-06-13 | codex/plan-01-sidebar-safe | Plan-01 safe sidebar cleanup | Removed sidebar tabs and dead historical checkbox from sidebar, replaced 75-row history controls with 5-row preview plus modal button, added connection footer styles; core `main.py`/`state.py` follow-up flagged for Claude |
 | 2026-06-11 | codex/violation-history-modal-fix | Modal lifecycle/key/connection fixes | Fixed dialog persistence on rerun, duplicate modal button keys, DuckDB connection cleanup, None fallback, and cached modal queries |
 | 2026-06-11 | codex/violation-history-modal | Dashboard violation history modal | Sidebar alert cards can open a two-column violation-history modal with searchable vessel list and per-vessel event details |
 | 2026-06-10 | Claude (session-i5) | UX-08 map fragment + query params + view fix | map_section wrapped in @st.fragment; selected_mmsi migrated to query_params; view reset fixed; boundary styled; TextLayer EEZ added |

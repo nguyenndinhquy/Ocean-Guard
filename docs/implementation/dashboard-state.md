@@ -3,7 +3,7 @@
 > Purpose: Record the current behavior of the Streamlit dashboard module.
 > Use when: You are changing UI, queries, map layers, or dashboard data access.
 
-Status: implemented. UX overhaul (UX-01→08) complete 2026-06-10. Violation history modal added and bug-fixed 2026-06-11.
+Status: implemented. UX overhaul (UX-01→08) complete 2026-06-10. Violation history modal added and bug-fixed 2026-06-11. Plan-01 sidebar safe-scope cleanup applied 2026-06-13; fixed 60s refresh and state-key cleanup still require Claude follow-up in `dashboard/main.py` and `dashboard/state.py`.
 
 ## File Summary
 
@@ -12,8 +12,8 @@ Status: implemented. UX overhaul (UX-01→08) complete 2026-06-10. Violation his
 | `dashboard/config.py` | Dashboard paths, status colors, restricted-zone H3 records (opacity alpha=18), historical Parquet inputs, and map constants. `_MAP_DISPLAY_RESOLUTION = 7` controls H3 coarsening for the map layer. |
 | `dashboard/formatters.py` | Display helpers: `mmsi_to_vessel_reg()` generates deterministic VN vessel registration numbers from MMSI; `vessel_display_name()` prefers AIS name then falls back to registration number; `live_staleness_minutes()` returns minutes since last DB update for staleness banner. |
 | `dashboard/main.py` | Streamlit entry point: page layout, sidebar, map orchestration. Auto-refresh always on (`st_autorefresh`). Staleness banner shown above map when data is > 5 min old. Map rendering is wrapped in `@st.fragment map_section()` — clicking a vessel triggers only a fragment re-run, not a full page reload. Calls the violation-history dialog while `modal_open_mmsi` is set; the dialog closes by clearing that key from inside the modal. No map source / timeline / historical_activity overlay. |
-| `dashboard/styles.css` | All dashboard CSS: app chrome, sidebar, map viewport, shared components. Includes search overlay text-color fix. |
-| `dashboard/sidebar.py` | Sidebar: Tab "Giám sát Live" (fleet overview + inline refresh, inline alert status/expanders, layer controls, status filter) and Tab "Lịch sử & Ngư trường" linking to the dedicated AIS 2024 analysis page. Footer: auto-refresh slider only. `render_sidebar(fleet_summary, db_status, bundle_ok, alert_data)`. |
+| `dashboard/styles.css` | All dashboard CSS: app chrome, sidebar, map viewport, shared components. Includes search overlay text-color fix, connection-status styles, and visible Streamlit multipage navigation. |
+| `dashboard/sidebar.py` | Sidebar: one-column live controls (fleet overview + inline refresh, inline alert status/expanders, layer controls, status filter). Alert history renders a 5-row preview plus one modal-open button instead of 75 interactive cards. Footer shows connection status from `db_status`/`bundle_ok`. `render_sidebar(fleet_summary, db_status, bundle_ok, alert_data)`. |
 | `dashboard/pages/1_Lich_su_Ngu_truong.py` | Streamlit multipage page for AIS 2024 historical fishing-ground analysis: quarter/custom date filters, vessel-class filter, fishing-only toggle, summary metrics, top-vessels table, and bar chart. |
 | `dashboard/state.py` | Session state init. `STATUS_FILTER_MAP` has 4 entries: Tất cả / Đang hoạt động / Ngoài vùng EEZ / Vi phạm IUU. `hist_max_cells` hardcoded default 8000. `hist_quarter` default "Q4". Fragment-local keys: `layer_track_fragment`, `track_data_fragment`, `view_override_fragment`. Modal trigger key: `modal_open_mmsi`. Deferred flags `_request_track/_clear_selection/_disable_track` removed — obsolete. |
 | `dashboard/vessel_panel.py` | Selected vessel overlay, map search, and violation-history dialog. Primary identifier is VN vessel registration number. Header shows status only (no raw MMSI). Technical details in 2 collapsed expanders: "Thông tin đăng ký" and "Phân tích hành vi". Trail toggle is 1 button; trail uses fragment-local state (`layer_track_fragment`, `track_data_fragment`). Action buttons call `st.rerun(scope="fragment")`. Map search writes `st.query_params["mmsi"]` and `view_override_fragment`. |
@@ -31,7 +31,7 @@ Detailed feature documentation: `docs/implementation/dashboard-features.md`.
 - Reads DuckDB in read-only mode.
 - Uses retry logic around short DuckDB write locks.
 - Auto-refreshes to show recent vessel positions.
-- Demo-live defaults: vessel markers, maritime boundaries/restricted zones, and track/events enabled; H3 density and historical AIS overlays disabled until user turns them on.
+- Demo-live defaults: vessel markers, maritime boundaries/restricted zones, and track/events enabled; H3 density disabled until user turns it on. Historical AIS analysis lives on the dedicated Streamlit page, not as a live-map sidebar layer.
 - Separates query logic in `queries.py` and PyDeck layer construction in `layers.py`.
 - FAO zone rendering is disabled in the active dashboard path because FAO layer / region selector work is deferred by `context/RULES.md`.
 
@@ -39,12 +39,13 @@ Detailed feature documentation: `docs/implementation/dashboard-features.md`.
 
 - Latest vessel positions with standardised tooltip (vessel registration number e.g. `QNg-95739-TS`, status, speed, violation/outside-zone flags). Raw MMSI never exposed in UI.
 - Vessel status styling (Underway / Fishing / IUU Suspect / Anchored / Outside Zone).
-- **Alert section**: inline status banner in "Giám sát Live" tab. Recent alerts open in an expanded section when present; alert history remains collapsed. Alert cards include vessel registration numbers, speed, timestamp, optional coordinates, a focus button that writes `st.query_params["mmsi"]`, and a history button that opens the violation-history modal.
+- **Alert section**: inline status banner in the one-column sidebar. Recent alerts open in an expanded section when present; alert history remains collapsed and renders only the first 5 rows plus one "Xem toàn bộ" button that opens the violation-history modal. Recent alert cards include vessel registration numbers, speed, timestamp, optional coordinates, a focus button that writes `st.query_params["mmsi"]`, and a history button that opens the modal.
 - **Violation history modal**: two-column `st.dialog`; left side lists up to 75 violation-history vessels with search by registration number and an explicit "Đóng" button, right side shows selected vessel details plus recent violation/outside-zone events from `raw_vms`. Selecting another vessel reruns the modal without closing it.
 - **Fleet overview** (expanded by default): Vi phạm | Đang khai thác | Đang hoạt động | Tổng tàu (Vi phạm top-left for Z-scan). Inline refresh button next to timestamp.
-- **Layer controls** in Tab 1: Ranh giới & Vùng cấm / Mật độ H3 / Lộ trình & Sự kiện vùng / Ngư trường AIS 2024. Vessel layer always on — no checkbox.
+- **Layer controls**: Ranh giới & Vùng cấm / Mật độ H3 / Lộ trình & Sự kiện vùng. Vessel layer always on — no checkbox. The old `Ngư trường AIS 2024` live-map checkbox was removed from the sidebar because the live map no longer reads `layer_historical`.
 - **Status filter radio**: 4 options — "Tất cả" / "Đang hoạt động" (Underway+Fishing) / "Ngoài vùng EEZ" (Outside Zone) / "Vi phạm IUU" (IUU Suspect).
-- Auto-refresh always enabled; interval slider in footer (30–300s, default 30s).
+- Auto-refresh always enabled. The sidebar no longer exposes an interval slider; `dashboard/main.py` still needs Claude follow-up to replace the legacy `autorefresh_secs` lookup with a fixed 60-second interval.
+- Sidebar footer shows a green live status when the live bundle and DB status are healthy, or a red connection status with the DB error when unavailable.
 - **Staleness banner**: `st.warning` above map when `live_staleness_minutes > 5`.
 - Selected vessel detail panel: VN registration number, speed/heading/lat/lon, risk section (Mức rủi ro IUU + Trạng thái vùng + Hành vi), reason notes. Technical details in 2 collapsed expanders.
 - Vessel routes/trip details with trail up to 300 historical points; 1 trail toggle button.

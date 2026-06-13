@@ -1,7 +1,7 @@
 # Ocean Guard — Project State & Task List
 
 > **Primary LLM context file.** Read this first every session.
-> Last updated: 2026-06-11 (codex/violation-history-modal-fix — modal lifecycle/key/connection fixes)
+> Last updated: 2026-06-13 (dashboard UX/performance refactor — T1-T17: dead code removed, sidebar flattened, legend added, itertuples perf, zone-alerts split, time_window live)
 
 > **Remaining plan last updated: 2026-06-06** — see "Remaining Work Plan" section below.
 

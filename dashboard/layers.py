@@ -42,23 +42,23 @@ def prepare_vessel_data(df_raw: pd.DataFrame) -> tuple[list[dict], list[dict]]:
     vessels: list[dict] = []
     arrow_data: list[dict] = []
     seen_positions: dict[tuple[float, float], int] = {}
-    for _, row in df_raw.iterrows():
-        lat = float(row["lat"])
-        lon = float(row["lon"])
-        heading = int(row["heading"]) if pd.notna(row["heading"]) else 511
-        h3_index = row.get("h3_index")
+    for row in df_raw.itertuples(index=False):
+        lat = float(row.lat)
+        lon = float(row.lon)
+        heading = int(row.heading) if pd.notna(row.heading) else 511
+        h3_index = getattr(row, "h3_index", None)
         h3_text = str(h3_index) if pd.notna(h3_index) and str(h3_index) else "N/A"
-        activity_state = _na(row.get("activity_state"))
+        activity_state = _na(getattr(row, "activity_state", None))
         is_fishing = (
-            _b(row.get("is_fishing"))
+            _b(getattr(row, "is_fishing", False))
             or str(activity_state or "") == "suspected_fishing"
         )
-        status  = resolve_status({
-            "is_outside_zone": _b(row.get("is_outside_zone")),
-            "is_violation":    _b(row.get("is_violation")),
+        status = resolve_status({
+            "is_outside_zone": _b(getattr(row, "is_outside_zone", False)),
+            "is_violation":    _b(getattr(row, "is_violation", False)),
             "is_fishing":      is_fishing,
-            "nav_status":      int(row.get("nav_status", 0)),
-            "speed":           _safe_float(row.get("speed")),
+            "nav_status":      int(getattr(row, "nav_status", 0) or 0),
+            "speed":           _safe_float(getattr(row, "speed", None)),
         })
         pos_key = (
             round(lat, config.OVERLAP_DECIMAL_PRECISION),
@@ -78,27 +78,27 @@ def prepare_vessel_data(df_raw: pd.DataFrame) -> tuple[list[dict], list[dict]]:
             display_lat = lat
             display_lon = lon
 
-        is_viol     = _b(row.get("is_violation"))
-        is_outside  = _b(row.get("is_outside_zone"))
-        spd_rounded = round(_safe_float(row.get("speed")), 1)
-        ts_fmt      = str(row["timestamp"])[:19].replace("T", " ")
+        is_viol     = _b(getattr(row, "is_violation", False))
+        is_outside  = _b(getattr(row, "is_outside_zone", False))
+        spd_rounded = round(_safe_float(getattr(row, "speed", None)), 1)
+        ts_fmt      = str(row.timestamp)[:19].replace("T", " ")
         flag_parts  = []
         if is_viol:    flag_parts.append("Vi phạm")
         if is_outside: flag_parts.append("Ngoài vùng")
         flag_str   = " · ".join(flag_parts) if flag_parts else "Bình thường"
-        vessel_reg = mmsi_to_vessel_reg(int(row["mmsi"]))
+        vessel_reg = mmsi_to_vessel_reg(int(row.mmsi))
         vessels.append({
-            "mmsi":            int(row["mmsi"]),
+            "mmsi":            int(row.mmsi),
             "vessel_reg":      vessel_reg,
             "lat":             lat,
             "lon":             lon,
             "display_lat":     display_lat,
             "display_lon":     display_lon,
             "speed":           spd_rounded,
-            "course":          _na(row.get("course")),
-            "msg_type":        _na(row.get("msg_type")),
+            "course":          _na(getattr(row, "course", None)),
+            "msg_type":        _na(getattr(row, "msg_type", None)),
             "heading":         heading,
-            "nav_status":      int(row.get("nav_status", 0)),
+            "nav_status":      int(getattr(row, "nav_status", 0) or 0),
             "is_fishing":      is_fishing,
             "is_violation":    is_viol,
             "is_outside_zone": is_outside,
@@ -106,40 +106,37 @@ def prepare_vessel_data(df_raw: pd.DataFrame) -> tuple[list[dict], list[dict]]:
             "timestamp":       ts_fmt,
             "status":          status,
             "color":           config.STATUS_COLOR.get(status, config.STATUS_COLOR[config.STATUS_FALLBACK]),
-            # registry fields — _na() converts LEFT JOIN NaN miss → None
-            "vessel_class":    _na(row.get("vessel_class")),
-            "length_m":        _na(row.get("length_m")),
-            "engine_power_kw": _na(row.get("engine_power_kw")),
-            "tonnage_gt":      _na(row.get("tonnage_gt")),
-            "active_hours":    _na(row.get("active_hours")),
-            "fishing_hours":   _na(row.get("fishing_hours")),
-            # runtime static AIS (Type 5 / 24) — None khi chưa nhận message tĩnh
-            "static_vessel_name": _na(row.get("static_vessel_name")),
-            "static_call_sign":   _na(row.get("static_call_sign")),
-            "static_ship_type":   _na(row.get("static_ship_type")),
-            "static_destination": _na(row.get("static_destination")),
-            "static_draught":     _na(row.get("static_draught")),
-            # realtime analytics from processor-py/raw_vms
+            "vessel_class":    _na(getattr(row, "vessel_class", None)),
+            "length_m":        _na(getattr(row, "length_m", None)),
+            "engine_power_kw": _na(getattr(row, "engine_power_kw", None)),
+            "tonnage_gt":      _na(getattr(row, "tonnage_gt", None)),
+            "active_hours":    _na(getattr(row, "active_hours", None)),
+            "fishing_hours":   _na(getattr(row, "fishing_hours", None)),
+            "static_vessel_name": _na(getattr(row, "static_vessel_name", None)),
+            "static_call_sign":   _na(getattr(row, "static_call_sign", None)),
+            "static_ship_type":   _na(getattr(row, "static_ship_type", None)),
+            "static_destination": _na(getattr(row, "static_destination", None)),
+            "static_draught":     _na(getattr(row, "static_draught", None)),
             "activity_state":       activity_state,
-            "activity_label_vi":    _na(row.get("activity_label_vi")),
-            "fishing_score":        _na(row.get("fishing_score")),
-            "activity_confidence":  _na(row.get("activity_confidence")),
-            "activity_reason":      _na(row.get("activity_reason")),
-            "estimated_lat":        _na(row.get("estimated_lat")),
-            "estimated_lon":        _na(row.get("estimated_lon")),
-            "location_confidence":  _na(row.get("location_confidence")),
-            "location_method":      _na(row.get("location_method")),
-            "position_quality":     _na(row.get("position_quality")),
-            "position_quality_label_vi": _na(row.get("position_quality_label_vi")),
-            "location_warning":     _na(row.get("location_warning")),
-            "zone_status":          _na(row.get("zone_status")),
-            "zone_status_label_vi": _na(row.get("zone_status_label_vi")),
-            "risk_level":           _na(row.get("risk_level")),
-            "risk_label_vi":        _na(row.get("risk_label_vi")),
-            "risk_reason":          _na(row.get("risk_reason")),
+            "activity_label_vi":    _na(getattr(row, "activity_label_vi", None)),
+            "fishing_score":        _na(getattr(row, "fishing_score", None)),
+            "activity_confidence":  _na(getattr(row, "activity_confidence", None)),
+            "activity_reason":      _na(getattr(row, "activity_reason", None)),
+            "estimated_lat":        _na(getattr(row, "estimated_lat", None)),
+            "estimated_lon":        _na(getattr(row, "estimated_lon", None)),
+            "location_confidence":  _na(getattr(row, "location_confidence", None)),
+            "location_method":      _na(getattr(row, "location_method", None)),
+            "position_quality":     _na(getattr(row, "position_quality", None)),
+            "position_quality_label_vi": _na(getattr(row, "position_quality_label_vi", None)),
+            "location_warning":     _na(getattr(row, "location_warning", None)),
+            "zone_status":          _na(getattr(row, "zone_status", None)),
+            "zone_status_label_vi": _na(getattr(row, "zone_status_label_vi", None)),
+            "risk_level":           _na(getattr(row, "risk_level", None)),
+            "risk_label_vi":        _na(getattr(row, "risk_label_vi", None)),
+            "risk_reason":          _na(getattr(row, "risk_reason", None)),
             "tooltip_title":   f"{vessel_reg} · {status_label(status)}",
             "tooltip_line1":   f"Tốc độ: {spd_rounded} kn  H3: {h3_text}",
-            "tooltip_line2":   str(row.get("risk_label_vi") or flag_str),
+            "tooltip_line2":   str(getattr(row, "risk_label_vi", None) or flag_str),
             "tooltip_time":    ts_fmt,
         })
         arrow_data.append({
@@ -274,25 +271,6 @@ _BOUNDARY_STYLES: dict[str, dict] = {
 }
 
 
-def build_geo_line_layer(paths: list[dict], layer_id: str) -> pdk.Layer | None:
-    """Generic PathLayer for maritime boundary lines. Records must have 'path' and 'color'."""
-    if not paths:
-        return None
-    return pdk.Layer(
-        "PathLayer",
-        id=layer_id,
-        data=paths,
-        get_path="path",
-        get_color="color",
-        get_width=1200,
-        width_min_pixels=1,
-        width_max_pixels=3,
-        pickable=False,
-        joint_rounded=True,
-        cap_rounded=True,
-    )
-
-
 def build_geo_line_layer_styled(
     paths: list[dict], layer_id: str, style_key: str = "eez"
 ) -> pdk.Layer | None:
@@ -329,28 +307,6 @@ def build_heading_layer(arrow_data: list[dict]) -> pdk.Layer:
     )
 
 
-def build_historical_activity_layer(records: list[dict]) -> pdk.Layer | None:
-    if not records:
-        return None
-    return pdk.Layer(
-        "ScatterplotLayer",
-        id="historical_activity",
-        data=records,
-        get_position="[lon, lat]",
-        get_fill_color="color",
-        get_line_color=[255, 255, 255, 120],
-        get_radius="radius_m",
-        radius_min_pixels=2,
-        radius_max_pixels=18,
-        line_width_min_pixels=1,
-        pickable=True,
-        stroked=True,
-        filled=True,
-        auto_highlight=True,
-        highlight_color=[255, 235, 130, 210],
-    )
-
-
 def build_h3_density_layer(df_raw: pd.DataFrame) -> pdk.Layer | None:
     """ELT H3 res-7 density cho các tàu đang đánh bắt. None nếu không có data."""
     try:
@@ -359,22 +315,22 @@ def build_h3_density_layer(df_raw: pd.DataFrame) -> pdk.Layer | None:
         fishing_rows = df_raw[df_raw["is_fishing"] == True]
         if fishing_rows.empty:
             return None
-        counts: dict[str, int] = {}
-        for _, r in fishing_rows.iterrows():
-            raw_cell = r.get("h3_index")
-            if pd.isna(raw_cell) or not str(raw_cell):
-                continue
-            cell = str(raw_cell)
-            counts[cell] = counts.get(cell, 0) + 1
-        if not counts:
+        vc = (
+            fishing_rows["h3_index"]
+            .dropna()
+            .astype(str)
+            .loc[lambda s: s != ""]
+            .value_counts()
+        )
+        if vc.empty:
             return None
-        max_cnt = max(counts.values())
+        max_cnt = int(vc.iloc[0])
         h3_data = [
             {
                 "hex_id": cell,
                 "color":  [210, 80, 20, int(255 * 0.25 + 255 * 0.35 * cnt / max_cnt)],
             }
-            for cell, cnt in counts.items()
+            for cell, cnt in vc.items()
         ]
         return pdk.Layer(
             "H3HexagonLayer",
@@ -493,143 +449,3 @@ def build_zone_events_layer(points: list[dict]) -> pdk.Layer | None:
         auto_highlight=True,
         highlight_color=[255, 240, 120, 230],
     )
-
-
-def prepare_historical_vessel_route(
-    df: pd.DataFrame,
-    until_date: str,
-    mmsi: int,
-) -> tuple[list[dict], list[dict], dict | None]:
-    """Chuyển đổi DataFrame lộ trình lịch sử của một MMSI cụ thể thành (path, points, current_point).
-    
-    Lọc chính xác theo mmsi và thời gian <= until_date.
-    """
-    if df.empty:
-        return [], [], None
-
-    # Guard: Lọc chính xác theo MMSI để tránh trộn lẫn dữ liệu
-    df_filtered = df[df["mmsi"] == int(mmsi)]
-    
-    # Lọc theo ngày đang kéo timeline
-    until_date_str = str(until_date)[:10]
-    df_filtered = df_filtered[df_filtered["timestamp"].astype(str).str[:10] <= until_date_str]
-    
-    if df_filtered.empty:
-        return [], [], None
-
-    # Đảm bảo sắp xếp tăng dần theo thời gian
-    df_filtered = df_filtered.sort_values("timestamp", ascending=True)
-
-    points: list[dict] = []
-    total = max(len(df_filtered) - 1, 1)
-    _alpha_span = config.TRAIL_ALPHA_MAX - config.TRAIL_ALPHA_MIN
-    vessel_reg_str = mmsi_to_vessel_reg(int(mmsi))
-
-    for idx, row in enumerate(df_filtered.itertuples(index=False)):
-        alpha = int(config.TRAIL_ALPHA_MIN + _alpha_span * idx / total)
-        ts = str(row.timestamp)[:10]
-        hours = float(row.hours) if pd.notna(row.hours) else 0.0
-        fishing_hours = float(row.fishing_hours) if pd.notna(row.fishing_hours) else 0.0
-        cell_count = int(row.cell_count) if pd.notna(row.cell_count) else 0
-        
-        points.append({
-            "mmsi": int(mmsi),
-            "lat": float(row.lat),
-            "lon": float(row.lon),
-            "timestamp": ts,
-            "hours": hours,
-            "fishing_hours": fishing_hours,
-            "cell_count": cell_count,
-            "color": [25, 95, 170, alpha],
-            "tooltip_title": f"Lộ trình đại diện — {vessel_reg_str}",
-            "tooltip_line1": f"Hoạt động: {hours:.1f}h · Đánh bắt: {fishing_hours:.1f}h",
-            "tooltip_line2": f"Số ô hoạt động: {cell_count} (Lộ trình gần đúng từ AIS 2024)",
-            "tooltip_time": f"Ngày {ts}",
-        })
-
-    # Tạo path nếu có >= 2 điểm
-    path: list[dict] = []
-    if len(points) >= 2:
-        path = [{
-            "path": [[p["lon"], p["lat"]] for p in points],
-            "color": [25, 95, 170, 190],
-        }]
-
-    # Điểm hiện tại nổi bật (màu cam đỏ, nét đậm)
-    current_pt_raw = points[-1]
-    current_point = {
-        **current_pt_raw,
-        "color": [216, 90, 48, 255],
-        "tooltip_title": f"Vị trí ngày {current_pt_raw['timestamp']} (centroid) — {vessel_reg_str}",
-        "tooltip_line1": current_pt_raw["tooltip_line1"],
-        "tooltip_line2": current_pt_raw["tooltip_line2"],
-    }
-
-    return path, points, current_point
-
-
-def build_historical_route_path_layer(path: list[dict]) -> pdk.Layer | None:
-    if not path:
-        return None
-    return pdk.Layer(
-        "PathLayer",
-        id="historical_route_path",
-        data=path,
-        get_path="path",
-        get_color="color",
-        get_width=config.TRAIL_PATH_WIDTH_M,
-        width_min_pixels=config.TRAIL_PATH_MIN_PX,
-        width_max_pixels=config.TRAIL_PATH_MAX_PX,
-        pickable=False,
-        joint_rounded=True,
-        cap_rounded=True,
-    )
-
-
-def build_historical_route_points_layer(points: list[dict]) -> pdk.Layer | None:
-    if not points:
-        return None
-    return pdk.Layer(
-        "ScatterplotLayer",
-        id="historical_route_points",
-        data=points,
-        get_position="[lon, lat]",
-        get_fill_color="color",
-        get_line_color=[255, 255, 255, 160],
-        get_radius=config.TRAIL_POINT_RADIUS_M,
-        radius_min_pixels=config.TRAIL_POINT_MIN_PX,
-        radius_max_pixels=config.TRAIL_POINT_MAX_PX,
-        pickable=True,
-        stroked=True,
-        filled=True,
-        line_width_min_pixels=1,
-        auto_highlight=True,
-        highlight_color=[255, 235, 150, 230],
-    )
-
-
-def build_historical_current_point_layer(point: dict | None) -> pdk.Layer | None:
-    if not point:
-        return None
-    return pdk.Layer(
-        "ScatterplotLayer",
-        id="historical_current_point",
-        data=[point],
-        get_position="[lon, lat]",
-        get_fill_color="color",
-        get_line_color=[255, 255, 255, 225],
-        get_radius=config.VESSEL_MARKER_RADIUS_M,
-        radius_min_pixels=config.VESSEL_MARKER_MIN_PX + 2,
-        radius_max_pixels=config.VESSEL_MARKER_MAX_PX + 2,
-        pickable=True,
-        stroked=True,
-        filled=True,
-        line_width_min_pixels=2,
-        auto_highlight=True,
-        highlight_color=[255, 235, 150, 230],
-    )
-
-
-def build_historical_fishing_ground_layer(records: list[dict]) -> pdk.Layer | None:
-    """Tái sử dụng scatterplot layer để vẽ các ô ngư trường của ngày đang chọn."""
-    return build_historical_activity_layer(records)

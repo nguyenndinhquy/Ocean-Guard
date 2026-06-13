@@ -80,18 +80,6 @@ def load_historical_summary(
 
 
 @st.cache_data(show_spinner=False)
-def load_historical_activity(
-    start_date: str,
-    end_date: str,
-    vessel_class: str,
-    fishing_only: bool,
-    max_cells: int,
-) -> list[dict]:
-    df = queries.load_historical_activity(start_date, end_date, vessel_class, fishing_only, max_cells)
-    return df.to_dict("records") if not df.empty else []
-
-
-@st.cache_data(show_spinner=False)
 def load_historical_top_vessels(
     start_date: str,
     end_date: str,
@@ -114,18 +102,6 @@ def load_live_bundle(time_window_minutes: int, _bust: int = 0) -> dict:
 
 
 @st.cache_data(ttl=5, show_spinner=False)
-def load_active_violations(_bust: int = 0) -> list[dict]:
-    df = queries.load_active_violations()
-    return df.to_dict("records") if not df.empty else []
-
-
-@st.cache_data(ttl=5, show_spinner=False)
-def load_outside_zone_vessels(_bust: int = 0) -> list[dict]:
-    df = queries.load_outside_zone_vessels()
-    return df.to_dict("records") if not df.empty else []
-
-
-@st.cache_data(ttl=5, show_spinner=False)
 def load_live_zone_events(_bust: int = 0) -> list[dict]:
     df = queries.load_live_zone_events(limit=20, minutes=60)
     return df.to_dict("records") if not df.empty else []
@@ -143,6 +119,25 @@ def load_violation_history(_bust: int = 0) -> list[dict]:
     """Lịch sử vi phạm — tối đa 75 distinct MMSI, cache 30 giây."""
     df = queries.load_violation_history(limit=75)
     return df.to_dict("records") if not df.empty else []
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def load_vessels_prepared(
+    window_end: str | None,
+    time_window_minutes: int,
+    _bust: int,
+    _df_raw,
+) -> tuple[list[dict], list[dict]]:
+    """Cache vessel + arrow data theo anchor window_end.
+
+    _df_raw có prefix '_' → st.cache_data không hash DataFrame.
+    Khi sim dừng: window_end không đổi → cache hit, 0 chi phí rebuild.
+    Khi sim chạy: window_end đổi mỗi batch → rebuild đúng lúc cần.
+    """
+    import layers as _layers  # local import tránh circular
+    if _df_raw is None or _df_raw.empty:
+        return [], []
+    return _layers.prepare_vessel_data(_df_raw)
 
 
 @st.cache_data(ttl=30, show_spinner=False)

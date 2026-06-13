@@ -892,6 +892,22 @@ section[data-testid="stSidebar"] .og-zone-legend {
     border: 1px solid #BBF7D0;
 }
 
+/* ── Sidebar connection status ─────────────────────────────────────────── */
+.og-conn {
+    font-size: 11px;
+    padding: 4px 8px;
+    border-radius: 6px;
+}
+.og-conn-ok {
+    color: #1a7f37;
+    background: #eefaf0;
+}
+.og-conn-err {
+    color: #b42318;
+    background: #fdecec;
+    font-weight: 600;
+}
+
 /* ── Alert card coordinate line ─────────────────────────────────────────── */
 .og-alert-card-coord {
     font-size: 10px;
@@ -927,9 +943,36 @@ section[data-testid="stSidebar"] .og-zone-legend {
     display: none !important;
 }
 
-/* ── Ẩn Streamlit auto-generated multipage navigation ───────────────────── */
-[data-testid="stSidebarNav"] {
-    display: none !important;
+/* ── Sidebar legend ─────────────────────────────────────────────────────── */
+.og-legend-group {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: #6b7280;
+    margin: 8px 0 4px;
+}
+.og-legend-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    color: #374151;
+    margin-bottom: 3px;
+}
+.og-legend-dot {
+    flex-shrink: 0;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+}
+.og-legend-line {
+    flex-shrink: 0;
+    width: 18px;
+    height: 3px;
+    border-radius: 2px;
+    display: inline-block;
 }
 
 /* ── Alert focus buttons (→) — ghost / icon style ───────────────────────── */
