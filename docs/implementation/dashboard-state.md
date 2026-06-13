@@ -9,7 +9,7 @@ Status: implemented. UX overhaul (UX-01→08) complete 2026-06-10. Violation his
 
 | File | Summary |
 |---|---|
-| `dashboard/config.py` | Dashboard paths, status colors, restricted-zone H3 records (opacity alpha=18), historical Parquet inputs, and map constants. `_MAP_DISPLAY_RESOLUTION = 7` controls H3 coarsening for the map layer. |
+| `dashboard/config.py` | Dashboard paths, status colors, restricted-zone H3 records (opacity alpha=18), historical Parquet inputs, and map constants. `_MAP_DISPLAY_RESOLUTION = 6` controls H3 coarsening for the map layer. |
 | `dashboard/formatters.py` | Display helpers: `mmsi_to_vessel_reg()` generates deterministic VN vessel registration numbers from MMSI; `vessel_display_name()` prefers AIS name then falls back to registration number; `live_staleness_minutes()` returns minutes since last DB update for staleness banner. |
 | `dashboard/main.py` | Streamlit entry point: page layout, sidebar, map orchestration. Auto-refresh always on (`st_autorefresh`). Staleness banner shown above map when data is > 5 min old. Map rendering is wrapped in `@st.fragment map_section()` — clicking a vessel triggers only a fragment re-run, not a full page reload. Calls the violation-history dialog while `modal_open_mmsi` is set; the dialog closes by clearing that key from inside the modal. No map source / timeline / historical_activity overlay. |
 | `dashboard/styles.css` | All dashboard CSS: app chrome, sidebar, map viewport, shared components. Includes search overlay text-color fix, connection-status styles, and visible Streamlit multipage navigation. |
@@ -21,7 +21,7 @@ Status: implemented. UX overhaul (UX-01→08) complete 2026-06-10. Violation his
 | `dashboard/data_loaders.py` | Streamlit-cached wrappers for geo/live/historical data. Modal-specific wrappers `load_vessel_trip()` and `load_vessel_violation_events()` cache per-vessel details for 30 seconds. |
 | `dashboard/layers.py` | PyDeck layer builders. `prepare_vessel_data()` adds `vessel_reg` field. All tooltips use vessel registration number. No timeline layer functions. Includes `_BOUNDARY_STYLES` and `build_geo_line_layer_styled()` — used by `main.py` boundary loop. Old `build_geo_line_layer()` retained but no longer called. |
 | `dashboard/geo_layers.py` | Geo boundary loading helpers for EEZ/FAO datasets. Boundary line colors are softened for EEZ, territorial, contiguous, and internal-waters layers. |
-| `dashboard/zones.py` | Maritime zone definitions and H3 zone/coverage helpers used by dashboard map layers. |
+
 
 Detailed feature documentation: `docs/implementation/dashboard-features.md`.
 
@@ -50,23 +50,22 @@ Detailed feature documentation: `docs/implementation/dashboard-features.md`.
 - Selected vessel detail panel: VN registration number, speed/heading/lat/lon, risk section (Mức rủi ro IUU + Trạng thái vùng + Hành vi), reason notes. Technical details in 2 collapsed expanders.
 - Vessel routes/trip details with trail up to 300 historical points; 1 trail toggle button.
 - Maritime boundary line layers (EEZ 200 nm, Territorial 12 nm, Contiguous 24 nm, Internal waters) from `data/geo/eez/`; each rendered with per-type width via `build_geo_line_layer_styled()`. TextLayer label "EEZ Việt Nam — 200 hải lý" always visible when EEZ boundary is shown.
-- Restricted-zone H3 cell overlay from `data/seeds/restricted_zones_h3.json`. Display uses **res-7** coarsened cells; violation lookup uses full res-9 set.
+- Restricted-zone H3 cell overlay from `data/seeds/restricted_zones_h3.json`. Display uses **res-6** coarsened cells; violation lookup uses full res-9 set.
 - **Map selection via URL**: clicking a vessel sets `st.query_params["mmsi"]` — selection persists across page refresh. Fragment re-run on click keeps sidebar and data metrics stable.
 - Historical AIS 2024: detailed top-vessel analysis lives in the dedicated `pages/1_Lich_su_Ngu_truong.py` page. No historical activity overlay on the live map.
 - Fishing exploitation intensity layer: cells coloured/sized by `fishing_hours` from AIS 2024 Parquet.
 
 ## Map Layer Order (bottom → top)
 
-1. `fishing_grounds` — H3 hex zone fill (UNCLOS maritime zones)
-2. `restricted_zones` — H3 restricted-zone overlay
-3. Boundary lines — EEZ/territorial/contiguous/internal waters path layers (styled widths via `build_geo_line_layer_styled`)
-4. `eez_label` — TextLayer label "EEZ Việt Nam — 200 hải lý" at lon=112.8, lat=14.5
-5. `zone_events` — Live maritime-zone entry/exit alerts
-6. `h3_density` — Fishing density H3 heatmap (available, off by default)
-7. `selected_vessel_trail` / `selected_vessel_trail_points` — Selected vessel tracker
-8. `vessels` — Live vessel markers
-9. `vessel_ring` — Selected vessel highlight ring
-10. `headings` — Heading arrow lines
+1. `restricted_zones` — H3 restricted-zone overlay
+2. Boundary lines — EEZ/territorial/contiguous/internal waters path layers (styled widths via `build_geo_line_layer_styled`)
+3. `eez_label` — TextLayer label "EEZ Việt Nam — 200 hải lý" at lon=112.8, lat=14.5
+4. `zone_events` — Live maritime-zone entry/exit alerts
+5. `h3_density` — Fishing density H3 heatmap (available, off by default)
+6. `selected_vessel_trail` / `selected_vessel_trail_points` — Selected vessel tracker
+7. `vessels` — Live vessel markers
+8. `vessel_ring` — Selected vessel highlight ring
+9. `headings` — Heading arrow lines
 
 ## Data Sources
 
