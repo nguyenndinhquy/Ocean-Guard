@@ -45,7 +45,7 @@ cargo clippy -- -D warnings
 - `vessel_display_name(mmsi, vessel_name)` is the canonical display function: uses AIS static name if available, falls back to `mmsi_to_vessel_reg()`.
 - Dashboard auto-refresh is **always enabled** — call `st_autorefresh()` unconditionally. No checkbox toggle. The user controls only the interval (10–300 s, default 30 s, key `autorefresh_secs`).
 - Status filter has **exactly 4 options**: "Tất cả", "Đang hoạt động" (Underway+Fishing), "Ngoài vùng EEZ" (Outside Zone), "Vi phạm IUU" (IUU Suspect). Do not add/remove options without updating `STATUS_FILTER_MAP` in `state.py`.
-- Map layer labels (sidebar checkboxes): "Ranh giới & Vùng cấm", "Mật độ H3", "Lộ trình & Sự kiện vùng", "Ngư trường AIS 2024". Vessel layer is always on — no checkbox.
+- Map layer labels (sidebar checkboxes): "Ranh giới & Vùng cấm", "Mật độ H3", "Cảnh báo vào/ra vùng". Vessel layer is always on — no checkbox.
 - Restricted zone opacity: alpha=18 (reduced from 55). Do not increase without owner approval.
 
 ### Git Workflow
@@ -190,6 +190,7 @@ Owner
 | Simulator | Rust + Tokio | High-concurrency async, safe runtime |
 | Dashboard | Streamlit + PyDeck | Fast data-app delivery, map visualization |
 | Deployment | Manual local processes | Demo/graduation scope |
+| Maritime zones fill | Option A: Line boundaries only (No fill) | Jagged H3 hexes removed to improve payload size, cold start, and map clarity; legend explains colors. |
 
 **Do not re-litigate without a new ADR:**
 - Replacing TCP with Kafka/RabbitMQ

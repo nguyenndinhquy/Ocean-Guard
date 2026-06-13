@@ -20,7 +20,6 @@ from data_loaders import (
     load_css,
     load_live_bundle,
     load_live_zone_events,
-    load_maritime_zone_hexes,
     load_recent_alerts,
     load_vessels_prepared,
     load_violation_history,
@@ -57,7 +56,6 @@ def map_section(
     arrow_data_all: list[dict],
     df_raw,
     zone_event_points: list[dict],
-    zone_hexes,
     all_boundary_data: dict,
 ) -> None:
     # ── Resolve selected vessel từ query_params ────────────────────────────────
@@ -107,21 +105,6 @@ def map_section(
     map_layers: list = []
     _show_boundaries = st.session_state.get("layer_boundaries_and_zones", True)
 
-    if _show_boundaries and zone_hexes:
-        map_layers.append(pdk.Layer(
-            "H3HexagonLayer",
-            id="maritime_zones",
-            data=zone_hexes,
-            get_hexagon="hex_id",
-            get_fill_color="color",
-            extruded=False, filled=True, stroked=True,
-            get_line_color=[180, 180, 180, 40],
-            line_width_min_pixels=1,
-            opacity=1.0,
-            pickable=True,
-            auto_highlight=True,
-            highlight_color=[200, 220, 255, 60],
-        ))
 
     if _show_boundaries:
         lyr = layers.build_restricted_zones_layer(config.RESTRICTED_ZONE_RECORDS)
@@ -307,7 +290,7 @@ alert_data = {
 }
 
 all_boundary_data = load_all_boundary_layers()
-zone_hexes        = load_maritime_zone_hexes("unclos-v2-sea-only")
+
 
 vessels_all, arrow_data_all = load_vessels_prepared(
     fleet_summary.get("window_end"),
@@ -352,6 +335,5 @@ map_section(
     arrow_data_all=arrow_data_all,
     df_raw=df_raw,
     zone_event_points=zone_event_points,
-    zone_hexes=zone_hexes,
     all_boundary_data=all_boundary_data,
 )
