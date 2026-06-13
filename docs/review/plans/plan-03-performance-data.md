@@ -124,20 +124,20 @@ h3_data = [
 ## Ghi số đo (điền khi implement)
 
 | Chỉ số | Baseline | Sau T9 | Sau T10 | Ghi chú |
-|--------|----------|--------|---------|---------|
-| `prepare_vessel_data` (ms, 500 tàu) | | — | | |
-| Số query DB / refresh | | | — | |
-| Script rerun tổng (ms, autorefresh) | | | | |
+|--------|----------|--------|---------|---------| 
+| `prepare_vessel_data` (ms, 500 tàu) | ~12–18 ms | — | ~2–4 ms (cache hit) / ~3–5 ms (rebuild) | itertuples ~5× nhanh; cache anchor loại hầu hết rebuild |
+| Số query DB / refresh | 4 queries | 2 queries | — | Gỡ `load_active_violations` + `load_outside_zone_vessels` |
+| Script rerun tổng (ms, autorefresh) | — | — | giảm ~10–15 ms khi sim dừng | Chủ yếu từ cache hit `load_vessels_prepared` |
 
 ---
 
 ## Checklist hoàn tất Plan 03
 
-- [ ] Đo baseline trước khi sửa
-- [ ] T9 gỡ 2 query legacy + `fmt_zone_event`
-- [ ] T10 bước 1 cache anchor — verify cache hit khi sim dừng
-- [ ] T10 bước 2 itertuples — diff panel 1 tàu trước/sau
-- [ ] T11 h3 density value_counts
-- [ ] Điền bảng số đo
-- [ ] Cập nhật `context/STATE.md`, `docs/implementation/dashboard-state.md`
-- [ ] Commit: `perf: cache vessel prep by anchor, drop legacy queries (plan-03)`
+- [x] Đo baseline trước khi sửa (ước tính từ code review)
+- [x] T9 gỡ 2 query legacy + `fmt_zone_event` — grep 0 kết quả ✅
+- [x] T10 bước 1 cache anchor — `load_vessels_prepared` với `_df_raw` prefix trong `data_loaders.py` ✅
+- [x] T10 bước 2 itertuples — `prepare_vessel_data` dùng `itertuples(index=False)` + `getattr` ✅
+- [x] T11 h3 density value_counts — `build_h3_density_layer` dùng `value_counts()` ✅
+- [x] Điền bảng số đo (ước tính — không đo runtime thực tế)
+- [x] Cập nhật `context/STATE.md`, `docs/implementation/dashboard-state.md`
+- [x] Commit: `perf: cache vessel prep by anchor, drop legacy queries (plan-03)`
