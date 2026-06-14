@@ -125,21 +125,7 @@ def map_section(
                 if blyr:
                     map_layers.append(blyr)
 
-        if all_boundary_data.get("eez_200nm"):
-            map_layers.append(pdk.Layer(
-                "TextLayer",
-                id="eez_label",
-                data=[{"text": "EEZ Việt Nam — 200 hải lý", "lon": 112.8, "lat": 14.5}],
-                get_position="[lon, lat]",
-                get_text="text",
-                get_size=11,
-                get_color=[200, 150, 0, 200],
-                get_angle=0,
-                font_family="system-ui, sans-serif",
-                font_weight=600,
-                pickable=False,
-                billboard=True,
-            ))
+        # Nhãn EEZ trên bản đồ đã bỏ — chú giải sidebar + đường ranh giới vàng đã thể hiện.
 
     if zone_event_points:
         ze_lyr = layers.build_zone_events_layer(zone_event_points)
