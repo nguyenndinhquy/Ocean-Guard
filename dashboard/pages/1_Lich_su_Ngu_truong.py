@@ -107,7 +107,7 @@ if top_vessels:
             "active_days": "Ngày hoạt động",
         }
     )
-    st.dataframe(df_display, use_container_width=True, hide_index=True)
+    st.dataframe(df_display, width="stretch", hide_index=True)
 
     st.bar_chart(
         df_top.head(10).set_index("vessel_reg")["fishing_hours"],
