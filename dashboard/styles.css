@@ -329,7 +329,7 @@ div[class*="st-key-map_search_overlay"] {
     left: 50% !important;
     transform: translateX(-50%) !important;
     z-index: 2000 !important;
-    width: 600px !important;
+    width: min(600px, calc(100% - 48px)) !important;
     background: rgba(255, 255, 255, 0.85) !important;
     backdrop-filter: blur(12px) !important;
     -webkit-backdrop-filter: blur(12px) !important;
@@ -365,6 +365,14 @@ div[class*="st-key-map_search_overlay"] div[data-baseweb="select"] > div {
 div[class*="st-key-map_search_overlay"] div[data-baseweb="select"] * {
     color: #111827 !important;
     fill: #111827 !important;
+}
+
+/* Avoid search bar overlapping selected vessel card — dock left when card present */
+.block-container:has(div[class*="st-key-selected_vessel_overlay"])
+div[class*="st-key-map_search_overlay"] {
+    left: 24px !important;
+    transform: none !important;
+    width: min(560px, calc(100% - 448px)) !important;
 }
 
 /* Style the lock viewport toggle switch text explicitly to be dark slate */
@@ -412,33 +420,6 @@ div[data-baseweb="popover"] li[aria-selected="true"] {
 div[data-baseweb="popover"] li:hover *,
 div[data-baseweb="popover"] li[aria-selected="true"] * {
     color: #0f172a !important;
-}
-
-/* ── Timeline Overlay (bottom center of map) ────────────────────────────── */
-div[class*="st-key-timeline_overlay"] {
-    position: absolute !important;
-    bottom: 20px !important;
-    left: 50% !important;
-    transform: translateX(-50%) !important;
-    z-index: 2000 !important;
-    width: 55% !important;
-    background: rgba(255, 255, 255, 0.94) !important;
-    backdrop-filter: blur(8px) !important;
-    -webkit-backdrop-filter: blur(8px) !important;
-    border: 1px solid #e2e8f0 !important;
-    border-radius: 14px !important;
-    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12) !important;
-    padding: 8px 20px 6px !important;
-}
-div[class*="st-key-timeline_overlay"] [data-testid="stVerticalBlock"] > div {
-    padding: 0 !important;
-    margin: 0 !important;
-}
-div[class*="st-key-timeline_overlay"] [data-testid="stCaptionContainer"] p {
-    color: #64748b !important;
-    font-size: 11px !important;
-    text-align: center !important;
-    margin: 2px 0 0 !important;
 }
 
 /* ── Selected Vessel Floating Card (Right Side) ───────────────────────── */
@@ -654,30 +635,6 @@ div[class*="st-key-selected_vessel_overlay"]::-webkit-scrollbar-thumb {
 }
 div[class*="st-key-selected_vessel_overlay"]::-webkit-scrollbar-thumb:hover {
     background: #94a3b8;
-}
-
-/* ── Alert bell button ───────────────────────────────────────────────────── */
-div[class*="st-key-alert_bell_wrap"] button[data-testid="stPopoverButton"],
-div[class*="st-key-alert_bell_wrap"] button[data-testid="stPopoverButton"] * {
-    color: #ffffff !important;
-    fill: #ffffff !important;
-}
-div[class*="st-key-alert_bell_wrap"] button[data-testid="stPopoverButton"] {
-    background: #1e3a5f !important;
-    border-color: #1a3354 !important;
-    font-weight: 700 !important;
-}
-div[class*="st-key-alert_bell_wrap"] button[data-testid="stPopoverButton"]:hover {
-    background: #16325a !important;
-}
-div[class*="st-key-alert_bell_wrap"]:has(.og-bell-active) button[data-testid="stPopoverButton"] {
-    background: #b45309 !important;
-    border-color: #92400e !important;
-    animation: bell-pulse 2s ease-in-out infinite;
-}
-@keyframes bell-pulse {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(180, 83, 9, 0.4); }
-    50%       { box-shadow: 0 0 0 6px rgba(180, 83, 9, 0); }
 }
 
 /* ── Popover body light theme enforcement ────────────────────────────────── */
