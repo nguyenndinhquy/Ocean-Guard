@@ -7,12 +7,14 @@ import os
 import sys
 from datetime import date
 
+import pandas as pd
 import streamlit as st
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 import config
 from data_loaders import (
+    load_css,
     load_historical_metadata,
     load_historical_summary,
     load_historical_top_vessels,
@@ -24,6 +26,10 @@ st.set_page_config(
     page_title="Lịch sử & Ngư trường — Ocean Guard",
     layout="wide",
 )
+
+# Share the main dashboard's theming (this page is a separate Streamlit entry
+# point, so styles.css must be injected here too).
+load_css("styles.css")
 
 st.title("📊 Ngư trường lịch sử — AIS 2024")
 
@@ -89,8 +95,6 @@ top_vessels = load_historical_top_vessels(
     start_d.isoformat(), end_d.isoformat(), sel_class, fishing_only
 )
 if top_vessels:
-    import pandas as pd
-
     df_top = pd.DataFrame(top_vessels)
     df_top["vessel_reg"] = df_top["mmsi"].apply(lambda m: mmsi_to_vessel_reg(int(m)))
     df_top["vessel_class"] = df_top.get(
