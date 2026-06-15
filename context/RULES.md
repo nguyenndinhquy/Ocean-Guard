@@ -1,7 +1,7 @@
 # Ocean Guard — Rules, Constraints & Decisions
 
 > Load this file when: implementing features, reviewing code, or checking if a pattern is allowed.
-> Last updated: 2026-06-08 (session-h — dashboard UX overhaul)
+> Last updated: 2026-06-15 (dashboard live refactor + sidebar polish — fragment refresh, severity alert feed, styled/relabeled multipage nav, de-iconified sidebar)
 
 ---
 
@@ -47,6 +47,8 @@ cargo clippy -- -D warnings
 - Status filter has **exactly 4 options**: "Tất cả", "Đang hoạt động" (Underway+Fishing), "Ngoài vùng EEZ" (Outside Zone), "Vi phạm IUU" (IUU Suspect). Do not add/remove options without updating `STATUS_FILTER_MAP` in `state.py`.
 - Map layer labels (sidebar checkboxes): "Ranh giới & Vùng cấm", "Cảnh báo vào/ra vùng". Vessel layer is always on — no checkbox. The H3 density layer was removed from the live map (no "Mật độ H3" checkbox).
 - Restricted zone display opacity: forced to `RESTRICTED_ZONE_DISPLAY_ALPHA = 90` in `dashboard/config.py` (overrides the too-faint ~55 JSON alpha). Do not change without owner approval.
+- **Sidebar is intentionally low-icon.** The alert feed conveys severity via colored group-header text ("Nghiêm trọng" red / "Cảnh báo" orange) + the card's colored left border — **no per-card emoji** (no 🚢/📍/🕐/📋/✅). The only retained glyphs are the functional `↺` refresh button and the single 🟢/🔴 connection-status dot. Do not reintroduce decorative emoji.
+- **Multipage nav is relabeled in CSS** (not via `st.navigation`): the auto page list shows "Bản đồ giám sát" / "Lịch sử ngư trường" under a "Trang" heading. If a page file is added/renamed, add a matching `span[label="…"] ::after` rule in `styles.css` (or migrate to `st.navigation()` with `st.Page(title=…)`).
 
 ### Git Workflow
 
