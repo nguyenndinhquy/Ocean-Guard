@@ -228,14 +228,30 @@ _SNAP_COARSE_MAX_K = 90   # ~215 km bán kính tìm ở res-7
 _SNAP_REFINE_MAX_K = 4    # nudge nhỏ ở res-9 từ tâm water thô
 
 
-def _load_water7() -> set[str]:
-    """Nạp water mask res-7 (thô) cho nearest-water search nhanh."""
+def _load_water7(water9: set[str] | None = None) -> set[str]:
+    """Nạp water mask res-7 (thô) cho nearest-water search nhanh.
+
+    Nếu file res-7 thiếu/rỗng, suy ra mask thô từ res-9 WATER_CELLS bằng
+    cell_to_parent → snap-to-water vẫn hoạt động mà không cần seed phụ.
+    """
     try:
         with open(WATER7_JSON, encoding="utf-8") as f:
             data = json.load(f)
-        return set(data.get("all_cells", []))
+        cells = set(data.get("all_cells", []))
+        if cells:
+            return cells
     except Exception:
-        return set()
+        pass
+    # Fallback: coarsen res-9 water cells lên res-7.
+    if water9:
+        coarse: set[str] = set()
+        for cell in water9:
+            try:
+                coarse.add(h3.cell_to_parent(cell, _SNAP_COARSE_RES))
+            except Exception:
+                continue
+        return coarse
+    return set()
 
 
 def _ring(cell: str, k: int) -> list[str]:
@@ -771,7 +787,7 @@ Examples:
     # ── 4. Load geo seeds ────────────────────────────────────────────────────
     restricted  = proc_config.RESTRICTED_ZONES
     water       = proc_config.WATER_CELLS
-    water7      = _load_water7()
+    water7      = _load_water7(water)
     h3_res      = proc_config.H3_RESOLUTION
     near_restr  = _build_near_restricted(restricted)
     print(f"  Restricted H3: {len(restricted):,} | Near-restricted: {len(near_restr):,} | "

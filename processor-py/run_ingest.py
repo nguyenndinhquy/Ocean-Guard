@@ -59,7 +59,6 @@ def _setup_logging() -> None:
 _setup_logging()
 
 import subprocess
-from pathlib import Path
 
 import config
 from storage import DuckDBWriter
