@@ -188,6 +188,14 @@ def main() -> int:
     if args.runs <= 0:
         raise SystemExit("--runs must be a positive integer")
 
+    # Chuẩn hoá đường dẫn DB một lần: expanduser cho '~' và resolve tương đối
+    # theo repo root, để existence check / subprocess / report dùng chung giá trị
+    # đúng dù chạy từ thư mục khác (giống scripts/profile_queries.py).
+    _db = Path(args.db).expanduser()
+    if not _db.is_absolute():
+        _db = (ROOT / _db).resolve()
+    args.db = str(_db)
+
     generated_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     output_path = RESULTS_DIR / f"thesis_perf_{datetime.now().strftime('%Y%m%d')}.md"
 

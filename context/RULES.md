@@ -43,10 +43,10 @@ cargo clippy -- -D warnings
 
 - **Never show raw MMSI in any UI element** (tooltip, label, search, alert row, header). Always call `mmsi_to_vessel_reg(mmsi)` from `dashboard/formatters.py` to generate the Vietnamese vessel registration number (`QNg-95739-TS` format, per Thông tư 23/2018/TT-BNNPTNT). MMSI is backend/DB only.
 - `vessel_display_name(mmsi, vessel_name)` is the canonical display function: uses AIS static name if available, falls back to `mmsi_to_vessel_reg()`.
-- Dashboard auto-refresh is **always enabled** — call `st_autorefresh()` unconditionally. No checkbox toggle. The user controls only the interval (10–300 s, default 30 s, key `autorefresh_secs`).
+- Dashboard auto-refresh is **fragment-scoped**, not full-page: the live map and the sidebar status block each carry `@st.fragment(run_every="60s")` and self-load cached data. There is **no** top-level `st_autorefresh` and no interval slider — the 60s tick re-runs only those fragments so the map viewport is preserved.
 - Status filter has **exactly 4 options**: "Tất cả", "Đang hoạt động" (Underway+Fishing), "Ngoài vùng EEZ" (Outside Zone), "Vi phạm IUU" (IUU Suspect). Do not add/remove options without updating `STATUS_FILTER_MAP` in `state.py`.
-- Map layer labels (sidebar checkboxes): "Ranh giới & Vùng cấm", "Mật độ H3", "Cảnh báo vào/ra vùng". Vessel layer is always on — no checkbox.
-- Restricted zone opacity: alpha=18 (reduced from 55). Do not increase without owner approval.
+- Map layer labels (sidebar checkboxes): "Ranh giới & Vùng cấm", "Cảnh báo vào/ra vùng". Vessel layer is always on — no checkbox. The H3 density layer was removed from the live map (no "Mật độ H3" checkbox).
+- Restricted zone display opacity: forced to `RESTRICTED_ZONE_DISPLAY_ALPHA = 90` in `dashboard/config.py` (overrides the too-faint ~55 JSON alpha). Do not change without owner approval.
 
 ### Git Workflow
 

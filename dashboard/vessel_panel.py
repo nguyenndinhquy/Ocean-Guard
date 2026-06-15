@@ -405,11 +405,14 @@ def render_map_search(vessels_all: list[dict]) -> None:
                         labels.append(label)
                         opt_map[label] = v["mmsi"]
                     placeholder = f"{len(matches)} kết quả — chọn tàu…"
+                    # Key phải đổi theo query: nếu giữ key cố định trong khi
+                    # options thay đổi, giá trị đã chọn trước có thể không còn
+                    # trong list mới → Streamlit raise "value not in options".
                     picked = st.selectbox(
                         "Kết quả tìm tàu",
                         options=[placeholder, *labels],
                         index=0,
-                        key="vessel_search_result",
+                        key=f"vessel_search_result_{q}",
                         label_visibility="collapsed",
                     )
                     if picked != placeholder:
