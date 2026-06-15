@@ -97,7 +97,7 @@ section[data-testid="stSidebar"] .stSelectbox label p {
 section[data-testid="stSidebar"] [data-testid="stExpander"] {
     border: 1px solid #dde5f0 !important;
     border-radius: 10px !important;
-    margin-bottom: 10px !important;
+    margin-bottom: 8px !important;
     background: #ffffff !important;
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03) !important;
 }
@@ -105,12 +105,17 @@ section[data-testid="stSidebar"] [data-testid="stExpander"] details {
     background: #ffffff !important;
     border-radius: 10px !important;
 }
+/* Tighten the vertical rhythm inside sidebar expanders (overview, layers) so
+   the metric grid doesn't feel airy. */
+section[data-testid="stSidebar"] [data-testid="stExpander"] [data-testid="stVerticalBlock"] {
+    gap: 8px !important;
+}
 section[data-testid="stSidebar"] details summary {
     font-size: 13px !important;
     font-weight: 700 !important;
     color: #111827 !important;
     background: #ffffff !important;
-    padding: 11px 12px !important;
+    padding: 9px 12px !important;
     letter-spacing: 0.2px !important;
 }
 section[data-testid="stSidebar"] details summary *,
@@ -124,7 +129,7 @@ section[data-testid="stSidebar"] details summary:hover {
     border-radius: 9px !important;
 }
 section[data-testid="stSidebar"] details > div > div {
-    padding: 10px 12px 12px !important;
+    padding: 8px 12px 10px !important;
 }
 
 /* ── Sidebar metrics ─────────────────────────────────────────────────────── */
@@ -132,7 +137,7 @@ section[data-testid="stSidebar"] [data-testid="stMetric"] {
     background: #f9fbff !important;
     border: 1px solid #e6edf7 !important;
     border-radius: 10px !important;
-    padding: 8px 10px !important;
+    padding: 6px 9px !important;
     min-width: 0 !important;
     overflow: hidden !important;
 }
@@ -148,15 +153,15 @@ section[data-testid="stSidebar"] [data-testid="stMetric"] label * {
 }
 /* Giữ chiều cao nhãn = 2 dòng để giá trị 2 card cùng hàng luôn thẳng */
 section[data-testid="stSidebar"] [data-testid="stMetric"] [data-testid="stMetricLabel"] {
-    min-height: 26px !important;
+    min-height: 20px !important;
     display: flex !important;
     align-items: flex-start !important;
 }
 section[data-testid="stSidebar"] [data-testid="stMetric"] [data-testid="stMetricValue"] {
-    font-size: clamp(1.5rem, 3.2vw, 1.85rem) !important;
+    font-size: clamp(1.3rem, 2.6vw, 1.55rem) !important;
     color: #0f172a !important;
     font-weight: 700 !important;
-    line-height: 1.15 !important;
+    line-height: 1.1 !important;
     overflow-wrap: anywhere !important;
 }
 section[data-testid="stSidebar"] [data-testid="stMetric"] [data-testid="stMetricDelta"] {
