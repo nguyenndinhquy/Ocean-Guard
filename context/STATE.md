@@ -1,7 +1,7 @@
 # Ocean Guard — Project State & Task List
 
 > **Primary LLM context file.** Read this first every session.
-> Last updated: 2026-06-13 (plan-02: map legend, remove UNCLOS fill, restricted-zone display res, decouple toggles; plan-03: cache vessel prep by anchor, drop legacy queries, itertuples, h3 value_counts; plan-04: remove dead FAO layer code, all cleanup complete)
+> Last updated: 2026-06-15 (dashboard live refactor: map + sidebar-status moved to `@st.fragment(run_every="60s")` self-loading — no top-level `st_autorefresh`, viewport preserved across ticks (consume-and-clear view override, stable `_vs`, keyed deck); alert feed regrouped by severity (🔴 Nghiêm trọng / 🟠 Cảnh báo) with card-as-button → history (per-card 📋 merged into single "Lịch sử vi phạm" CTA); vessel search 500-option selectbox → text filter; H3 density layer removed from live map; markers re-seeded offshore into EEZ)
 
 > **Remaining plan last updated: 2026-06-06** — see "Remaining Work Plan" section below.
 

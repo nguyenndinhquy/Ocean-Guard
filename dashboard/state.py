@@ -65,7 +65,6 @@ def init_session_state() -> None:
         "time_window":   "1 giờ gần đây",
         "status_filter": "Tất cả",
         # ── Lớp bản đồ ────────────────────────────────────────────────────
-        "layer_h3":                   False,
         "layer_boundaries_and_zones": True,
         "layer_zone_alerts":          True,   # chấm vào/ra vùng (tách khỏi lộ trình)
         "lock_view_state":            False,
@@ -110,6 +109,10 @@ def init_session_state() -> None:
         "layer_historical", "layer_track_and_events", "autorefresh_secs",
         "layer_vessels", "layer_track", "track_data", "view_override",
         "search_mmsi", "selected_mmsi",
+        # H3 density layer đã gỡ khỏi live map
+        "layer_h3",
+        # vessel-search selectbox cũ → đổi sang text filter
+        "_vessel_search_widget",
         "hist_vessel_class", "hist_fishing_only", "hist_max_cells",
         "hist_quarter", "hist_effective_start", "hist_effective_end",
         "sel_mmsi",

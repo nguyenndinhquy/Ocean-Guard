@@ -307,47 +307,6 @@ def build_heading_layer(arrow_data: list[dict]) -> pdk.Layer:
     )
 
 
-def build_h3_density_layer(df_raw: pd.DataFrame) -> pdk.Layer | None:
-    """ELT H3 res-7 density cho các tàu đang đánh bắt. None nếu không có data."""
-    try:
-        if "h3_index" not in df_raw.columns:
-            return None
-        fishing_rows = df_raw[df_raw["is_fishing"] == True]
-        if fishing_rows.empty:
-            return None
-        vc = (
-            fishing_rows["h3_index"]
-            .dropna()
-            .astype(str)
-            .loc[lambda s: s != ""]
-            .value_counts()
-        )
-        if vc.empty:
-            return None
-        max_cnt = int(vc.iloc[0])
-        h3_data = [
-            {
-                "hex_id": cell,
-                "color":  [210, 80, 20, int(255 * 0.25 + 255 * 0.35 * cnt / max_cnt)],
-            }
-            for cell, cnt in vc.items()
-        ]
-        return pdk.Layer(
-            "H3HexagonLayer",
-            id="h3_density",
-            data=h3_data,
-            get_hexagon="hex_id",
-            get_fill_color="color",
-            extruded=False,
-            filled=True,
-            stroked=False,
-            opacity=0.4,
-            pickable=False,
-        )
-    except Exception:
-        return None
-
-
 _RESTRICTED_ZONE_VI: dict[str, str] = {
     "Vinh_Bac_Bo": "Vịnh Bắc Bộ",
     "Hoang_Sa":    "Quần đảo Hoàng Sa",

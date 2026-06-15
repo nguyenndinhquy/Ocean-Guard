@@ -136,9 +136,21 @@ section[data-testid="stSidebar"] [data-testid="stMetric"] {
     min-width: 0 !important;
     overflow: hidden !important;
 }
-section[data-testid="stSidebar"] [data-testid="stMetric"] label {
+section[data-testid="stSidebar"] [data-testid="stMetric"] label,
+section[data-testid="stSidebar"] [data-testid="stMetric"] label * {
     font-size: 11px !important;
     color: #64748b !important;
+    /* Cho nhãn dài (Đang khai thác / Đang hoạt động) xuống dòng thay vì cắt cụt */
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    line-height: 1.2 !important;
+}
+/* Giữ chiều cao nhãn = 2 dòng để giá trị 2 card cùng hàng luôn thẳng */
+section[data-testid="stSidebar"] [data-testid="stMetric"] [data-testid="stMetricLabel"] {
+    min-height: 26px !important;
+    display: flex !important;
+    align-items: flex-start !important;
 }
 section[data-testid="stSidebar"] [data-testid="stMetric"] [data-testid="stMetricValue"] {
     font-size: clamp(1.5rem, 3.2vw, 1.85rem) !important;
@@ -953,5 +965,110 @@ section[data-testid="stSidebar"] .og-zone-legend {
     border-color: #3b82f6 !important;
     color: #1d4ed8 !important;
     box-shadow: none !important;
+}
+
+/* ── Alert feed: severity group headers ─────────────────────────────────── */
+.og-alert-group-header {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    margin: 10px 0 4px;
+    padding: 2px 0;
+}
+.og-alert-group-header.og-sev-critical { color: #b91c1c; }
+.og-alert-group-header.og-sev-warning  { color: #ea580c; }
+
+/* ── Alert card-as-button (bấm cả thẻ → lịch sử vi phạm) ─────────────────── */
+/* Nút có help= nên bị bọc thêm span tooltip → dùng descendant, không dùng '>'. */
+[class*="st-key-ogcard-"] [data-testid="stButton"] button {
+    width: 100% !important;
+    text-align: left !important;
+    white-space: normal !important;
+    height: auto !important;
+    min-height: 0 !important;
+    padding: 8px 10px !important;
+    border: 1px solid #e5e7eb !important;
+    border-left: 3px solid #9ca3af !important;
+    border-radius: 8px !important;
+    background: #f8f9fc !important;
+    box-shadow: none !important;
+    font-weight: 400 !important;
+    color: #374151 !important;
+    line-height: 1.35 !important;
+}
+[class*="st-key-ogcard-"] [data-testid="stButton"] button p {
+    text-align: left !important;
+    font-size: 11px !important;
+    margin: 0 !important;
+}
+[class*="st-key-ogcard-"] [data-testid="stButton"] button:hover {
+    background: #eef2ff !important;
+    border-color: #c7d2fe !important;
+}
+[class*="st-key-ogcard-critical-"] [data-testid="stButton"] button {
+    border-left-color: #dc2626 !important;
+    background: #fef2f2 !important;
+}
+[class*="st-key-ogcard-critical-"] [data-testid="stButton"] button:hover {
+    background: #fee2e2 !important;
+    border-color: #fca5a5 !important;
+}
+[class*="st-key-ogcard-warning-"] [data-testid="stButton"] button {
+    border-left-color: #ea580c !important;
+    background: #fff7ed !important;
+}
+[class*="st-key-ogcard-warning-"] [data-testid="stButton"] button:hover {
+    background: #ffedd5 !important;
+    border-color: #fdba74 !important;
+}
+
+/* ── Violation History Modal (centered @st.dialog) ─────────────────────────── */
+/* Make the table inside the large dialog feel like a proper searchable bảng */
+div[data-baseweb="modal"] .stDataFrame,
+[data-testid="stDialog"] .stDataFrame {
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 8px !important;
+    background: #fff !important;
+    box-shadow: none !important;
+}
+
+div[data-baseweb="modal"] [data-testid="stDataFrame"] table,
+[data-testid="stDialog"] [data-testid="stDataFrame"] table {
+    font-size: 13px !important;
+}
+
+/* Subtle row hover + selection feedback inside the history table */
+div[data-baseweb="modal"] [data-testid="stDataFrame"] tbody tr:hover,
+[data-testid="stDialog"] [data-testid="stDataFrame"] tbody tr:hover {
+    background-color: #f1f5f9 !important;
+}
+
+div[data-baseweb="modal"] [data-testid="stDataFrame"] [aria-selected="true"],
+[data-testid="stDialog"] [data-testid="stDataFrame"] [aria-selected="true"] {
+    background-color: #dbeafe !important;
+}
+
+/* Filters (search + loại cảnh báo) inside the modal list column */
+div[data-baseweb="modal"] .stTextInput input,
+div[data-baseweb="modal"] .stSelectbox > div,
+[data-testid="stDialog"] .stTextInput input,
+[data-testid="stDialog"] .stSelectbox > div {
+    background: #fff !important;
+    border: 1px solid #d1d5db !important;
+    border-radius: 6px !important;
+}
+
+/* Small caption under the table */
+div[data-baseweb="modal"] .stCaptionContainer p,
+[data-testid="stDialog"] .stCaptionContainer p {
+    font-size: 11px !important;
+    color: #64748b !important;
+    margin-top: 2px !important;
+}
+
+/* Keep two-pane dialog content comfortable (list | detail) */
+div[data-baseweb="modal"] [data-testid="stHorizontalBlock"] > div,
+[data-testid="stDialog"] [data-testid="stHorizontalBlock"] > div {
+    padding-top: 2px;
 }
 

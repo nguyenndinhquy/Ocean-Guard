@@ -274,7 +274,7 @@ def load_live_dashboard_bundle(time_window_minutes: int) -> dict:
         "size_mb":      0.0,
     }
     fleet_empty: dict = {
-        "total": 0, "active": 0, "fishing": 0, "violation": 0,
+        "total": 0, "active": 0, "fishing": 0, "violation": 0, "outside_zone": 0,
         "last_updated": None, "window_start": None, "window_end": None,
         "mode": "event_time",
     }
@@ -426,6 +426,7 @@ def load_live_dashboard_bundle(time_window_minutes: int) -> dict:
                 "active":       int((df["speed"].fillna(0) > 0.3).sum())            if n else 0,
                 "fishing":      int(df["is_fishing"].fillna(False).astype(bool).sum()) if n else 0,
                 "violation":    int(df["is_violation"].fillna(False).astype(bool).sum()) if n else 0,
+                "outside_zone": int(df["is_outside_zone"].fillna(False).astype(bool).sum()) if n else 0,
                 "last_updated": _ts(df["timestamp"].max()) if n else None,
                 "window_start": _ts(df["timestamp"].min()) if n else None,
                 "window_end":   _ts(max_ts),
