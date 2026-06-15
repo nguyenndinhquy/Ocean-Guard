@@ -308,8 +308,12 @@ The detail overlay (`vessel_panel.py`) shows (no raw MMSI):
 - vessel registration number + status badge (header is status-only)
 - Speed, heading, position (lat/lon, 4 dp)
 - Risk section: IUU risk level + zone status + behavior + reason notes
-- Technical details collapsed into 2 expanders: "Thông tin đăng ký" (type, length,
-  engine, tonnage, hours, H3 index) and "Phân tích hành vi"
+- Technical details collapsed into 2 expanders: "Thông tin đăng ký" (registration number,
+  vessel class, call sign, length, engine power, tonnage, draught, destination, last update)
+  and "Phân tích hành vi" (fishing score + confidence metrics). Both render their fields as
+  styled `og-info-row`s (label-left / value-right) for visual consistency with the rest of
+  the card, and the expander chrome is themed to the light frosted card. Raw MMSI is **not**
+  listed in the registry expander.
 - 1 trail toggle button (fragment-local state)
 
 ### 16.4 Selected Vessel History Tracker
@@ -340,6 +344,9 @@ The quarter preset selector lives on the dedicated `pages/1_Lich_su_Ngu_truong.p
   `Custom` shows the manual date picker.
 - The page also offers a vessel-class filter, a fishing-only toggle, summary metrics, a
   top-vessels table, and a bar chart.
+- As a separate Streamlit entry point the page injects `styles.css` itself (via
+  `load_css("styles.css")` right after `set_page_config`) so it shares the main dashboard's
+  theming (fonts, sidebar, metric cards) instead of falling back to default Streamlit chrome.
 
 ### 16.7 Code Mapping for New Features
 

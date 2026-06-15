@@ -284,20 +284,18 @@ def render_selected_vessel_overlay(sel_vessel_data: dict | None) -> None:
             )
 
         with st.expander("Thông tin đăng ký", expanded=False):
-            reg_rows = [
+            # Note: raw MMSI is backend-only — never surfaced here (Dashboard Display Rule).
+            render_info_rows([
                 ("Biển số",   vessel_reg),
-                ("Loại tàu",  sel_vessel_data.get("vessel_class") or sel_vessel_data.get("static_ship_type")),
-                ("Hô hiệu",   sel_vessel_data.get("static_call_sign")),
+                ("Loại tàu",  fmt_panel_value(sel_vessel_data.get("vessel_class") or sel_vessel_data.get("static_ship_type"))),
+                ("Hô hiệu",   fmt_panel_value(sel_vessel_data.get("static_call_sign"))),
                 ("Chiều dài", fmt_panel_float(sel_vessel_data.get("length_m"), " m")),
                 ("Công suất", fmt_panel_float(sel_vessel_data.get("engine_power_kw"), " kW", 0)),
                 ("Dung tích", fmt_panel_float(sel_vessel_data.get("tonnage_gt"), " GT", 0)),
                 ("Mớn nước",  fmt_panel_float(sel_vessel_data.get("static_draught"), " m")),
-                ("Đích đến",  sel_vessel_data.get("static_destination")),
-                ("Cập nhật",  sel_vessel_data.get("timestamp")),
-                ("MMSI",      str(mmsi)),
-            ]
-            for label, value in reg_rows:
-                st.caption(f"{label}: {fmt_panel_value(value)}")
+                ("Đích đến",  fmt_panel_value(sel_vessel_data.get("static_destination"))),
+                ("Cập nhật",  fmt_panel_value(sel_vessel_data.get("timestamp"))),
+            ])
 
         with st.expander("Phân tích hành vi", expanded=False):
             render_info_rows([

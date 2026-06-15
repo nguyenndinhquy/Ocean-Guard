@@ -506,6 +506,17 @@ div[class*="st-key-selected_vessel_overlay"] .og-analysis-note b {
     color: #5b6472 !important;
 }
 
+/* Section labels ("Phân tích realtime", "Chuyến đi hiện tại"…) are plain
+   bold paragraphs (direct child <p> of the markdown container — custom HTML
+   cards render as <div> and are unaffected). Give them an even rhythm above
+   the block they introduce. */
+div[class*="st-key-selected_vessel_overlay"] [data-testid="stMarkdownContainer"] > p {
+    margin: 8px 0 4px !important;
+    font-size: 12px !important;
+    font-weight: 800 !important;
+    color: #0f172a !important;
+}
+
 div[class*="st-key-selected_vessel_overlay"] [data-testid="stMetric"] {
     background: #f8fafc !important;
     border: 1px solid #e2e8f0 !important;
@@ -539,6 +550,35 @@ div[class*="st-key-selected_vessel_overlay"] [data-testid="stButton"] > button:h
     background: #eef4ff !important;
     color: #123a7a !important;
     border-color: #8fb4ed !important;
+}
+
+/* Expanders inside the panel — match the light frosted card instead of the
+   default Streamlit chrome. */
+div[class*="st-key-selected_vessel_overlay"] [data-testid="stExpander"] {
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 8px !important;
+    margin: 4px 0 !important;
+    background: #f8fafc !important;
+    box-shadow: none !important;
+}
+div[class*="st-key-selected_vessel_overlay"] [data-testid="stExpander"] details {
+    background: transparent !important;
+    border-radius: 8px !important;
+}
+div[class*="st-key-selected_vessel_overlay"] details summary {
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    color: #0f172a !important;
+    background: transparent !important;
+    padding: 8px 10px !important;
+}
+div[class*="st-key-selected_vessel_overlay"] details summary *,
+div[class*="st-key-selected_vessel_overlay"] details summary svg {
+    color: #0f172a !important;
+    fill: #0f172a !important;
+}
+div[class*="st-key-selected_vessel_overlay"] [data-testid="stExpanderDetails"] {
+    padding: 0 8px 8px !important;
 }
 
 .og-vessel-card-head {
