@@ -91,8 +91,8 @@ _SEVERITY_OF: dict[str, str] = {
 }
 _SEVERITY_ORDER: tuple[str, ...] = ("critical", "warning")
 _SEVERITY_HEADER: dict[str, str] = {
-    "critical": "🔴 Nghiêm trọng",
-    "warning":  "🟠 Cảnh báo",
+    "critical": "Nghiêm trọng",
+    "warning":  "Cảnh báo",
 }
 _MAX_HOT_CARDS = 5
 
@@ -150,9 +150,9 @@ def _render_alert_card(
         with st.container(key=f"ogcard-{sev}-{_bkey}"):
             label = (
                 f"**{title}**  \n"
-                f"🚢 {reg} · {speed}"
-                + (f"  \n📍 {coord_str}" if coord_str else "")
-                + f"  \n🕐 {ts}"
+                f"{reg} · {speed}"
+                + (f"  \n{coord_str}" if coord_str else "")
+                + f"  \n{ts}"
             )
             if st.button(
                 label,
@@ -177,7 +177,7 @@ def _render_alerts(alert_data: dict[str, list[dict]]) -> None:
     if n_recent == 0:
         st.markdown(
             "<div class='og-alert-status og-alert-status-ok'>"
-            "✅ Không có vi phạm mới</div>",
+            "Không có vi phạm mới</div>",
             unsafe_allow_html=True,
         )
     else:
@@ -216,7 +216,7 @@ def _render_alerts(alert_data: dict[str, list[dict]]) -> None:
     if history:
         total_hist = len(history)
         if st.button(
-            f"📋 Lịch sử vi phạm ({total_hist} tàu)",
+            f"Lịch sử vi phạm ({total_hist} tàu)",
             key="btn_open_full_violation_history",
             width="stretch",
             help="Mở bảng lịch sử vi phạm (tìm kiếm theo biển số + lọc loại) và xem chi tiết tàu/lỗi/tình trạng",
