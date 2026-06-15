@@ -357,7 +357,7 @@ def _focus_vessel(vessels_all: list[dict], mmsi: int) -> None:
 def render_map_search(vessels_all: list[dict]) -> None:
     """Thanh nổi trên bản đồ — chọn khu vực, tìm tàu, khoá viewport."""
     with st.container(key="map_search_overlay"):
-        col_reg, col_search, col_lock = st.columns([2.2, 3.2, 1.6], vertical_alignment="center")
+        col_reg, col_search, col_lock = st.columns([2, 3, 1.4], vertical_alignment="center")
 
         # 1. Chọn khu vực
         with col_reg:

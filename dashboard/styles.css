@@ -364,6 +364,28 @@ div[class*="st-key-map_search_overlay"] [data-testid="stVerticalBlock"] > div {
     margin: 0 !important;
 }
 
+/* Reflow instead of crush: let the columns wrap to extra rows when space is tight
+   (Streamlit columns otherwise just compress, collapsing the controls). */
+div[class*="st-key-map_search_overlay"] [data-testid="stHorizontalBlock"] {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    align-items: center !important;
+}
+div[class*="st-key-map_search_overlay"] [data-testid="stColumn"] {
+    min-width: 150px !important;
+    /* Drive wrapping by min-width, not Streamlit's ratio-based flex-basis
+       (the search column's ~47% basis would otherwise push the toggle to row 2). */
+    flex: 1 1 150px !important;
+}
+/* Keep region select + search input readable (no arrow-only / truncated placeholder) */
+div[class*="st-key-selected_region"]     { min-width: 150px !important; }
+div[class*="st-key-vessel_search_query"] { min-width: 160px !important; }
+/* Keep the lock toggle label on one line so it aligns with the 38px controls */
+div[class*="st-key-map_search_overlay"] [data-testid="stToggle"] label,
+div[class*="st-key-lock_view_state"] label {
+    white-space: nowrap !important;
+}
+
 /* Style selectboxes inside search overlay */
 div[class*="st-key-map_search_overlay"] div[data-baseweb="select"] > div {
     background-color: #ffffff !important;
@@ -379,12 +401,18 @@ div[class*="st-key-map_search_overlay"] div[data-baseweb="select"] * {
     fill: #111827 !important;
 }
 
-/* Avoid search bar overlapping selected vessel card — dock left when card present */
+/* Avoid search bar overlapping selected vessel card — dock left when card present.
+   Scope at stMain (not .block-container): after the live refactor the vessel panel
+   renders inside the map_section fragment, so the two overlays may not share one
+   .block-container. Width clears the 380px panel (+ margins); flex-wrap (below)
+   handles narrow widths by stacking rows instead of crushing the columns. */
+section[data-testid="stMain"]:has(div[class*="st-key-selected_vessel_overlay"])
+div[class*="st-key-map_search_overlay"],
 .block-container:has(div[class*="st-key-selected_vessel_overlay"])
 div[class*="st-key-map_search_overlay"] {
     left: 24px !important;
     transform: none !important;
-    width: min(560px, calc(100% - 448px)) !important;
+    width: min(560px, calc(100% - 430px)) !important;
 }
 
 /* Style the lock viewport toggle switch text explicitly to be dark slate */
@@ -631,6 +659,18 @@ div[class*="st-key-selected_vessel_overlay"] .og-risk-normal {
         bottom: 12px !important;
         width: auto !important;
         max-height: 45vh !important;
+    }
+    /* Panel moves to the bottom here — let the search bar reclaim full width
+       instead of docking-left against an absent panel. */
+    section[data-testid="stMain"]:has(div[class*="st-key-selected_vessel_overlay"])
+    div[class*="st-key-map_search_overlay"],
+    .block-container:has(div[class*="st-key-selected_vessel_overlay"])
+    div[class*="st-key-map_search_overlay"],
+    div[class*="st-key-map_search_overlay"] {
+        left: 12px !important;
+        right: 12px !important;
+        transform: none !important;
+        width: auto !important;
     }
 }
 
