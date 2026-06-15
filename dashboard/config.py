@@ -141,6 +141,10 @@ _ZONE_COLORS: dict[str, list[int]] = {
     "Truong_Sa":   [180, 40, 60, 18],
 }
 
+# Alpha hiển thị vùng cấm trên map. Ghi đè alpha gốc trong JSON metadata
+# (thường ~55, quá mờ khi zoom toàn cảnh) để hexagon dễ thấy hơn.
+RESTRICTED_ZONE_DISPLAY_ALPHA = 90
+
 def _load_zones() -> tuple[list[dict], set[str]]:
     try:
         with open(ZONES_JSON, encoding="utf-8") as f:
@@ -154,6 +158,8 @@ def _load_zones() -> tuple[list[dict], set[str]]:
             meta     = zone_meta.get(zone_id, {})
             display  = meta.get("zone_name") or zone_id.replace("_", " ")
             color    = meta.get("color") or _ZONE_COLORS.get(zone_id, [200, 40, 40, 55])
+            # Ép alpha hiển thị (alpha gốc ~55 quá mờ khi zoom toàn cảnh).
+            color    = [color[0], color[1], color[2], RESTRICTED_ZONE_DISPLAY_ALPHA]
             # Coarsen res-9 cells → _MAP_DISPLAY_RESOLUTION để tránh gửi hàng triệu
             # hex qua WebSocket (Trường Sa ở res-9 ≈ 1.5 M cell → 352 MB; res-7 → 38 K cell → 7 MB).
             # Violation check vẫn dùng cell_set res-9 bên dưới — không ảnh hưởng.

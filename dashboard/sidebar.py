@@ -7,6 +7,11 @@ import html as _html
 import streamlit as st
 
 import config
+from data_loaders import (
+    load_live_bundle,
+    load_recent_alerts,
+    load_violation_history,
+)
 from formatters import (
     fmt_alert_mmsi,
     fmt_alert_speed,
@@ -19,13 +24,11 @@ def render_sidebar(
     fleet_summary: dict,
     db_status: dict,
     bundle_ok: bool,
-    alert_data: dict[str, list[dict]],
 ) -> None:
     """Render sidebar một cột: tổng quan, cảnh báo, lớp bản đồ, bộ lọc."""
 
     with st.sidebar:
-        _render_fleet_overview(fleet_summary)
-        _render_alerts(alert_data)
+        _render_live_status()              # fragment: tổng quan + cảnh báo (tự refresh 60s)
         _render_layer_controls()
         _render_live_filters(fleet_summary)
         _render_legend()
@@ -36,6 +39,24 @@ def render_sidebar(
         unsafe_allow_html=True,
     )
     _render_connection_status(db_status, bundle_ok)
+
+
+# ── Live status fragment (tự refresh, không cần full-page rerun) ───────────────
+
+@st.fragment(run_every="60s")
+def _render_live_status() -> None:
+    """Tổng quan tàu + feed cảnh báo — tự nạp dữ liệu cached mỗi 60s."""
+    _bust = st.session_state.get("_cache_bust", 0)
+    _tw   = TIME_WINDOW_MINUTES.get(
+        st.session_state.get("time_window", "1 giờ gần đây"), 60
+    )
+    fleet = load_live_bundle(_tw, _bust)["fleet"]
+    alert_data = {
+        "recent_alerts":     load_recent_alerts(_bust),
+        "violation_history": load_violation_history(_bust),
+    }
+    _render_fleet_overview(fleet)
+    _render_alerts(alert_data)
 
 
 # ── Các section trong Tab Live ────────────────────────────────────────────────
@@ -62,16 +83,18 @@ _ALERT_TITLE: dict[str, str] = {
     "outside_zone": "Tàu ra ngoài vùng khai thác hợp lệ",
     "both":         "Vi phạm IUU kết hợp vượt ranh giới EEZ",
 }
-_ALERT_DESC: dict[str, str] = {
-    "violation":    "Tàu đang hoạt động khai thác bên trong vùng biển bị kiểm soát (IUU).",
-    "outside_zone": "Tàu đã di chuyển ra ngoài ranh giới vùng đặc quyền kinh tế (EEZ).",
-    "both":         "Tàu vừa vi phạm vùng cấm khai thác, vừa vượt qua ranh giới EEZ.",
+# Phân mức độ nghiêm trọng cho feed cảnh báo (nhóm theo header).
+_SEVERITY_OF: dict[str, str] = {
+    "violation":    "critical",
+    "both":         "critical",
+    "outside_zone": "warning",
 }
-_ALERT_COLOR_CLASS: dict[str, str] = {
-    "violation":    "og-alert-item-red",
-    "outside_zone": "og-alert-item-orange",
-    "both":         "og-alert-item-red",
+_SEVERITY_ORDER: tuple[str, ...] = ("critical", "warning")
+_SEVERITY_HEADER: dict[str, str] = {
+    "critical": "🔴 Nghiêm trọng",
+    "warning":  "🟠 Cảnh báo",
 }
+_MAX_HOT_CARDS = 5
 
 
 def _alert_key_part(value) -> str:
@@ -90,23 +113,30 @@ def _alert_focus_key(scope: str, idx: int, row: dict) -> str:
     )
 
 
+def _open_history_modal(mmsi: int) -> None:
+    """Mở modal lịch sử vi phạm cho một tàu (lối vào hợp nhất)."""
+    st.session_state["modal_open_mmsi"]     = mmsi
+    st.session_state["modal_sel_mmsi"]      = mmsi
+    st.session_state["modal_sel_mmsi_init"] = mmsi
+    st.rerun()
+
+
 def _render_alert_card(
     row: dict,
+    sev: str,
     button_key: str | None = None,
     btn_container_key: str | None = None,
 ) -> None:
-    """Alert card với tọa độ và nút focus tàu trên bản đồ."""
+    """Thẻ cảnh báo: bấm cả thẻ để mở lịch sử tàu, nút → để focus bản đồ."""
     atype = row.get("alert_type", "violation")
     reg = fmt_alert_mmsi(row.get("mmsi"))
     title = _ALERT_TITLE.get(atype, "Vi phạm phát hiện")
-    desc = _ALERT_DESC.get(atype, "")
     speed = fmt_alert_speed(row.get("speed"))
     ts = fmt_alert_time(row.get("timestamp"))
-    cls = _ALERT_COLOR_CLASS.get(atype, "og-alert-item-red")
     lat = row.get("lat")
     lon = row.get("lon")
     coord_str = (
-        f"{float(lat):.4f}°N  {float(lon):.4f}°E"
+        f"{float(lat):.4f}°N · {float(lon):.4f}°E"
         if lat is not None and lon is not None
         else ""
     )
@@ -114,36 +144,29 @@ def _render_alert_card(
     _bkey = button_key or _alert_focus_key("card", id(row), row)
     _wrap = btn_container_key or f"afbtn_{_bkey[-12:]}"
 
-    col_card, col_focus, col_modal = st.columns([5, 1, 1])
+    col_card, col_focus = st.columns([6, 1], vertical_alignment="center")
     with col_card:
-        st.markdown(
-            f"<div class='og-alert-card {cls}'>"
-            f"<div class='og-alert-card-title'>{_html.escape(title)}</div>"
-            f"<div class='og-alert-card-vessel'>🚢 {_html.escape(reg)}"
-            f"  ·  {_html.escape(speed)}</div>"
-            + (
-                f"<div class='og-alert-card-coord'>📍 {coord_str}</div>"
-                if coord_str
-                else ""
+        # Card-as-button: viền severity gắn qua CSS theo class st-key-ogcard-<sev>-…
+        with st.container(key=f"ogcard-{sev}-{_bkey}"):
+            label = (
+                f"**{title}**  \n"
+                f"🚢 {reg} · {speed}"
+                + (f"  \n📍 {coord_str}" if coord_str else "")
+                + f"  \n🕐 {ts}"
             )
-            + f"<div class='og-alert-card-desc'>{_html.escape(desc)}</div>"
-            f"<div class='og-alert-card-time'>{_html.escape(ts)}</div>"
-            f"</div>",
-            unsafe_allow_html=True,
-        )
+            if st.button(
+                label,
+                key=f"card_open_{_bkey}",
+                width="stretch",
+                help="Mở lịch sử vi phạm của tàu này",
+            ) and mmsi_val is not None:
+                _open_history_modal(int(mmsi_val))
     with col_focus:
         if mmsi_val is not None:
             with st.container(key=_wrap):
                 if st.button("→", key=_bkey, help="Xem trên bản đồ"):
                     st.query_params["mmsi"] = str(int(mmsi_val))
-    with col_modal:
-        if mmsi_val is not None:
-            if st.button("📋", key=f"modal_open_{_bkey}", help="Mở lịch sử vi phạm"):
-                _modal_mmsi = int(mmsi_val)
-                st.session_state["modal_open_mmsi"] = _modal_mmsi
-                st.session_state["modal_sel_mmsi"] = _modal_mmsi
-                st.session_state["modal_sel_mmsi_init"] = _modal_mmsi
-                st.rerun()
+                    st.rerun()
 
 
 def _render_alerts(alert_data: dict[str, list[dict]]) -> None:
@@ -151,61 +174,61 @@ def _render_alerts(alert_data: dict[str, list[dict]]) -> None:
     history = alert_data.get("violation_history", [])
     n_recent = len(recent)
 
-    if n_recent > 0:
-        st.markdown(
-            f"<div class='og-alert-status og-alert-status-active'>"
-            f"🔴 {n_recent} vi phạm mới trong 3 phút qua</div>",
-            unsafe_allow_html=True,
-        )
-    else:
+    if n_recent == 0:
         st.markdown(
             "<div class='og-alert-status og-alert-status-ok'>"
             "✅ Không có vi phạm mới</div>",
             unsafe_allow_html=True,
         )
+    else:
+        buckets: dict[str, list[dict]] = {"critical": [], "warning": []}
+        for row in recent:
+            sev = _SEVERITY_OF.get(row.get("alert_type", "violation"), "critical")
+            buckets[sev].append(row)
 
-    if recent:
-        with st.expander("Vi phạm gần đây", expanded=True):
-            for idx, row in enumerate(recent):
+        shown = 0
+        for sev in _SEVERITY_ORDER:
+            rows = buckets[sev]
+            if not rows:
+                continue
+            st.markdown(
+                f"<div class='og-alert-group-header og-sev-{sev}'>"
+                f"{_SEVERITY_HEADER[sev]} ({len(rows)})</div>",
+                unsafe_allow_html=True,
+            )
+            for idx, row in enumerate(rows):
+                if shown >= _MAX_HOT_CARDS:
+                    break
                 _render_alert_card(
-                    row,
-                    button_key=_alert_focus_key("recent", idx, row),
-                    btn_container_key=f"afbtn_r_{idx}",
+                    row, sev,
+                    button_key=_alert_focus_key(f"recent_{sev}", idx, row),
+                    btn_container_key=f"afbtn_{sev}_{idx}",
                 )
+                shown += 1
+            if shown >= _MAX_HOT_CARDS:
+                break
 
+        overflow = n_recent - shown
+        if overflow > 0:
+            st.caption(f"+{overflow} vi phạm nữa — xem trong Lịch sử vi phạm")
+
+    # Lối vào DUY NHẤT tới bảng lịch sử vi phạm đầy đủ (modal tìm kiếm).
     if history:
-        with st.expander(f"📋 Lịch sử ({len(history)} tàu)", expanded=False):
-            for row in history[:5]:
-                atype = row.get("alert_type", "violation")
-                cls = _ALERT_COLOR_CLASS.get(atype, "og-alert-item-red")
-                reg = fmt_alert_mmsi(row.get("mmsi"))
-                ts = fmt_alert_time(row.get("timestamp"))
-                title = _ALERT_TITLE.get(atype, "Cảnh báo")
-                st.markdown(
-                    f"<div class='og-alert-item {cls}' style='padding:3px 8px;'>"
-                    f"<span style='font-size:11px;'><b>{_html.escape(reg)}</b>"
-                    f" <span style='opacity:0.75;'>· {_html.escape(title)}</span></span>"
-                    f"<span style='font-size:10px;opacity:0.7;'>{_html.escape(ts)}</span>"
-                    f"</div>",
-                    unsafe_allow_html=True,
-                )
+        total_hist = len(history)
+        if st.button(
+            f"📋 Lịch sử vi phạm ({total_hist} tàu)",
+            key="btn_open_full_violation_history",
+            width="stretch",
+            help="Mở bảng lịch sử vi phạm (tìm kiếm theo biển số + lọc loại) và xem chi tiết tàu/lỗi/tình trạng",
+        ):
             first_mmsi = history[0].get("mmsi")
-            if first_mmsi is not None and st.button(
-                f"Xem toàn bộ {len(history)} tàu →",
-                key="btn_open_history_modal",
-                width="stretch",
-            ):
-                _modal_mmsi = int(first_mmsi)
-                st.session_state["modal_open_mmsi"] = _modal_mmsi
-                st.session_state["modal_sel_mmsi"] = _modal_mmsi
-                st.session_state["modal_sel_mmsi_init"] = _modal_mmsi
-                st.rerun()
+            if first_mmsi is not None:
+                _open_history_modal(int(first_mmsi))
 
 
 def _render_layer_controls() -> None:
     with st.expander("Lớp bản đồ", expanded=True):
         st.checkbox("Ranh giới & Vùng cấm",  key="layer_boundaries_and_zones")
-        st.checkbox("Mật độ H3",             key="layer_h3")
         st.checkbox("Cảnh báo vào/ra vùng",  key="layer_zone_alerts")
 
 
@@ -214,7 +237,7 @@ def _render_live_filters(fleet_summary: dict) -> None:
         _counts: dict[str, int] = {
             "Tất cả":         fleet_summary.get("total", 0),
             "Đang hoạt động": fleet_summary.get("active", 0),
-            "Ngoài vùng EEZ": 0,
+            "Ngoài vùng EEZ": fleet_summary.get("outside_zone", 0),
             "Vi phạm IUU":    fleet_summary.get("violation", 0),
         }
         st.radio(

@@ -10,17 +10,14 @@ import logging
 
 import pydeck as pdk
 import streamlit as st
-from streamlit_autorefresh import st_autorefresh
 
 import config
 import layers
-import queries
 from data_loaders import (
     load_all_boundary_layers,
     load_css,
     load_live_bundle,
     load_live_zone_events,
-    load_recent_alerts,
     load_vessels_prepared,
     load_violation_history,
 )
@@ -48,16 +45,28 @@ from vessel_panel import (
 logger = logging.getLogger(__name__)
 
 
-# ── Map section (fragment — chỉ re-run khi click tàu, không re-run toàn trang) ─
+# ── Map section (fragment — tự refresh 60s + tự nạp dữ liệu, không re-run toàn trang) ─
 
-@st.fragment
-def map_section(
-    vessels_all: list[dict],
-    arrow_data_all: list[dict],
-    df_raw,
-    zone_event_points: list[dict],
-    all_boundary_data: dict,
-) -> None:
+@st.fragment(run_every="60s")
+def map_section() -> None:
+    # ── Tự nạp dữ liệu live (cached) — tick 60s không chạy lại script cha ──────
+    _bust = st.session_state.get("_cache_bust", 0)
+    _tw_minutes = TIME_WINDOW_MINUTES.get(
+        st.session_state.get("time_window", "1 giờ gần đây"), 60
+    )
+    _bundle = load_live_bundle(_tw_minutes, _bust)
+    _fleet  = _bundle["fleet"]
+    vessels_all, arrow_data_all = load_vessels_prepared(
+        _fleet.get("window_end"), _tw_minutes, _bust, _bundle["vessels"],
+    )
+    all_boundary_data = load_all_boundary_layers()
+
+    zone_event_points: list[dict] = []
+    if st.session_state.get("layer_zone_alerts", True):
+        _zone_events = load_live_zone_events(_bust)
+        if _zone_events:
+            zone_event_points = layers.prepare_zone_events_data(_zone_events)
+
     # ── Resolve selected vessel từ query_params ────────────────────────────────
     _mmsi_str = st.query_params.get("mmsi")
     sel_mmsi  = int(_mmsi_str) if _mmsi_str and _mmsi_str.isdigit() else None
@@ -132,11 +141,6 @@ def map_section(
         if ze_lyr:
             map_layers.append(ze_lyr)
 
-    if st.session_state.get("layer_h3", False) and not df_raw.empty:
-        lyr = layers.build_h3_density_layer(df_raw)
-        if lyr:
-            map_layers.append(lyr)
-
     if trail_path:
         lyr = layers.build_selected_trail_layer(trail_path)
         if lyr:
@@ -167,6 +171,9 @@ def map_section(
         view_lat  = _view_override["lat"]
         view_lon  = _view_override["lon"]
         view_zoom = clamp_map_zoom(_view_override["zoom"])
+        # Consume-and-clear: chỉ áp dụng một lần (region/focus). Tick 60s kế tiếp
+        # dùng _vs ổn định → deck.gl giữ nguyên pan/zoom user, không nhảy lại.
+        st.session_state.pop("view_override_fragment", None)
     elif st.session_state.get("_vs"):
         view_lat, view_lon, view_zoom = st.session_state["_vs"]
         view_zoom = clamp_map_zoom(view_zoom)
@@ -215,6 +222,7 @@ def map_section(
         width="stretch",
         on_select="rerun",
         selection_mode="single-object",
+        key="live_map_deck",
     )
 
     # ── Xử lý click tàu trên bản đồ ───────────────────────────────────────────
@@ -249,63 +257,41 @@ if st.session_state.get("selected_region") not in REGIONS:
 if st.session_state.get("selected_region_last") not in REGIONS:
     st.session_state["selected_region_last"] = DEFAULT_REGION_KEY
 
-# ── Auto-refresh cố định 60s ─────────────────────────────────────────────────
-st_autorefresh(interval=60_000, key="ais_refresh")
-
-# ── Tải dữ liệu ───────────────────────────────────────────────────────────────
+# ── Tải dữ liệu top-level (cho sidebar filters, modal, thanh tìm kiếm) ────────
+# Map + alert feed tự nạp dữ liệu trong fragment riêng (tự refresh 60s), nên
+# top-level chỉ giữ những gì cần cho phần render-một-lần mỗi full rerun.
 _bust       = st.session_state.get("_cache_bust", 0)
 _tw_minutes = TIME_WINDOW_MINUTES.get(
     st.session_state.get("time_window", "1 giờ gần đây"), 60
 )
 
-_live_bundle        = load_live_bundle(_tw_minutes, _bust)
-df_raw              = _live_bundle["vessels"]
-fleet_summary       = _live_bundle["fleet"]
-_db_status_cached   = _live_bundle["db"]
-_zone_events_cached = load_live_zone_events(_bust)
+_live_bundle      = load_live_bundle(_tw_minutes, _bust)
+fleet_summary     = _live_bundle["fleet"]
+_db_status_cached = _live_bundle["db"]
 
-alert_data = {
-    "recent_alerts": [
-        {**row, "detail": fmt_alert_speed(row.get("speed"))}
-        for row in load_recent_alerts(_bust)
-    ],
-    "violation_history": [
-        {**row, "detail": fmt_alert_speed(row.get("speed"))}
-        for row in load_violation_history(_bust)
-    ],
-}
-
-all_boundary_data = load_all_boundary_layers()
-
-
-vessels_all, arrow_data_all = load_vessels_prepared(
+vessels_all, _ = load_vessels_prepared(
     fleet_summary.get("window_end"),
     _tw_minutes,
     _bust,
-    df_raw,
+    _live_bundle["vessels"],
 )
 
-# ── Sidebar ───────────────────────────────────────────────────────────────────
-render_sidebar(
-    fleet_summary,
-    _db_status_cached,
-    _live_bundle["ok"],
-    alert_data,
-)
+violation_history = [
+    {**row, "detail": fmt_alert_speed(row.get("speed"))}
+    for row in load_violation_history(_bust)
+]
+
+# ── Sidebar (overview + alerts là fragment tự refresh bên trong) ─────────────
+render_sidebar(fleet_summary, _db_status_cached, _live_bundle["ok"])
 
 # ── Violation history modal ───────────────────────────────────────────────────
 _modal_mmsi = st.session_state.get("modal_open_mmsi")
 if _modal_mmsi is not None:
     show_violation_history_modal(
         init_mmsi=int(_modal_mmsi),
-        violation_history=alert_data["violation_history"],
+        violation_history=violation_history,
         vessels_all=vessels_all,
     )
-
-# ── Zone alert points ────────────────────────────────────────────────────────
-zone_event_points: list[dict] = []
-if st.session_state.get("layer_zone_alerts", True) and _zone_events_cached:
-    zone_event_points = layers.prepare_zone_events_data(_zone_events_cached)
 
 # ── Thanh tìm kiếm nổi trên bản đồ ──────────────────────────────────────────
 render_map_search(vessels_all)
@@ -315,11 +301,5 @@ _stale = live_staleness_minutes(_db_status_cached)
 if _stale is not None and _stale > 5:
     st.warning(f"⚠️ Dữ liệu live đã cũ {_stale} phút — hệ thống có thể mất kết nối.")
 
-# ── Map (fragment) ────────────────────────────────────────────────────────────
-map_section(
-    vessels_all=vessels_all,
-    arrow_data_all=arrow_data_all,
-    df_raw=df_raw,
-    zone_event_points=zone_event_points,
-    all_boundary_data=all_boundary_data,
-)
+# ── Map (fragment — tự nạp dữ liệu + tự refresh 60s) ─────────────────────────
+map_section()
