@@ -1,7 +1,7 @@
 # Ocean Guard — Project State & Task List
 
 > **Primary LLM context file.** Read this first every session.
-> Last updated: 2026-06-15 (dashboard live refactor: map + sidebar-status moved to `@st.fragment(run_every="60s")` self-loading — no top-level `st_autorefresh`, viewport preserved across ticks (consume-and-clear view override, stable `_vs`, keyed deck); alert feed regrouped by severity (🔴 Nghiêm trọng / 🟠 Cảnh báo) with card-as-button → history (per-card 📋 merged into single "Lịch sử vi phạm" CTA); vessel search 500-option selectbox → text filter; H3 density layer removed from live map; markers re-seeded offshore into EEZ)
+> Last updated: 2026-06-15 (dashboard live refactor: map + sidebar-status moved to `@st.fragment(run_every="60s")` self-loading — no top-level `st_autorefresh`, viewport preserved across ticks (consume-and-clear view override, stable `_vs`, keyed deck); alert feed regrouped by severity (🔴 Nghiêm trọng / 🟠 Cảnh báo) with card-as-button → history (per-card 📋 merged into single "Lịch sử vi phạm" CTA); vessel search 500-option selectbox → text filter; H3 density layer removed from live map; markers re-seeded offshore into EEZ; sidebar polish: multipage nav styled + relabeled VN ("Bản đồ giám sát" / "Lịch sử ngư trường"), alert feed de-iconified (severity via colored header text + card border, emoji removed))
 
 > **Remaining plan last updated: 2026-06-06** — see "Remaining Work Plan" section below.
 

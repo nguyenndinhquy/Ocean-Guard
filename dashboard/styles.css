@@ -1000,6 +1000,13 @@ section[data-testid="stSidebar"] .og-zone-legend {
     text-align: left !important;
     font-size: 11px !important;
     margin: 0 !important;
+    color: #64748b !important;   /* meta (biển số · tốc độ · toạ độ · giờ) — dịu */
+}
+/* Tiêu đề (markdown **bold**) đậm + tối hơn để tạo phân cấp khi đã bỏ icon */
+[class*="st-key-ogcard-"] [data-testid="stButton"] button p strong {
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    color: #1f2937 !important;
 }
 [class*="st-key-ogcard-"] [data-testid="stButton"] button:hover {
     background: #eef2ff !important;
@@ -1070,5 +1077,70 @@ div[data-baseweb="modal"] .stCaptionContainer p,
 div[data-baseweb="modal"] [data-testid="stHorizontalBlock"] > div,
 [data-testid="stDialog"] [data-testid="stHorizontalBlock"] > div {
     padding-top: 2px;
+}
+
+/* ── Sidebar multipage nav (Trang) ─────────────────────────────────────────── */
+/* Streamlit tự sinh danh sách trang từ tên file; mặc định chưa được style và
+   hiển thị tên file thô (main / Lich su Ngu truong). Style + đổi nhãn tiếng Việt. */
+section[data-testid="stSidebar"] [data-testid="stSidebarNav"] {
+    margin-bottom: 6px !important;
+}
+/* Tiêu đề nhóm "Trang" (giống trọng lượng các expander summary) */
+section[data-testid="stSidebar"] [data-testid="stSidebarNavItems"]::before {
+    content: "Trang";
+    display: block;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: #94a3b8;
+    padding: 2px 4px 6px;
+}
+section[data-testid="stSidebar"] [data-testid="stSidebarNavItems"] {
+    padding-top: 4px !important;
+}
+/* Link cơ bản */
+section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"] {
+    border-radius: 8px !important;
+    padding: 7px 10px !important;
+    margin: 1px 0 !important;
+    border-left: 3px solid transparent !important;
+    transition: background 0.12s ease !important;
+}
+section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"]:hover {
+    background: #f0f4fb !important;
+}
+section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"] span p {
+    color: #475569 !important;
+    font-size: 13px !important;
+}
+/* Trang đang mở */
+section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"][aria-current="page"] {
+    background: #eaf1fd !important;
+    border-left-color: #2563eb !important;
+}
+section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"][aria-current="page"] span p {
+    color: #1d4ed8 !important;
+    font-weight: 700 !important;
+}
+/* Đổi nhãn từ tên file → tiếng Việt (chỉ chữ, không icon).
+   Ẩn text gốc (font-size:0) rồi chèn nhãn mới qua ::after — bám theo attribute
+   `label` ổn định trên span của mỗi link. */
+section[data-testid="stSidebar"] [data-testid="stSidebarNav"] span[label="main"] p,
+section[data-testid="stSidebar"] [data-testid="stSidebarNav"] span[label="Lich su Ngu truong"] p {
+    font-size: 0 !important;
+}
+section[data-testid="stSidebar"] [data-testid="stSidebarNav"] span[label="main"] p::after {
+    content: "Bản đồ giám sát";
+    font-size: 13px;
+}
+section[data-testid="stSidebar"] [data-testid="stSidebarNav"] span[label="Lich su Ngu truong"] p::after {
+    content: "Lịch sử ngư trường";
+    font-size: 13px;
+}
+/* Separator dịu hơn */
+section[data-testid="stSidebar"] [data-testid="stSidebarNavSeparator"] {
+    border-color: #e6edf7 !important;
+    margin: 8px 0 4px !important;
 }
 
