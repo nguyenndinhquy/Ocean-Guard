@@ -39,6 +39,445 @@
 
 <!-- Codex: append your entry here after each thread -->
 
+## 2026-06-13 — Thread codex/plan-01-sidebar-safe: Plan-01 sidebar safe scope
+
+### Status
+[x] Done  [x] Needs Claude review  [ ] Blocked
+
+### Task completed
+Implemented the safe-file portion of Plan 01: the sidebar is now one column, the dead `Ngư trường AIS 2024` checkbox is gone from the sidebar, alert history renders a 5-row preview plus a single modal-open button, and the footer shows DB/live connection status instead of an interval slider.
+
+### Files changed
+- `dashboard/sidebar.py` — removed the two-tab structure, removed the dead historical layer checkbox, replaced the 75-row history card/button loop with a 5-row preview and one modal trigger, and added `_render_connection_status()`.
+- `dashboard/styles.css` — added connection-status classes and stopped hiding Streamlit multipage navigation so the historical page remains reachable after removing the sidebar tab link.
+- `docs/implementation/dashboard-state.md` — documented the safe-scope sidebar behavior and the remaining Claude follow-up.
+- `context/TASK_BOARD.md` — recorded the completed safe-scope Codex thread.
+- `docs/ai-handoff.md` — this entry.
+
+### Files NOT touched (intentionally)
+`dashboard/main.py` and `dashboard/state.py` were not touched because the owner requested safe files only. `dashboard/queries.py` and all processor/simulator core files were also left untouched.
+
+### How to test
+```powershell
+$env:PYTHONPYCACHEPREFIX='.tmp\pycache'; python -m py_compile dashboard/sidebar.py; Remove-Item Env:PYTHONPYCACHEPREFIX
+$env:PYTHONPATH='dashboard'; python -c "from sidebar import render_sidebar; print('OK')"; Remove-Item Env:PYTHONPATH
+python -c "import ast, pathlib; src=pathlib.Path('dashboard/sidebar.py').read_text(encoding='utf-8'); tree=ast.parse(src); assert 'st.sidebar.tabs' not in src; assert 'layer_historical' not in src; assert '_render_autorefresh_footer' not in src; print('sidebar safe checks OK')"
+$css = Get-Content -Raw dashboard/styles.css; if ($css -notmatch '\.og-conn-ok' -or $css -notmatch '\.og-conn-err') { throw 'missing og-conn classes' }; if ($css -match 'stSidebarNav') { throw 'stSidebarNav still hidden' }; 'css checks OK'
+cd dashboard; streamlit run main.py
+```
+
+Manual smoke in browser should verify: sidebar has no tabs, Streamlit page navigation shows the historical page, recent alert focus/history buttons still work, history preview opens the existing modal, and DB unavailable state shows a red footer status.
+
+### Known risks / edge cases
+Plan 01 is not fully complete until Claude updates `dashboard/main.py` to fixed `st_autorefresh(interval=60_000, key="ais_refresh")` and updates `dashboard/state.py` to remove `layer_historical`/`autorefresh_secs` defaults and add both keys to `_obsolete`. Until then, auto-refresh still uses the legacy default from session state and `layer_historical` may remain as an unused stale session key.
+
+### Needs Claude deep review?
+[x] Yes — Plan 01 still has required core-file follow-up in `dashboard/main.py` and `dashboard/state.py`  [ ] No, safe to merge as-is
+
+## 2026-06-11 — Thread codex/violation-history-modal-fix: Modal review fixes
+
+### Status
+[x] Done  [x] Needs Claude review  [ ] Blocked
+
+### Task completed
+Fixed the confirmed modal regressions from review: dialog no longer closes on internal reruns, modal alert button keys no longer collide, `load_vessel_violations()` closes DuckDB connections in `finally`, modal speed/lat/lon fall back when live values are `None`, and modal trip/event queries now use cached data-loader wrappers.
+
+### Files changed
+- `dashboard/main.py` — stopped clearing `modal_open_mmsi` immediately after calling the dialog.
+- `dashboard/sidebar.py` — changed modal button keys to use the full alert focus key.
+- `dashboard/queries.py` — wrapped `load_vessel_violations()` connection lifecycle in `finally`.
+- `dashboard/data_loaders.py` — added cached modal wrappers for trip summary and vessel violation events.
+- `dashboard/vessel_panel.py` — added explicit close button, fixed selected-vessel reset/fallback logic, and switched modal queries to cached wrappers.
+- `context/STATE.md`, `context/TASK_BOARD.md`, `docs/implementation/dashboard-state.md`, `docs/ai-handoff.md` — documented the bugfix pass.
+
+### Files NOT touched (intentionally)
+Processor and simulator files were not touched. Core dashboard files `dashboard/main.py` and `dashboard/queries.py` were touched because the review findings were in those files.
+
+### How to test
+```powershell
+$env:PYTHONPYCACHEPREFIX='.tmp\pycache'; python -m py_compile dashboard/main.py dashboard/sidebar.py dashboard/queries.py dashboard/data_loaders.py dashboard/vessel_panel.py; Remove-Item Env:PYTHONPYCACHEPREFIX
+$env:PYTHONPATH='dashboard'; python -c "from sidebar import render_sidebar; from vessel_panel import show_violation_history_modal; from data_loaders import load_vessel_trip, load_vessel_violation_events; import queries; assert hasattr(queries, 'load_vessel_violations'); print('OK')"; Remove-Item Env:PYTHONPATH
+python -c "import ast, pathlib; tree=ast.parse(pathlib.Path('dashboard/sidebar.py').read_text(encoding='utf-8')); keys=[]\nfor n in ast.walk(tree):\n    if isinstance(n, ast.Call) and isinstance(getattr(n.func, 'attr', None), str) and n.func.attr == 'button':\n        for kw in n.keywords:\n            if kw.arg == 'key': keys.append(ast.unparse(kw.value))\nassert not any('[-12:]' in k and 'modal_open' in k for k in keys)"
+$env:PYTHONPATH='dashboard'; python -c "from data_loaders import load_vessel_violation_events, load_vessel_trip; import queries; h=queries.load_violation_history(limit=1); m=int(h.iloc[0]['mmsi']) if not h.empty else None; print('events', len(load_vessel_violation_events.__wrapped__(m, 3)) if m else 0); print('trip_keys', sorted(load_vessel_trip.__wrapped__(m).keys()) if m else [])"; Remove-Item Env:PYTHONPATH
+python scripts/run_demo_check.py
+```
+
+### Known risks / edge cases
+Browser smoke is still needed to validate Streamlit `st.dialog` lifecycle with the X close affordance. The explicit "Đóng" button is the reliable close path because it clears `modal_open_mmsi`.
+
+### Needs Claude deep review?
+[x] Yes — this fixes review findings in core dashboard files (`main.py`, `queries.py`)  [ ] No, safe to merge as-is
+
+---
+
+## 2026-06-11 — Thread codex/violation-history-modal: Dashboard violation history modal
+
+### Status
+[x] Done  [x] Needs Claude review  [ ] Blocked
+
+### Task completed
+Implemented the approved violation-history modal plan. Sidebar alert cards now include a history button that opens a two-column dialog with searchable violation-history vessels and per-vessel violation/outside-zone event details.
+
+### Files changed
+- `dashboard/state.py` — added `modal_open_mmsi` session-state trigger.
+- `dashboard/sidebar.py` — added history buttons next to existing alert focus buttons.
+- `dashboard/vessel_panel.py` — added `show_violation_history_modal()` dialog and modal formatting helpers.
+- `dashboard/main.py` — calls the modal after sidebar render when `modal_open_mmsi` is set.
+- `dashboard/queries.py` — added `load_vessel_violations(mmsi, limit)` read-only DuckDB query.
+- `dashboard/styles.css` — added modal list/event-row styles.
+- `context/STATE.md`, `context/TASK_BOARD.md`, `docs/implementation/dashboard-state.md`, `docs/ai-handoff.md` — updated session/task documentation.
+
+### Files NOT touched (intentionally)
+Processor and simulator files were not touched. Core dashboard files `dashboard/main.py` and `dashboard/queries.py` were touched because the approved plan explicitly required them.
+
+### How to test
+```powershell
+$env:PYTHONPYCACHEPREFIX='.tmp\pycache'; python -m py_compile dashboard/state.py dashboard/queries.py dashboard/sidebar.py dashboard/vessel_panel.py dashboard/main.py; Remove-Item Env:PYTHONPYCACHEPREFIX
+$env:PYTHONPATH='dashboard'; python -c "from sidebar import render_sidebar; from vessel_panel import show_violation_history_modal, render_selected_vessel_overlay; import queries; assert hasattr(queries, 'load_vessel_violations'); print('OK')"; Remove-Item Env:PYTHONPATH
+$env:PYTHONPATH='dashboard'; python -c "import queries; h=queries.load_violation_history(limit=1); print('history_rows', len(h)); m=int(h.iloc[0]['mmsi']) if not h.empty else None; df=queries.load_vessel_violations(m, limit=3) if m else None; print('event_rows', 0 if df is None else len(df)); print(list(df.columns) if df is not None else [])"; Remove-Item Env:PYTHONPATH
+python scripts/run_demo_check.py
+cd dashboard; streamlit run main.py
+# Click 📋 on any sidebar alert, search/select vessels in the modal, then close it.
+```
+
+### Known risks / edge cases
+`st.dialog` behavior needs a browser smoke test because import checks cannot validate modal lifecycle. The first `py_compile` attempt hit a Windows access-denied error on the existing `dashboard/__pycache__`; rerunning with `PYTHONPYCACHEPREFIX=.tmp\pycache` passed. The modal uses live in-memory vessel details when available and falls back to the latest alert row for speed/position.
+
+### Needs Claude deep review?
+[x] Yes — this task touched core dashboard files (`main.py`, `queries.py`) and adds a new modal flow  [ ] No, safe to merge as-is
+
+---
+
+## 2026-06-10 — Thread codex/sidebar-alert-key-fix: Streamlit duplicate alert keys
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Fixed duplicate Streamlit button keys in the sidebar alert cards when multiple alert rows share the same vessel and second-level timestamp. Alert focus buttons now receive keys generated from list scope, row index, MMSI, raw timestamp, and alert type.
+
+### Files changed
+- `dashboard/sidebar.py` — added scoped alert focus key helper and passed unique keys from recent/history loops.
+- `docs/ai-handoff.md` — appended this handoff entry.
+
+### Files NOT touched (intentionally)
+`dashboard/main.py`, `dashboard/queries.py` — core dashboard files were not needed for this UI-only bug fix.
+
+### How to test
+```bash
+cd dashboard
+python -c "from sidebar import render_sidebar; print('OK')"
+
+cd ..
+python -c "import ast; tree=ast.parse(open('dashboard/sidebar.py', encoding='utf-8').read()); keys=[]\nfor n in ast.walk(tree):\n    if isinstance(n, ast.Call) and isinstance(getattr(n, 'func', None), ast.Attribute) and n.func.attr == 'button':\n        for kw in n.keywords:\n            if kw.arg == 'key': keys.append(ast.unparse(kw.value))\nassert not any('alert_focus_{mmsi_val}_{ts}' in k for k in keys)\nprint('button key check OK')"
+```
+
+### Known risks / edge cases
+The row index makes keys unique within one rendered alert list. If alert ordering changes between reruns, Streamlit treats the buttons as new widgets, which is acceptable for momentary focus buttons.
+
+### Needs Claude deep review?
+[ ] Yes  [x] No, safe to merge as-is
+
+---
+
+## 2026-06-10 — Thread Claude (session-i5): UX-08 map fragment + query params + view fix
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Wrapped the entire map rendering pipeline in a `@st.fragment` function (`map_section`), so clicking a vessel on the map triggers only a fragment re-run instead of a full page reload. Migrated `selected_mmsi` from `session_state` to `st.query_params["mmsi"]` for URL-persistent selection. Fixed the viewport-jump bug by popping `view_override_fragment` after `_vs` is saved. Updated vessel trail and clear buttons to use fragment-local state (`layer_track_fragment`, `track_data_fragment`) and `st.rerun(scope="fragment")`. Replaced `build_geo_line_layer()` boundary loop with `build_geo_line_layer_styled()`. Added `TextLayer` for EEZ 200nm label. Removed `historical_activity` overlay block (moved to dedicated page in UX-07).
+
+### Files changed
+- `dashboard/main.py` — removed deferred state block, added `@st.fragment map_section()`, updated boundary loop and TextLayer EEZ, removed historical_activity block
+- `dashboard/vessel_panel.py` — buttons use fragment-local state + `scope="fragment"`; search bar writes to `query_params` + `view_override_fragment`
+- `dashboard/state.py` — added 3 fragment-local keys, removed 3 deferred flag keys from defaults, added them to `_obsolete` migration list
+- `context/TASK_BOARD.md` — marked UX-08 done and added completed-thread row
+- `context/STATE.md` — updated session marker
+- `docs/ai-handoff.md` — this entry
+
+### Files NOT touched (intentionally)
+`dashboard/sidebar.py`, `dashboard/layers.py`, `dashboard/geo_layers.py` — no changes needed.
+
+### How to test
+```bash
+cd dashboard && streamlit run main.py
+# 1. Click tàu → sidebar không rebuild (metrics giữ nguyên)
+# 2. Click tàu → URL thay đổi ?mmsi=5XXXXXXX
+# 3. Refresh trang → tàu vẫn được chọn (query_params persist)
+# 4. Alert → button → URL thay đổi, panel hiện tàu
+# 5. Zoom out → TextLayer EEZ hiện ở vị trí đúng
+```
+
+### Known risks / edge cases
+- Fragment arg caching: khi fragment re-run do click tàu, `vessels_all` reused từ lần full-render trước — đây là hành vi đúng.
+- `render_map_search()` nằm ngoài fragment → search selection gây full rerun (acceptable, ít dùng).
+
+### Needs Claude deep review?
+[ ] Yes  [x] No, safe to merge as-is
+
+---
+
+## 2026-06-10 — Thread codex/ux-07-sidebar-wave3: UX-07 sidebar alerts + historical page
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Replaced the sidebar alert popover with inline status banners and recent/history expanders, adding coordinates and map-focus buttons to alert cards. Moved the historical AIS 2024 sidebar content to a dedicated Streamlit page and left the sidebar tab as a navigation link.
+
+### Files changed
+- `dashboard/sidebar.py` — replaced `_render_alert_card()` and `_render_alerts()`, removed `_render_historical_tab()`, replaced the history tab body with `st.page_link()`, and removed now-unused historical imports
+- `dashboard/styles.css` — appended alert status banner and coordinate-line CSS classes
+- `dashboard/pages/1_Lich_su_Ngu_truong.py` — new Streamlit page for AIS 2024 historical fishing-ground analysis
+- `context/TASK_BOARD.md` — marked UX-07 done and added completed-thread row
+- `context/STATE.md` — updated session marker
+- `docs/implementation/dashboard-state.md` — documented the new sidebar alert behavior and historical page
+- `docs/ai-handoff.md` — this entry
+
+### Files NOT touched (intentionally)
+`dashboard/main.py` and `dashboard/state.py` were not touched; UX-08 will read the `mmsi` query param and handle map fragment behavior.
+
+### How to test
+```powershell
+python -c "import ast; ast.parse(open('dashboard/pages/1_Lich_su_Ngu_truong.py', encoding='utf-8').read()); print('OK')"
+$env:PYTHONPATH='dashboard'; python -c "from sidebar import render_sidebar; print('OK')"; Remove-Item Env:PYTHONPATH
+python -c "import ast; tree = ast.parse(open('dashboard/sidebar.py', encoding='utf-8').read()); calls = [n.func.attr for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(getattr(n, 'func', None), ast.Attribute)]; assert 'popover' not in calls, 'popover vẫn còn trong sidebar.py'; print('popover removed OK')"
+python -m py_compile dashboard/sidebar.py dashboard/pages/1_Lich_su_Ngu_truong.py
+```
+
+Observed: page AST parse passed, sidebar import passed, `popover` check passed, and Python compile passed. A mistaken `py_compile dashboard/styles.css` was also tried and failed as expected because CSS is not Python.
+
+### Known risks / edge cases
+The alert focus buttons only write `st.query_params["mmsi"]`; selection behavior depends on UX-08. The new page filename follows the TASK_BOARD/link spelling `1_Lich_su_Ngu_truong.py`.
+
+### Needs Claude deep review?
+[x] Yes — UX-08 must wire query-param vessel selection and remove the old historical map block from `main.py`  [ ] No, safe to merge as-is
+
+## 2026-06-10 — Thread codex/ux-06-boundary-styles: UX-06 boundary line styling
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Softened the four maritime boundary colors and added a styled PathLayer builder that selects width/min/max pixels by boundary type. The legacy `build_geo_line_layer()` remains unchanged for the current `main.py` call path.
+
+### Files changed
+- `dashboard/geo_layers.py` — updated EEZ, territorial, contiguous, and internal-waters boundary colors
+- `dashboard/layers.py` — added `_BOUNDARY_STYLES` and `build_geo_line_layer_styled()`
+- `context/TASK_BOARD.md` — marked UX-06 done and added completed-thread row
+- `docs/implementation/dashboard-state.md` — documented the new boundary styling helper and color update
+- `docs/ai-handoff.md` — this entry
+
+### Files NOT touched (intentionally)
+`dashboard/main.py` was not touched; UX-08 will switch the call path to `build_geo_line_layer_styled()` and add the EEZ TextLayer.
+
+### How to test
+```powershell
+$env:PYTHONPATH='dashboard'; python -c "from layers import build_geo_line_layer_styled, _BOUNDARY_STYLES; print(list(_BOUNDARY_STYLES.keys()))"; Remove-Item Env:PYTHONPATH
+$env:PYTHONPATH='dashboard'; python -c "from geo_layers import build_geo_boundary_layers"; Remove-Item Env:PYTHONPATH
+python -m py_compile dashboard/layers.py dashboard/geo_layers.py
+```
+
+Observed: styled boundary keys printed `['eez', 'territorial', 'contiguous', 'internal']`; imports and compile checks passed.
+
+### Known risks / edge cases
+The root-level import form `from dashboard.layers import ...` still fails because `layers.py` imports sibling modules as top-level names (`import config`), an existing dashboard import convention. Use `PYTHONPATH=dashboard` or run from the dashboard app context.
+
+### Needs Claude deep review?
+[x] Yes — UX-08 still needs to wire the styled builder into `main.py` and add the EEZ TextLayer  [ ] No, safe to merge as-is
+
+## 2026-06-10 — Thread codex/ux-04-sidebar: UX-04 sidebar restructure
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Restructured the sidebar into focused live and historical controls. Removed the map source/data health sidebar sections, moved layer checkboxes into the Live tab, kept `coerce_date_range`, and added the historical top-vessels list.
+
+### Files changed
+- `dashboard/sidebar.py` — updated `render_sidebar()` signature/body, fleet metric ordering, layer controls, live filters, historical tab, and autorefresh footer
+- `context/TASK_BOARD.md` — marked UX-04 done and added completed-thread row
+- `docs/ai-handoff.md` — this entry
+
+### Files NOT touched (intentionally)
+`dashboard/main.py` was not touched; it still needs UX-05 to update the `render_sidebar()` call site. Core files and other dashboard files were left untouched for this task.
+
+### How to test
+```powershell
+python -m py_compile dashboard/sidebar.py
+$env:PYTHONPATH='dashboard'; python -c "from sidebar import render_sidebar"
+$env:PYTHONPATH='dashboard'; python -c "import inspect; from sidebar import render_sidebar; params=list(inspect.signature(render_sidebar).parameters.keys()); assert params == ['fleet_summary', 'db_status', 'bundle_ok', 'alert_data']; print('Signature OK:', params)"
+$env:PYTHONPATH='dashboard'; python -c "import sidebar as s
+for fn in ['_render_map_source_section','_render_timeline_source','_load_map_source','_render_map_source_playback','_render_map_layers','_render_data_health_footer','_render_data_health']:
+    assert not hasattr(s, fn), f'{fn} still exists'
+print('Deleted functions OK')"
+```
+
+Observed: compile/import/signature checks passed; removed-function check passed. Streamlit emitted expected cache warnings when imported outside a runtime.
+
+### Known risks / edge cases
+The dashboard app will still need UX-05 because `main.py` has not been updated to the new `render_sidebar()` signature or to remove map_source usage.
+
+### Needs Claude deep review?
+[x] Yes — sidebar API changed and requires UX-05 integration  [ ] No, safe to merge as-is
+
+## 2026-06-10 — Thread codex/ux-03-vessel-panel: UX-03 vessel panel restructure
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Simplified the selected-vessel overlay by removing raw MMSI from the header, showing only key risk rows upfront, moving technical details into collapsed expanders, compacting the trip section, and replacing two trail buttons with one toggle.
+
+### Files changed
+- `dashboard/vessel_panel.py` — refactored `render_selected_vessel_overlay()` per UX-03
+- `context/TASK_BOARD.md` — marked UX-03 done and added completed-thread row
+- `docs/ai-handoff.md` — this entry
+
+### Files NOT touched (intentionally)
+`render_map_search()` and all other files were left untouched for this task.
+
+### How to test
+```powershell
+python -m py_compile dashboard/vessel_panel.py
+$env:PYTHONPATH='dashboard'; python -c "from vessel_panel import render_selected_vessel_overlay, render_map_search"
+Select-String -Path dashboard/vessel_panel.py -Pattern 'btn_overlay_show_track','btn_overlay_hide_track','MMSI \{mmsi\}','h3_index'
+```
+
+Observed: compile/import checks passed; the `Select-String` check returned no matches for old keys/raw header/H3 field.
+
+### Known risks / edge cases
+MMSI remains in the collapsed "Thông tin đăng ký" expander as requested by the UX-03 plan for debug visibility.
+
+### Needs Claude deep review?
+[x] Yes — part of dashboard UX batch review  [ ] No, safe to merge as-is
+
+## 2026-06-10 — Thread codex/ux-02-layers: UX-02 layers tooltip cleanup
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Replaced raw MMSI in zone-event and historical-route tooltips with generated vessel registration labels, and removed the three obsolete timeline layer helpers.
+
+### Files changed
+- `dashboard/layers.py` — updated tooltip display strings and removed `prepare_timeline_data()`, `build_timeline_points_layer()`, and `build_timeline_path_layer()`
+- `context/TASK_BOARD.md` — marked UX-02 done and added completed-thread row
+- `docs/ai-handoff.md` — this entry
+
+### Files NOT touched (intentionally)
+`dashboard/main.py` was not touched; any remaining map_source references there are for UX-05.
+
+### How to test
+```powershell
+python -m py_compile dashboard/layers.py
+$env:PYTHONPATH='dashboard'; python -c "from layers import prepare_vessel_data, prepare_zone_events_data, build_h3_density_layer, build_vessel_layer, build_heading_layer"
+$env:PYTHONPATH='dashboard'; python -c "from layers import prepare_timeline_data"
+Select-String -Path dashboard/layers.py -Pattern 'MMSI \{','prepare_timeline_data','build_timeline_points_layer','build_timeline_path_layer'
+```
+
+Observed: compile/import checks passed; `prepare_timeline_data` import raised the expected `ImportError`; `Select-String` returned no matches for removed symbols/raw MMSI format.
+
+### Known risks / edge cases
+Timeline helpers are intentionally removed before UX-05 finishes deleting map_source usage in `main.py`.
+
+### Needs Claude deep review?
+[x] Yes — part of dashboard UX batch review  [ ] No, safe to merge as-is
+
+## 2026-06-10 — Thread codex/ux-01-state-formatters: UX-01 state + formatters + RULES
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Updated dashboard state defaults and status filter options for the UX overhaul, removed the obsolete map_source cache helper, and synchronized dashboard display rules with the new sidebar/filter plan.
+
+### Files changed
+- `dashboard/state.py` — changed `STATUS_FILTER_MAP` to four explicit options, bumped historical defaults, removed map_source defaults/constant, and added old map_source keys to migration cleanup
+- `dashboard/formatters.py` — removed `clear_map_source_cache()` and the `MAP_SOURCE_LIVE_LATEST` import
+- `context/RULES.md` — updated status-filter and map-layer display rules and removed the map-source selector rule
+- `context/TASK_BOARD.md` — claimed and closed UX-01, added completed-thread row
+- `docs/ai-handoff.md` — this entry
+
+### Files NOT touched (intentionally)
+Core files, `dashboard/main.py`, `dashboard/sidebar.py`, `dashboard/layers.py`, `dashboard/vessel_panel.py`, and other UX tasks were left untouched.
+
+### How to test
+```powershell
+$env:PYTHONIOENCODING='utf-8'; python -c "from dashboard.state import STATUS_FILTER_MAP, MAP_MIN_ZOOM; print(list(STATUS_FILTER_MAP.keys()))"
+$env:PYTHONPATH='dashboard'; python -c "from dashboard.formatters import mmsi_to_vessel_reg, fmt_count"
+python -c "from dashboard.state import MAP_SOURCE_LIVE_LATEST"
+```
+
+Observed: first command printed `['Tất cả', 'Đang hoạt động', 'Ngoài vùng EEZ', 'Vi phạm IUU']`; second command had no import error; third command raised the expected `ImportError`.
+
+### Known risks / edge cases
+`dashboard/main.py` and `dashboard/sidebar.py` may still reference map_source concepts until later UX tasks remove them. That is expected by the UX-01 plan and should be resolved before final smoke testing the whole dashboard.
+
+### Needs Claude deep review?
+[x] Yes — this is part of the dashboard UX overhaul batch and temporarily leaves downstream references for later tasks  [ ] No, safe to merge as-is
+
+## 2026-06-09 — Thread codex/docs-and-tests: Processor LOG_LEVEL docs + formatter tests
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Documented `LOG_LEVEL` behavior in `docs/implementation/processor-py-state.md` and extended formatter coverage for Vietnamese vessel registration display. Fixed stale `fmt_alert_mmsi()` expectations to match current dashboard formatter behavior.
+
+### Files changed
+- `docs/implementation/processor-py-state.md` — added `## Environment Variables` section for `LOG_LEVEL` and updated status date
+- `scripts/test_formatters.py` — added VN vessel registration tests and updated `fmt_alert_mmsi()` assertions
+- `context/TASK_BOARD.md` — closed both backlog tasks and added completed-thread row
+- `docs/ai-handoff.md` — this entry
+
+### Files NOT touched (intentionally)
+Core files, `dashboard/formatters.py`, `processor-py/run_ingest.py`, `sim-rust/src/config.rs`, `LIVE_DEMO_GUIDE.md`, `Context_Claude/`, and other dashboard files were left untouched.
+
+### How to test
+```powershell
+python -m unittest scripts/test_formatters.py -v
+```
+
+Observed result: 9 tests passed, 0 failures.
+
+### Known risks / edge cases
+The formatter tests pin the current deterministic fake vessel-registration mapping in `dashboard/formatters.py`. If province ordering changes intentionally, the exact expected registration for `574000001` must be updated.
+
+### Needs Claude deep review?
+[ ] Yes  [x] No, safe to merge as-is
+
+## 2026-06-09 — Thread codex/thesis-numbers: Thesis performance report generator
+
+### Status
+[x] Done  [ ] Needs Claude review  [ ] Blocked
+
+### Task completed
+Added `scripts/generate_thesis_numbers.py`, a CLI that imports `benchmark_ingest.bench()` for transformer throughput and runs `profile_queries.py` through a subprocess for dashboard query latency. The script renders thesis-citable Markdown and saves it to `benchmarks/results/thesis_perf_YYYYMMDD.md`.
+
+### Files changed
+- `scripts/generate_thesis_numbers.py` — new report generator with `--runs`, `--db`, and `--no-queries`
+- `context/TASK_BOARD.md` — closed `codex/thesis-numbers` and moved task to completed
+- `docs/ai-handoff.md` — this handoff entry
+
+### Files NOT touched (intentionally)
+Core files, `dashboard/config.py`, `sim-rust/src/config.rs`, `Context_Claude/`, `LIVE_DEMO_GUIDE.md`, `context/SESSION_I_CONTEXT.md`, and `benchmarks/results/` were left untouched.
+
+### How to test
+```powershell
+python -c "import ast, pathlib; ast.parse(pathlib.Path('scripts/generate_thesis_numbers.py').read_text(encoding='utf-8'))"
+$env:PYTHONDONTWRITEBYTECODE='1'; python scripts/generate_thesis_numbers.py --help; Remove-Item Env:PYTHONDONTWRITEBYTECODE
+python scripts/generate_thesis_numbers.py --no-queries
+python scripts/generate_thesis_numbers.py --runs 5
+```
+
+### Known risks / edge cases
+The full generator command writes `benchmarks/results/thesis_perf_YYYYMMDD.md`. Codex did not run it because the owner allowed editing only `scripts/generate_thesis_numbers.py`, `context/TASK_BOARD.md`, and `docs/ai-handoff.md` in this turn. Query profiling is skipped gracefully when the DB is missing or `profile_queries.py` exits nonzero.
+
+### Needs Claude deep review?
+[ ] Yes  [x] No, safe to merge as-is
+
 ## 2026-06-08 — Claude session-h: Dashboard UX overhaul
 
 ### Status

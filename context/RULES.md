@@ -1,7 +1,7 @@
 # Ocean Guard — Rules, Constraints & Decisions
 
 > Load this file when: implementing features, reviewing code, or checking if a pattern is allowed.
-> Last updated: 2026-06-08 (session-h — dashboard UX overhaul)
+> Last updated: 2026-06-15 (dashboard live refactor + sidebar polish — fragment refresh, severity alert feed, styled/relabeled multipage nav, de-iconified sidebar)
 
 ---
 
@@ -43,11 +43,12 @@ cargo clippy -- -D warnings
 
 - **Never show raw MMSI in any UI element** (tooltip, label, search, alert row, header). Always call `mmsi_to_vessel_reg(mmsi)` from `dashboard/formatters.py` to generate the Vietnamese vessel registration number (`QNg-95739-TS` format, per Thông tư 23/2018/TT-BNNPTNT). MMSI is backend/DB only.
 - `vessel_display_name(mmsi, vessel_name)` is the canonical display function: uses AIS static name if available, falls back to `mmsi_to_vessel_reg()`.
-- Dashboard auto-refresh is **always enabled** — call `st_autorefresh()` unconditionally. No checkbox toggle. The user controls only the interval (10–300 s, default 30 s, key `autorefresh_secs`).
-- Status filter has **exactly 3 options**: "Tất cả", "Đang hoạt động" (Underway+Fishing), "Cảnh báo" (IUU Suspect+Outside Zone). Do not add new options without updating `STATUS_FILTER_MAP` in `state.py`.
-- Map layer labels: "Vị trí tàu", "Mật độ H3 (tàu hiện tại)", "Ranh giới & Vùng cấm", "Lộ trình & Sự kiện vùng". Keep these consistent across sidebar and any docs.
-- Restricted zone opacity: alpha=18 (reduced from 55). Do not increase without owner approval.
-- Map source selector lives in the "Lịch sử & Ngư trường" sidebar tab, not the Live tab.
+- Dashboard auto-refresh is **fragment-scoped**, not full-page: the live map and the sidebar status block each carry `@st.fragment(run_every="60s")` and self-load cached data. There is **no** top-level `st_autorefresh` and no interval slider — the 60s tick re-runs only those fragments so the map viewport is preserved.
+- Status filter has **exactly 4 options**: "Tất cả", "Đang hoạt động" (Underway+Fishing), "Ngoài vùng EEZ" (Outside Zone), "Vi phạm IUU" (IUU Suspect). Do not add/remove options without updating `STATUS_FILTER_MAP` in `state.py`.
+- Map layer labels (sidebar checkboxes): "Ranh giới & Vùng cấm", "Cảnh báo vào/ra vùng". Vessel layer is always on — no checkbox. The H3 density layer was removed from the live map (no "Mật độ H3" checkbox).
+- Restricted zone display opacity: forced to `RESTRICTED_ZONE_DISPLAY_ALPHA = 90` in `dashboard/config.py` (overrides the too-faint ~55 JSON alpha). Do not change without owner approval.
+- **Sidebar is intentionally low-icon.** The alert feed conveys severity via colored group-header text ("Nghiêm trọng" red / "Cảnh báo" orange) + the card's colored left border — **no per-card emoji** (no 🚢/📍/🕐/📋/✅). The only retained glyphs are the functional `↺` refresh button and the single 🟢/🔴 connection-status dot. Do not reintroduce decorative emoji.
+- **Multipage nav is relabeled in CSS** (not via `st.navigation`): the auto page list shows "Bản đồ giám sát" / "Lịch sử ngư trường" under a "Trang" heading. If a page file is added/renamed, add a matching `span[label="…"] ::after` rule in `styles.css` (or migrate to `st.navigation()` with `st.Page(title=…)`).
 
 ### Git Workflow
 
@@ -191,6 +192,7 @@ Owner
 | Simulator | Rust + Tokio | High-concurrency async, safe runtime |
 | Dashboard | Streamlit + PyDeck | Fast data-app delivery, map visualization |
 | Deployment | Manual local processes | Demo/graduation scope |
+| Maritime zones fill | Option A: Line boundaries only (No fill) | Jagged H3 hexes removed to improve payload size, cold start, and map clarity; legend explains colors. |
 
 **Do not re-litigate without a new ADR:**
 - Replacing TCP with Kafka/RabbitMQ

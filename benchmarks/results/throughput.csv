@@ -1,0 +1,4 @@
+scenario,description,vessel_count,tick_scale,target_msg_s,actual_msg_s,total_messages,window_secs,parse_errors,drop_estimate
+baseline,20 tàu @30s interval,20,1.0,0.7,0.53,32,60.0,0,5
+load,200 tàu @4.5s interval (~1k msg/s),200,0.15,1000,38.65,2319,60.0,0,24
+stress,500 tàu @0.9s interval (~5k msg/s),500,0.03,5000,531.05,31863,60.0,0,0

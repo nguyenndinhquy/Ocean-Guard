@@ -19,17 +19,6 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_PATH    = os.path.join(_ROOT, "data", "db", "ocean_guard.db")
 ZONES_JSON = os.path.join(_ROOT, "data", "seeds", "restricted_zones_h3.json")
 
-# ── Seed water mask (dùng để dashboard cảnh báo data health) ─────────────────
-WATER_MASK_JSON = os.path.join(_ROOT, "data", "seeds", "vietnam_water_h3_res9.json")
-
-# Boundary keys bắt buộc cho overlay ranh giới biển — thiếu key nào sẽ cảnh báo.
-REQUIRED_BOUNDARY_KEYS: tuple[str, ...] = (
-    "eez_200nm",
-    "territorial_12nm",
-    "contiguous_24nm",
-    "internal_waters",
-)
-
 # ── Dữ liệu AIS lịch sử 2024 ─────────────────────────────────────────────────
 AIS_2024_PARQUET     = os.path.join(_ROOT, "data", "seeds", "Data_AIS_VN_2024_Filtered.parquet")
 VESSELS_VN_PARQUET   = os.path.join(_ROOT, "data", "seeds", "Data_Vessels_VN_Filtered.parquet")
@@ -51,10 +40,6 @@ SELECTED_RING_MAX_PX   = 13
 TRAIL_POINT_RADIUS_M   = 2200
 TRAIL_POINT_MIN_PX     = 3
 TRAIL_POINT_MAX_PX     = 8
-TIMELINE_POINT_RADIUS_M = 2500
-TIMELINE_POINT_MIN_PX   = 3
-TIMELINE_POINT_MAX_PX   = 8
-
 # Điểm cảnh báo vùng (zone_events, msg_type=99)
 ZONE_EVENT_RADIUS_M = 2800
 ZONE_EVENT_MIN_PX   = 4
@@ -72,10 +57,6 @@ TRAIL_ALPHA_MAX      = 185          # độ mờ điểm trail mới nhất
 TRAIL_PATH_WIDTH_M   = 900
 TRAIL_PATH_MIN_PX    = 2
 TRAIL_PATH_MAX_PX    = 4
-TIMELINE_PATH_WIDTH_M = 700
-TIMELINE_PATH_MIN_PX  = 2
-TIMELINE_PATH_MAX_PX  = 4
-
 # ── Status behavior (priority + threshold cho phân loại trạng thái) ───────────
 STATUS_PRIORITY: tuple[str, ...] = (
     "Outside Zone",
@@ -104,13 +85,6 @@ STATUS_LABEL_VI: dict[str, str] = {
     "IUU Suspect":  "Nghi vấn IUU",
     "Anchored":     "Neo đậu",
     "Outside Zone": "Ngoài vùng",
-}
-
-# ── Nhãn nguồn bản đồ (value giữ tiếng Anh, dùng format_func để hiển thị) ─────
-MAP_SOURCE_LABEL_VI: dict[str, str] = {
-    "Live latest":   "Live mới nhất",
-    "Live timeline": "Lộ trình Live",
-    "AIS 2024 seed": "AIS 2024",
 }
 
 # ── Nhãn loại tàu tiếng Việt (dùng format_func trong selectbox) ───────────────
@@ -142,16 +116,34 @@ STATUS_BG: dict[str, str] = {
     "Outside Zone": "#F3EEFA",
 }
 
+# ── Legend bản đồ: đồng bộ màu với geo_layers + STATUS_HEX ──────────────
+# Màu ranh giới khớp chính xác với geo_layers.build_geo_boundary_layers specs
+BOUNDARY_LEGEND: dict[str, str] = {
+    "EEZ 200 hải lý":           "#F0B400",
+    "Lãnh hải 12 hải lý":       "#00A0C8",
+    "Vùng tiếp giáp 24 hải lý": "#50C878",
+    "Nội thủy":                 "#64B4FF",
+}
+EXTRA_LEGEND: dict[str, str] = {
+    "Vùng cấm đánh bắt": "#DC3C28",
+    "Sự kiện vào vùng":  "#28AA5A",
+    "Sự kiện ra vùng":   "#E17828",
+}
+
 # ── Vùng cấm H3 ──────────────────────────────────────────────────────────────
 # Violation checking sử dụng res-9 (~0.5 km) từ RESTRICTED_ZONE_CELLS.
 # Map display dùng res-7 (~5.4 km²/hex) để tránh gửi hàng triệu cell qua WebSocket.
-_MAP_DISPLAY_RESOLUTION = 7  # ~49× ít cell hơn res-9; ranh giới rõ hơn res-6
+_MAP_DISPLAY_RESOLUTION = 6  # ~7× ít cell hơn res-7; đủ mịn ở zoom 5–8 của dashboard
 
 _ZONE_COLORS: dict[str, list[int]] = {
     "Vinh_Bac_Bo": [220, 60, 40, 18],   # alpha 18 = mờ khi zoom out
     "Hoang_Sa":    [200, 80, 20, 18],
     "Truong_Sa":   [180, 40, 60, 18],
 }
+
+# Alpha hiển thị vùng cấm trên map. Ghi đè alpha gốc trong JSON metadata
+# (thường ~55, quá mờ khi zoom toàn cảnh) để hexagon dễ thấy hơn.
+RESTRICTED_ZONE_DISPLAY_ALPHA = 90
 
 def _load_zones() -> tuple[list[dict], set[str]]:
     try:
@@ -166,6 +158,8 @@ def _load_zones() -> tuple[list[dict], set[str]]:
             meta     = zone_meta.get(zone_id, {})
             display  = meta.get("zone_name") or zone_id.replace("_", " ")
             color    = meta.get("color") or _ZONE_COLORS.get(zone_id, [200, 40, 40, 55])
+            # Ép alpha hiển thị (alpha gốc ~55 quá mờ khi zoom toàn cảnh).
+            color    = [color[0], color[1], color[2], RESTRICTED_ZONE_DISPLAY_ALPHA]
             # Coarsen res-9 cells → _MAP_DISPLAY_RESOLUTION để tránh gửi hàng triệu
             # hex qua WebSocket (Trường Sa ở res-9 ≈ 1.5 M cell → 352 MB; res-7 → 38 K cell → 7 MB).
             # Violation check vẫn dùng cell_set res-9 bên dưới — không ảnh hưởng.

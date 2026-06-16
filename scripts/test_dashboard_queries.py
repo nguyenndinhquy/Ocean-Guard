@@ -142,45 +142,31 @@ class TestDashboardQueries(unittest.TestCase):
         self.assertTrue(pd.api.types.is_float_dtype(bundle["vessels"]["lat"]))
 
     def test_alert_queries_shape_and_dtypes(self):
-        active = self.queries.load_active_violations()
-        outside = self.queries.load_outside_zone_vessels()
+        # load_active_violations / load_outside_zone_vessels đã gộp vào
+        # load_recent_alerts (alert_type) — chỉ còn recent + history.
         recent = self.queries.load_recent_alerts(limit=5)
         history = self.queries.load_violation_history(limit=10)
 
-        self._assert_columns(active, {"mmsi", "lat", "lon", "speed", "trip_id", "timestamp"})
-        self._assert_columns(outside, {"mmsi", "lat", "lon", "speed", "timestamp"})
         self._assert_columns(recent, {"mmsi", "lat", "lon", "speed", "trip_id", "timestamp", "alert_type"})
         self._assert_columns(history, {"mmsi", "lat", "lon", "speed", "trip_id", "timestamp", "alert_type"})
-        self.assertEqual(len(active), 1)
-        self.assertEqual(len(outside), 1)
         self.assertEqual(set(recent["alert_type"]), {"violation", "outside_zone"})
 
-    def test_zone_trip_status_and_timeline_queries_shape(self):
-        status = self.queries.load_db_status()
-        self.assertTrue(status["ok"])
-        self.assertEqual(status["record_count"], 3)
-
-        summary = self.queries.load_live_range_summary()
-        self.assertTrue(summary["ok"])
-        self.assertEqual(summary["records"], 3)
+    def test_zone_trip_status_and_queries_shape(self):
+        # load_db_status / load_live_range_summary đã gộp vào
+        # load_live_dashboard_bundle (key "db"); timeline/zone_event_history đã gỡ.
+        bundle = self.queries.load_live_dashboard_bundle(time_window_minutes=30)
+        self.assertTrue(bundle["db"]["ok"])
+        self.assertEqual(bundle["db"]["record_count"], 3)
 
         zone_live = self.queries.load_live_zone_events(limit=5, minutes=10)
-        zone_history = self.queries.load_zone_event_history(limit=5)
         self._assert_columns(zone_live, {"mmsi", "timestamp", "lat", "lon", "event", "zone_type"})
-        self._assert_columns(zone_history, {"mmsi", "timestamp", "lat", "lon", "event", "zone_type"})
 
         trip = self.queries.load_vessel_trip(574000001)
         self.assertEqual(trip["trip_id"], "trip-a")
         self.assertEqual(trip["violations"], 1)
 
         trail = self.queries.load_vessel_trail(574000001)
-        timeline = self.queries.load_timeline_points(
-            None,
-            "2026-06-07 09:00:00",
-            "2026-06-07 10:30:00",
-        )
         self._assert_columns(trail, {"lat", "lon", "speed", "heading", "timestamp", "trip_id"})
-        self._assert_columns(timeline, {"mmsi", "lat", "lon", "speed", "heading", "timestamp", "source"})
 
 
 if __name__ == "__main__":

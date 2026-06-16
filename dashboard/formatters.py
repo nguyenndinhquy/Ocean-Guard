@@ -8,7 +8,7 @@ import html as _html
 import pandas as pd
 import streamlit as st
 
-from state import MAP_MIN_ZOOM, MAP_MAX_ZOOM, MAP_SOURCE_LIVE_LATEST
+from state import MAP_MIN_ZOOM, MAP_MAX_ZOOM
 
 # ── Biển số đăng ký tàu cá VN (Thông tư 23/2018/TT-BNNPTNT) ─────────────────
 # Mỗi tỉnh/thành phố ven biển có ký hiệu riêng; số 90001–99999 = tàu xa bờ.
@@ -66,15 +66,6 @@ def map_controller_options(lock_view: bool) -> dict:
         "scrollZoom": True, "doubleClickZoom": True,
         "touchZoom": True, "touchRotate": False,
     }
-
-
-def clear_map_source_cache() -> None:
-    st.session_state["map_source_data"]    = None
-    st.session_state["map_source_summary"] = None
-    st.session_state["map_source_until_idx"] = None
-    st.session_state["map_source_loaded"] = st.session_state.get(
-        "map_source", MAP_SOURCE_LIVE_LATEST
-    )
 
 
 def coerce_date_range(value, min_date: date, max_date: date) -> tuple[date, date]:
@@ -153,13 +144,6 @@ def fmt_alert_mmsi(value, vessel_name: str | None = None) -> str:
         return vessel_display_name(int(value), vessel_name)
     except (TypeError, ValueError):
         return str(value)
-
-
-def fmt_zone_event(row: dict) -> str:
-    event = str(row.get("event") or "").lower()
-    event_vi = {"entered": "Vào", "exited": "Ra"}.get(event, event or "?")
-    zone_type = str(row.get("zone_type") or "N/A").replace("_", " ")
-    return f"{event_vi} · {zone_type}"
 
 
 def fmt_panel_value(value, suffix: str = "") -> str:

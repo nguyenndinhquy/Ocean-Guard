@@ -33,19 +33,22 @@ sim-rust ──(TCP :5000)──► processor-py ──► DuckDB ──► dash
 pip install -r requirements.txt
 
 # 2. Terminal 1 — Python processor (bắt buộc chạy trước)
+#    Tự động seed dữ liệu lịch sử lần đầu; bỏ qua nếu DB đã có dữ liệu mới.
 cd processor-py && python run_ingest.py
 
-# 3. Seed dữ liệu lịch sử vào DuckDB (chạy một lần sau khi processor khởi động)
-python scripts/seed_history.py
-
-# 4. Terminal 2 — Rust simulator (mặc định 500 tàu)
+# 3. Terminal 2 — Rust simulator (mặc định 500 tàu)
 cd sim-rust && cargo run
 # Tuỳ chỉnh fleet size hoặc tốc độ:
 # VESSEL_COUNT=500 TICK_INTERVAL_SCALE=1.0 cargo run
 
-# 5. Terminal 3 — Dashboard
+# 4. Terminal 3 — Dashboard
 cd dashboard && streamlit run main.py
 ```
+
+> Nếu cần seed thủ công (custom fleet size, time range):
+> ```bash
+> python scripts/seed_history.py --vessels 200 --tick-secs 60
+> ```
 
 ## Kiểm tra dữ liệu
 

@@ -58,6 +58,8 @@ def _setup_logging() -> None:
 
 _setup_logging()
 
+import subprocess
+
 import config
 from storage import DuckDBWriter
 from transformer import VmsTransformer
@@ -65,6 +67,18 @@ from ingestor import TcpIngestor
 from init_vessels_registry import ensure_vessels_registry
 
 logger = logging.getLogger(__name__)
+
+
+def _auto_seed() -> None:
+    """Seed lịch sử vào DuckDB trước khi processor chạy (idempotent — bỏ qua nếu DB đã có dữ liệu mới)."""
+    seed_script = Path(__file__).parent.parent / "scripts" / "seed_history.py"
+    if not seed_script.exists():
+        logger.warning("scripts/seed_history.py not found — skipping auto-seed")
+        return
+    logger.info("Auto-seeding: running seed_history.py (sẽ bỏ qua nếu DB đã current)…")
+    result = subprocess.run([sys.executable, str(seed_script)])
+    if result.returncode != 0:
+        logger.warning("seed_history.py exited with code %s — continuing startup", result.returncode)
 
 
 def main() -> None:
@@ -75,6 +89,7 @@ def main() -> None:
     logger.info("Zones   : %s restricted H3 cells", len(config.RESTRICTED_ZONES))
     logger.info("Mask    : %s water H3 cells", len(config.WATER_CELLS))
 
+    _auto_seed()
     writer      = DuckDBWriter(config.DB_PATH)
     ensure_vessels_registry()
     transformer = VmsTransformer(config.RESTRICTED_ZONES, config.WATER_CELLS)

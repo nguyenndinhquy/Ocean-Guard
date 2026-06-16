@@ -3,7 +3,7 @@
 > Purpose: Record the current behavior of the Python ingest/transform/storage module.
 > Use when: You are changing or reviewing `processor-py/`.
 
-Status: implemented.
+Status: implemented. Last updated: 2026-06-09
 
 ## File Summary
 
@@ -58,6 +58,22 @@ Current config values:
 - Analytics columns are migrated automatically on older DB files.
 - `is_seeded BOOLEAN DEFAULT FALSE` is part of the schema. Processor never writes this column
   (rows default to `FALSE`). Only `scripts/seed_history.py` sets it to `TRUE`.
+
+## Environment Variables
+
+| Variable | Default | Accepted values | Description |
+|---|---|---|---|
+| `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` | Verbosity cho console + file log. Case-insensitive. Giá trị không hợp lệ fallback về `INFO`. |
+
+Log output targets:
+- **Console** — `stdout`, format: `YYYY-MM-DD HH:MM:SS [LEVEL] module — message`
+- **File** — `logs/processor/processor.log` (thư mục tạo tự động nếu chưa có)
+
+Ví dụ:
+```bash
+LOG_LEVEL=DEBUG python run_ingest.py    # chi tiết từng batch
+LOG_LEVEL=WARNING python run_ingest.py  # chỉ warning trở lên
+```
 
 ## Related Script: `scripts/seed_history.py`
 

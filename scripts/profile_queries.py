@@ -68,7 +68,7 @@ QUERIES: list[tuple[str, QueryFn]] = [
         "load_live_dashboard_bundle",
         lambda: queries.load_live_dashboard_bundle(30),
     ),
-    ("load_active_violations", queries.load_active_violations),
+    ("load_recent_alerts", lambda: queries.load_recent_alerts(limit=5)),
     (
         "load_violation_history",
         lambda: queries.load_violation_history(limit=75),

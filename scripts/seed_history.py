@@ -13,10 +13,12 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import json
 import math
 import os
 import random
 import sys
+import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
@@ -32,6 +34,9 @@ sys.path.insert(0, os.path.join(_PROJECT_ROOT, "processor-py"))
 
 import config as proc_config
 from storage import DuckDBWriter
+
+# Coarse res-7 water mask — dùng cho nearest-water search nhanh khi snap.
+WATER7_JSON = os.path.join(_PROJECT_ROOT, "data", "seeds", "vietnam_water_h3_res7.json")
 
 # ── Violator MMSIs (matches sim-rust/src/config.rs) ─────────────────────────
 VIOLATOR_RESTRICTED_MMSI  = 574_000_099   # V1: fishing in restricted zone → is_violation
@@ -71,6 +76,19 @@ FISHING_GROUNDS: list[tuple[float, float]] = [
     (9.5,  106.0),   # Cà Mau
     (9.0,  104.8),   # Kiên Giang / Nam Du
     (8.8,  104.0),   # Phú Quốc
+    # ── Ngư trường ngoài khơi (EEZ) — tản tàu ra xa bờ, lấp vùng đặc quyền kinh tế.
+    # Tất cả điểm đã verify nằm trong water mask (≤112.88°E) và NGOÀI vùng cấm
+    # (Vịnh Bắc Bộ / Hoàng Sa / Trường Sa) để không tạo violator giả.
+    (18.0, 107.5),   # ngoài khơi Hà Tĩnh — cửa Vịnh Bắc Bộ
+    (17.0, 109.0),   # ngoài khơi Quảng Trị
+    (15.0, 110.8),   # ngoài khơi Quảng Ngãi (tây-nam Hoàng Sa)
+    (14.0, 111.5),   # ngoài khơi Bình Định
+    (13.0, 111.8),   # ngoài khơi Phú Yên
+    (12.8, 112.0),   # xa khơi Khánh Hòa (ngoài Trường Sa)
+    (11.5, 110.5),   # ngoài khơi Ninh Thuận
+    (10.5, 109.8),   # ngoài khơi Bình Thuận
+    (9.8,  108.8),   # ngoài khơi Vũng Tàu xa
+    (8.8,  107.0),   # ngoài khơi Côn Đảo
 ]
 
 # V1: circles this point inside restricted zone (Vịnh Bắc Bộ)
@@ -188,6 +206,112 @@ def _advance(lat: float, lon: float, speed_kn: float, course_deg: float, secs: f
 
 def _clamp(lat: float, lon: float) -> tuple[float, float]:
     return max(-89.9, min(89.9, lat)), max(-179.9, min(179.9, lon))
+
+
+# ── Fishing-ground selection ───────────────────────────────────────────────────
+def _pick_regional_ground(
+    lat: float, lon: float, rng: random.Random
+) -> tuple[float, float]:
+    """Chọn ngư trường trong số vài cái GẦN NHẤT theo khoảng cách.
+
+    Tránh việc chọn ngẫu nhiên 1 trong 19 ngư trường khắp cả nước — vốn tạo ra
+    đường transit thẳng cắt ngang đất liền (mirror pick_regional_ground_idx của
+    sim-rust: giữ tàu di chuyển cùng phía bờ).
+    """
+    ranked = sorted(FISHING_GROUNDS, key=lambda g: _haversine_nm(lat, lon, g[0], g[1]))
+    return rng.choice(ranked[:5])
+
+
+# ── Water snapping (mirror sim-rust water_mask.snap_to_nearest_water) ───────────
+_SNAP_COARSE_RES   = 7    # res của vietnam_water_h3_res7.json (tìm nước gần nhanh)
+_SNAP_COARSE_MAX_K = 90   # ~215 km bán kính tìm ở res-7
+_SNAP_REFINE_MAX_K = 4    # nudge nhỏ ở res-9 từ tâm water thô
+
+
+def _load_water7(water9: set[str] | None = None) -> set[str]:
+    """Nạp water mask res-7 (thô) cho nearest-water search nhanh.
+
+    Nếu file res-7 thiếu/rỗng, suy ra mask thô từ res-9 WATER_CELLS bằng
+    cell_to_parent → snap-to-water vẫn hoạt động mà không cần seed phụ.
+    """
+    try:
+        with open(WATER7_JSON, encoding="utf-8") as f:
+            data = json.load(f)
+        cells = set(data.get("all_cells", []))
+        if cells:
+            return cells
+    except Exception:
+        pass
+    # Fallback: coarsen res-9 water cells lên res-7.
+    if water9:
+        coarse: set[str] = set()
+        for cell in water9:
+            try:
+                coarse.add(h3.cell_to_parent(cell, _SNAP_COARSE_RES))
+            except Exception:
+                continue
+        return coarse
+    return set()
+
+
+def _ring(cell: str, k: int) -> list[str]:
+    """grid_ring an toàn (rơi về grid_disk nếu gặp pentagon distortion)."""
+    try:
+        return list(h3.grid_ring(cell, k))
+    except Exception:
+        try:
+            return list(h3.grid_disk(cell, k))
+        except Exception:
+            return []
+
+
+def _snap_to_water(
+    lat: float, lon: float, water9: set[str], water7: set[str], res9: int
+) -> tuple[float, float]:
+    """Trả về (lat, lon) đã snap về water cell gần nhất.
+
+    Mirror water_mask.snap_to_nearest_water của sim-rust, nhưng tìm ở res-7 trước
+    (rẻ) rồi refine về tâm water res-9 để analytics in_water chính xác. Giữ nguyên
+    toạ độ gốc nếu không tìm thấy nước.
+    """
+    try:
+        if h3.latlng_to_cell(lat, lon, res9) in water9:
+            return lat, lon                      # đã ở trên biển → fast path
+    except Exception:
+        return lat, lon
+
+    if not water7:
+        return lat, lon
+
+    # 1) Tìm thô ở res-7
+    try:
+        origin7 = h3.latlng_to_cell(lat, lon, _SNAP_COARSE_RES)
+    except Exception:
+        return lat, lon
+    target7 = origin7 if origin7 in water7 else None
+    if target7 is None:
+        for k in range(1, _SNAP_COARSE_MAX_K + 1):
+            hit = next((c for c in _ring(origin7, k) if c in water7), None)
+            if hit is not None:
+                target7 = hit
+                break
+    if target7 is None:
+        return lat, lon
+
+    clat, clon = h3.cell_to_latlng(target7)
+
+    # 2) Refine về tâm water res-9 (đảm bảo in_water=True cho analytics)
+    try:
+        origin9 = h3.latlng_to_cell(clat, clon, res9)
+        if origin9 in water9:
+            return clat, clon
+        for k in range(1, _SNAP_REFINE_MAX_K + 1):
+            hit = next((c for c in _ring(origin9, k) if c in water9), None)
+            if hit is not None:
+                return h3.cell_to_latlng(hit)
+    except Exception:
+        pass
+    return clat, clon
 
 
 # ── near_restricted builder ───────────────────────────────────────────────────
@@ -353,7 +477,7 @@ def _tick_regular(
         new_lat, new_lon = _advance(state.lat, state.lon, speed, course, tick_secs)
 
         if state.phase_ticks <= 0:
-            gnd = rng.choice(FISHING_GROUNDS)
+            gnd = _pick_regional_ground(new_lat, new_lon, rng)
             state.target_lat  = gnd[0]
             state.target_lon  = gnd[1]
             state.phase       = "transit"
@@ -524,7 +648,7 @@ def _init_states(
         else:
             # Start at a fishing ground (guaranteed offshore) not at home port (coastal/land)
             gnd_start   = rng.choice(FISHING_GROUNDS)
-            lat, lon    = gnd_start[0] + rng.uniform(-0.1, 0.1), gnd_start[1] + rng.uniform(-0.1, 0.1)
+            lat, lon    = gnd_start[0] + rng.uniform(-0.25, 0.25), gnd_start[1] + rng.uniform(-0.25, 0.25)
             speed       = rng.uniform(TRANSIT_SPEED_MIN, TRANSIT_SPEED_MAX)
             course      = rng.uniform(0.0, 360.0)
             nav         = 0
@@ -533,7 +657,7 @@ def _init_states(
             phase       = "transit"
             phase_ticks = rng.randint(TRANSIT_TICKS_MIN, TRANSIT_TICKS_MAX)
 
-        gnd = rng.choice(FISHING_GROUNDS)
+        gnd = _pick_regional_ground(lat, lon, rng)
 
         # Violator overrides
         if mmsi == VIOLATOR_RESTRICTED_MMSI:
@@ -571,17 +695,26 @@ def _init_states(
     return states
 
 
-def _write_batch(db_path: str, rows: list[dict]) -> None:
+def _write_batch(db_path: str, rows: list[dict], retries: int = 20) -> None:
+    """Ghi 1 batch vào DuckDB, retry khi DB tạm bị tiến trình khác (vd dashboard)
+    giữ khoá ghi. DuckDB chỉ cho 1 writer độc quyền nên contention là bình thường."""
     if not rows:
         return
     df = pl.DataFrame(rows, infer_schema_length=len(rows))
-    conn = duckdb.connect(db_path)
-    try:
-        conn.register("_seed_batch", df)
-        cols = ", ".join(df.columns)
-        conn.execute(f"INSERT INTO raw_vms ({cols}) SELECT {cols} FROM _seed_batch")
-    finally:
-        conn.close()
+    cols = ", ".join(df.columns)
+    for attempt in range(retries):
+        try:
+            conn = duckdb.connect(db_path)
+            try:
+                conn.register("_seed_batch", df)
+                conn.execute(f"INSERT INTO raw_vms ({cols}) SELECT {cols} FROM _seed_batch")
+                return
+            finally:
+                conn.close()
+        except duckdb.IOException:
+            if attempt == retries - 1:
+                raise
+            time.sleep(0.5 * (attempt + 1))   # backoff tuyến tính, tối đa ~10s/lần
 
 
 # ── Main ──────────────────────────────────────────────────────────────────────
@@ -654,9 +787,13 @@ Examples:
     # ── 4. Load geo seeds ────────────────────────────────────────────────────
     restricted  = proc_config.RESTRICTED_ZONES
     water       = proc_config.WATER_CELLS
+    water7      = _load_water7(water)
     h3_res      = proc_config.H3_RESOLUTION
     near_restr  = _build_near_restricted(restricted)
-    print(f"  Restricted H3: {len(restricted):,} | Near-restricted: {len(near_restr):,} | Water mask: {len(water):,}")
+    print(f"  Restricted H3: {len(restricted):,} | Near-restricted: {len(near_restr):,} | "
+          f"Water mask: {len(water):,} (res9) / {len(water7):,} (res7)")
+    if not water7:
+        print("  ⚠️  res-7 water mask trống — snap-to-water bị tắt (marker có thể lên cạn)")
 
     # ── 5. Init vessel states ─────────────────────────────────────────────────
     vessel_states = _init_states(mmsis, last_pos, start_ts, rng)
@@ -685,6 +822,10 @@ Examples:
                 lat, lon, speed, course, nav = _tick_regular(state, tick_secs, vrng)
 
             lat, lon = _clamp(lat, lon)
+
+            # Snap tàu thường về biển (violator giữ nguyên vị trí kịch bản demo)
+            if state.mmsi not in _VIOLATOR_MMSIS:
+                lat, lon = _snap_to_water(lat, lon, water, water7, h3_res)
 
             # Analytics
             analytics = _compute_analytics(

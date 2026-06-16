@@ -1,7 +1,7 @@
 # Ocean Guard — Project State & Task List
 
 > **Primary LLM context file.** Read this first every session.
-> Last updated: 2026-06-08 (session-h — dashboard UX overhaul)
+> Last updated: 2026-06-15 (dashboard live refactor: map + sidebar-status moved to `@st.fragment(run_every="60s")` self-loading — no top-level `st_autorefresh`, viewport preserved across ticks (consume-and-clear view override, stable `_vs`, keyed deck); alert feed regrouped by severity (🔴 Nghiêm trọng / 🟠 Cảnh báo) with card-as-button → history (per-card 📋 merged into single "Lịch sử vi phạm" CTA); vessel search 500-option selectbox → text filter; H3 density layer removed from live map; markers re-seeded offshore into EEZ; sidebar polish: multipage nav styled + relabeled VN ("Bản đồ giám sát" / "Lịch sử ngư trường"), alert feed de-iconified (severity via colored header text + card border, emoji removed); fixed floating map-search overlay — no longer collides with the vessel panel and reflows (flex-wrap) instead of crushing its columns, toggle label nowrap, full-width on small screens); panel + history polish: selected-vessel "Thông tin đăng ký" expander now uses styled `og-info-row`s (was flat captions) and raw MMSI removed from it (Dashboard Display Rule), panel expanders themed to match the light card; the historical page (`pages/1_Lich_su_Ngu_truong.py`) now injects `styles.css` (was unstyled) so it shares the main dashboard theming); compacted the sidebar "Tổng quan tàu cá" overview block (~341px→283px): tighter metric cards (padding, label min-height, smaller value font), 8px vertical rhythm inside sidebar expanders, slimmer summary/details padding — no label/value clipping)
 
 > **Remaining plan last updated: 2026-06-06** — see "Remaining Work Plan" section below.
 
@@ -158,7 +158,14 @@ Start order: processor → simulator → dashboard.
   - `run_all_benchmarks.py`: master script, in bảng Markdown + CSV vào `benchmarks/results/`
   - Chạy offline (conformance + throughput + reconnect): `python benchmarks/run_all_benchmarks.py`
   - Chạy đầy đủ (cần processor + sim đang chạy): `python benchmarks/run_all_benchmarks.py --with-live`
-  - Done 2026-06-08
+  - Done 2026-06-08; results measured 2026-06-09 → `benchmarks/results/summary.md`
+
+- `[x]` **Dashboard violation history modal**
+  - Sidebar alert cards now include a history button that opens a two-column modal.
+  - Modal left column lists recent violation-history vessels with search; right column shows selected vessel details and recent violation/outside-zone events.
+  - Fix 2026-06-11: modal trigger now persists across modal reruns, history button keys use full alert keys, DuckDB connection cleanup uses `finally`, modal speed/lat/lon fall back when live values are `None`, and modal trip/event queries use cached data-loader wrappers.
+  - Files: `dashboard/state.py`, `dashboard/sidebar.py`, `dashboard/vessel_panel.py`, `dashboard/styles.css`, plus core dashboard files `dashboard/main.py`, `dashboard/queries.py`
+  - Verify: `python -m py_compile dashboard/state.py dashboard/queries.py dashboard/sidebar.py dashboard/vessel_panel.py dashboard/main.py`; dashboard smoke should confirm modal open/select/close behavior.
 
 ### Deferred — Do not reopen without explicit owner decision
 
