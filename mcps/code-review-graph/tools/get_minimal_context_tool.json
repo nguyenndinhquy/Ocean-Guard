@@ -1,0 +1,47 @@
+{
+  "name": "get_minimal_context_tool",
+  "description": "Get ultra-compact context for any task (~100 tokens). Always call this first.\n\nReturns graph stats, risk score, top communities/flows, and suggested\nnext tools in a single compact response. Use this as the entry point\nbefore any other graph tool to minimize token usage.",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "task": {
+        "default": "",
+        "type": "string",
+        "description": "What you are doing (e.g. \"review PR #42\", \"debug login timeout\")."
+      },
+      "changed_files": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Explicit list of changed files. Auto-detected if omitted."
+      },
+      "repo_root": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Repository root path. Auto-detected if omitted."
+      },
+      "base": {
+        "default": "HEAD~1",
+        "type": "string",
+        "description": "Git ref for diff comparison. Default: HEAD~1."
+      }
+    },
+    "type": "object"
+  }
+}

@@ -20,25 +20,16 @@ from formatters import (
 from state import STATUS_FILTER_MAP, TIME_WINDOW_MINUTES
 
 
-def render_sidebar(
-    fleet_summary: dict,
-    db_status: dict,
-    bundle_ok: bool,
-) -> None:
+def render_sidebar(fleet_summary: dict) -> None:
     """Render sidebar một cột: tổng quan, cảnh báo, lớp bản đồ, bộ lọc."""
 
     with st.sidebar:
         _render_live_status()              # fragment: tổng quan + cảnh báo (tự refresh 60s)
         _render_layer_controls()
-        _render_live_filters(fleet_summary)
+        _live_fleet = st.session_state.get("_fleet_live", fleet_summary)
+        _render_live_filters(_live_fleet)
         _render_legend()
-
-    # ── Footer cố định (luôn hiện) ────────────────────────────────────────────
-    st.sidebar.markdown(
-        "<hr style='margin: 12px 0; border: none; border-top: 1px solid #d8e0ec;'/>",
-        unsafe_allow_html=True,
-    )
-    _render_connection_status(db_status, bundle_ok)
+        _render_connection_footer()        # fragment: footer sticky cuối sidebar (tự refresh 60s)
 
 
 # ── Live status fragment (tự refresh, không cần full-page rerun) ───────────────
@@ -50,7 +41,9 @@ def _render_live_status() -> None:
     _tw   = TIME_WINDOW_MINUTES.get(
         st.session_state.get("time_window", "1 giờ gần đây"), 60
     )
-    fleet = load_live_bundle(_tw, _bust)["fleet"]
+    _bundle = load_live_bundle(_tw, _bust)
+    fleet = _bundle["fleet"]
+    st.session_state["_fleet_live"] = fleet
     alert_data = {
         "recent_alerts":     load_recent_alerts(_bust),
         "violation_history": load_violation_history(_bust),
@@ -59,13 +52,24 @@ def _render_live_status() -> None:
     _render_alerts(alert_data)
 
 
+@st.fragment(run_every="60s")
+def _render_connection_footer() -> None:
+    """Footer sticky cuối sidebar — tự nạp trạng thái DB mỗi 60s."""
+    _bust = st.session_state.get("_cache_bust", 0)
+    _tw   = TIME_WINDOW_MINUTES.get(
+        st.session_state.get("time_window", "1 giờ gần đây"), 60
+    )
+    _bundle = load_live_bundle(_tw, _bust)
+    _render_connection_status(_bundle["db"], _bundle["ok"])
+
+
 # ── Các section trong Tab Live ────────────────────────────────────────────────
 
 def _render_fleet_overview(fleet_summary: dict) -> None:
     with st.expander("Tổng quan tàu cá", expanded=True):
         col1, col2 = st.columns(2)
         _viol = fleet_summary["violation"]
-        col1.metric("Vi phạm", _viol, delta=_viol if _viol else None, delta_color="inverse")
+        col1.metric("Vi phạm", _viol)
         col2.metric("Đang khai thác", fleet_summary["fishing"])
         col3, col4 = st.columns(2)
         col3.metric("Đang hoạt động", fleet_summary["active"])
@@ -73,9 +77,11 @@ def _render_fleet_overview(fleet_summary: dict) -> None:
         cap_col, btn_col = st.columns([3, 1])
         if fleet_summary.get("last_updated"):
             cap_col.caption(f"Cập nhật: {fleet_summary['last_updated']}")
-        if btn_col.button("↺", key="btn_refresh", help="Làm mới dữ liệu"):
-            st.session_state["_cache_bust"] = st.session_state.get("_cache_bust", 0) + 1
-            st.rerun()
+        with btn_col:
+            with st.container(key="btn_refresh_wrap"):
+                if st.button("↺", key="btn_refresh", help="Làm mới dữ liệu"):
+                    st.session_state["_cache_bust"] = st.session_state.get("_cache_bust", 0) + 1
+                    st.rerun()
 
 
 _ALERT_TITLE: dict[str, str] = {
@@ -282,17 +288,24 @@ def _render_legend() -> None:
 # ── Footer sections ───────────────────────────────────────────────────────────
 
 def _render_connection_status(db_status: dict, bundle_ok: bool) -> None:
-    """Footer: trạng thái kết nối và độ tươi dữ liệu."""
+    """Footer sticky: trạng thái kết nối và độ tươi dữ liệu."""
     ok = bool(bundle_ok and db_status.get("ok"))
     if ok:
         last = db_status.get("last_update") or "N/A"
-        st.sidebar.markdown(
-            f"<div class='og-conn og-conn-ok'>🟢 Live · cập nhật {_html.escape(str(last))}</div>",
-            unsafe_allow_html=True,
+        body = (
+            f"<div class='og-conn og-conn-ok'>"
+            f"🟢 Live · cập nhật {_html.escape(str(last))}</div>"
         )
     else:
         err = db_status.get("error") or "DB chưa sẵn sàng"
-        st.sidebar.markdown(
-            f"<div class='og-conn og-conn-err'>🔴 Mất kết nối - {_html.escape(str(err))}</div>",
-            unsafe_allow_html=True,
+        body = (
+            f"<div class='og-conn og-conn-err'>"
+            f"🔴 Mất kết nối - {_html.escape(str(err))}</div>"
         )
+    st.markdown(
+        "<div class='og-sidebar-footer'>"
+        "<hr class='og-sidebar-footer-hr'/>"
+        f"{body}"
+        "</div>",
+        unsafe_allow_html=True,
+    )

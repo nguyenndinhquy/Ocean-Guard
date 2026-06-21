@@ -7,12 +7,16 @@ main.py và sidebar.py import từ đây để tránh kết nối DB lặp.
 from __future__ import annotations
 
 import os
+from typing import TYPE_CHECKING
 
 import streamlit as st
 
 import config
 import queries
 from geo_layers import build_geo_boundary_layers
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 
 
@@ -125,3 +129,9 @@ def load_vessel_violation_events(mmsi: int, limit: int = 20, _bust: int = 0) -> 
     """Cached violation/outside-zone events for one vessel."""
     df = queries.load_vessel_violations(int(mmsi), limit=limit)
     return df.to_dict("records") if not df.empty else []
+
+
+@st.cache_data(ttl=30, show_spinner=False)
+def load_vessel_trail(mmsi: int, limit: int = 300, _bust: int = 0) -> pd.DataFrame:
+    """Cached AIS trail (recent track points) for one vessel."""
+    return queries.load_vessel_trail(int(mmsi), limit=limit)

@@ -16,6 +16,10 @@
 
 use serde::Serialize;
 
+fn is_none<T>(value: &Option<T>) -> bool {
+    value.is_none()
+}
+
 /// Type 1 — Position Report Class A
 /// Gửi bởi tàu SOLAS (lớn): 10s khi hành trình, 3 phút khi neo đậu
 #[derive(Serialize)]
@@ -23,6 +27,8 @@ pub struct PositionReportA {
     pub msg_type: u8,
     pub mmsi: u32,
     pub timestamp: String,
+    #[serde(skip_serializing_if = "is_none")]
+    pub sent_at_utc: Option<String>,
     pub lat: f64,
     pub lon: f64,
     pub speed: f32,
@@ -54,6 +60,8 @@ pub struct PositionReportB {
     pub msg_type: u8,
     pub mmsi: u32,
     pub timestamp: String,
+    #[serde(skip_serializing_if = "is_none")]
+    pub sent_at_utc: Option<String>,
     pub lat: f64,
     pub lon: f64,
     pub speed: f32,

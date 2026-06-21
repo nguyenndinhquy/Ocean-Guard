@@ -1,4 +1,6 @@
 """
+DEPRECATED — use benchmarks/bench_pipeline_throughput.py (full pipeline v2).
+
 benchmarks/bench_throughput.py — Đo THROUGHPUT (msg/s) của pipeline.
 
 Phương pháp:

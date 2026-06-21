@@ -1,4 +1,6 @@
 """
+DEPRECATED — use benchmarks/bench_pipeline_latency.py (UTC instrumentation v2).
+
 benchmarks/bench_latency.py — Đo END-TO-END LATENCY (ms).
 
 Phương pháp (không sửa code nghiệp vụ):

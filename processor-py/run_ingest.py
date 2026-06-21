@@ -69,8 +69,16 @@ from init_vessels_registry import ensure_vessels_registry
 logger = logging.getLogger(__name__)
 
 
+def _auto_seed_enabled() -> bool:
+    raw = os.environ.get("AUTO_SEED", "1").strip().lower()
+    return raw not in ("0", "false", "no", "off")
+
+
 def _auto_seed() -> None:
     """Seed lịch sử vào DuckDB trước khi processor chạy (idempotent — bỏ qua nếu DB đã có dữ liệu mới)."""
+    if not _auto_seed_enabled():
+        logger.info("Auto-seed skipped (AUTO_SEED=0)")
+        return
     seed_script = Path(__file__).parent.parent / "scripts" / "seed_history.py"
     if not seed_script.exists():
         logger.warning("scripts/seed_history.py not found — skipping auto-seed")

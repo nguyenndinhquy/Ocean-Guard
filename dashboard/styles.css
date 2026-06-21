@@ -51,6 +51,10 @@ section[data-testid="stSidebar"] {
 }
 section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {
     background: #f7f9fc !important;
+    /* Flex column so the user-content area fills the space left by the nav/header
+       instead of overflowing past the viewport bottom (which buried the footer). */
+    display: flex !important;
+    flex-direction: column !important;
     height: 100vh !important;
     max-height: 100vh !important;
     width: 100% !important;
@@ -60,8 +64,12 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {
 }
 section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {
     background: #f7f9fc !important;
-    height: 100vh !important;
-    max-height: 100vh !important;
+    /* Fill remaining height under the nav/header; scrolls internally. Forcing
+       100vh here pushed the bottom ~227px off-screen (header+nav offset). */
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    height: auto !important;
+    max-height: none !important;
     min-width: 0 !important;
     opacity: 1 !important;
     visibility: visible !important;
@@ -221,6 +229,27 @@ section[data-testid="stSidebar"] [data-testid="stButton"] > button:disabled {
     background: #e3e8f2 !important;
     border-color: #d4dbea !important;
     color: #8a95a8 !important;
+}
+
+/* Refresh (↺) — ghost icon, not full-width primary.
+   Descendant `button` (not `> button`): the help tooltip nests the <button>
+   under wrapper divs, so a direct-child combinator never matches. */
+[class*="st-key-btn_refresh_wrap"] [data-testid="stButton"] button {
+    width: auto !important;
+    min-height: 32px !important;
+    height: 32px !important;
+    padding: 0 10px !important;
+    background: #ffffff !important;
+    border: 1px solid #d1d5db !important;
+    color: #475569 !important;
+    font-size: 16px !important;
+    font-weight: 400 !important;
+    box-shadow: none !important;
+}
+[class*="st-key-btn_refresh_wrap"] [data-testid="stButton"] button:hover {
+    background: #f8fafc !important;
+    border-color: #94a3b8 !important;
+    color: #1e293b !important;
 }
 
 /* Radio / checkbox / slider spacing */
@@ -802,130 +831,6 @@ div[class*="st-key-selected_vessel_overlay"]::-webkit-scrollbar-thumb:hover {
     background: #ffffff !important;
 }
 
-/* ── Alert notification cards (full) ────────────────────────────────────── */
-.og-alert-card {
-    border-radius: 10px;
-    padding: 8px 12px;
-    margin-bottom: 8px;
-}
-.og-alert-card-title {
-    font-size: 12px;
-    font-weight: 700;
-    margin-bottom: 3px;
-    line-height: 1.3;
-}
-.og-alert-card-vessel {
-    font-size: 11px;
-    font-weight: 600;
-    margin-bottom: 2px;
-}
-.og-alert-card-desc {
-    font-size: 11px;
-    margin-bottom: 3px;
-    line-height: 1.35;
-    color: #374151 !important; /* Force visible dark text for description */
-}
-.og-alert-card-time { 
-    font-size: 10px;
-    opacity: 0.75 !important;
-}
-
-/* Force specific alert card element colors inside the popover body */
-[data-testid="stPopoverBody"] .og-alert-card.og-alert-item-red {
-    background-color: #fef2f2 !important;
-    border: 1px solid #fecaca !important;
-    color: #7f1d1d !important;
-}
-[data-testid="stPopoverBody"] .og-alert-card.og-alert-item-red * {
-    color: #7f1d1d !important;
-}
-[data-testid="stPopoverBody"] .og-alert-card.og-alert-item-red .og-alert-card-title {
-    color: #b91c1c !important;
-}
-[data-testid="stPopoverBody"] .og-alert-card.og-alert-item-red .og-alert-card-vessel {
-    color: #991b1b !important;
-}
-
-[data-testid="stPopoverBody"] .og-alert-card.og-alert-item-orange {
-    background-color: #fff7ed !important;
-    border: 1px solid #fed7aa !important;
-    color: #7c2d12 !important;
-}
-[data-testid="stPopoverBody"] .og-alert-card.og-alert-item-orange * {
-    color: #7c2d12 !important;
-}
-[data-testid="stPopoverBody"] .og-alert-card.og-alert-item-orange .og-alert-card-title {
-    color: #ea580c !important;
-}
-[data-testid="stPopoverBody"] .og-alert-card.og-alert-item-orange .og-alert-card-vessel {
-    color: #c2410c !important;
-}
-
-.og-alert-card.og-alert-item-red {
-    color: #7f1d1d !important;
-}
-.og-alert-card.og-alert-item-red .og-alert-card-vessel {
-    color: #b91c1c !important;
-}
-.og-alert-card.og-alert-item-red .og-alert-card-time {
-    color: #991b1b !important;
-}
-
-.og-alert-card.og-alert-item-orange {
-    color: #7c2d12 !important;
-}
-.og-alert-card.og-alert-item-orange .og-alert-card-vessel {
-    color: #ea580c !important;
-}
-.og-alert-card.og-alert-item-orange .og-alert-card-time {
-    color: #c2410c !important;
-}
-
-/* ── Alert items (compact / history list) ───────────────────────────────── */
-.og-alert-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 5px 10px;
-    border-radius: 8px;
-    margin-bottom: 5px;
-    font-size: 11px;
-    font-weight: 500;
-}
-.og-alert-item-red,
-.og-alert-card.og-alert-item-red {
-    background: #fef2f2 !important;
-    border: 1px solid #fecaca !important;
-    color: #991b1b !important;
-}
-.og-alert-item-red span b,
-.og-alert-card.og-alert-item-red .og-alert-card-title { color: #b91c1c !important; }
-.og-alert-item-orange,
-.og-alert-card.og-alert-item-orange {
-    background: #fff7ed !important;
-    border: 1px solid #fed7aa !important;
-    color: #c2410c !important;
-}
-.og-alert-item-orange span b,
-.og-alert-card.og-alert-item-orange .og-alert-card-title { color: #ea580c !important; }
-.og-alert-item-purple {
-    background: #faf5ff !important;
-    border: 1px solid #e9d5ff !important;
-    color: #6b21a8 !important;
-}
-.og-alert-item-purple span b { color: #7e22ce !important; }
-
-/* ── Map layer legend: 12px consistent ──────────────────────────────────── */
-section[data-testid="stSidebar"] .og-zone-legend {
-    font-size: 12px !important;
-    color: #374151 !important;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin: 2px 0;
-    line-height: 1.4;
-}
-
 /* ── Alert status banner ────────────────────────────────────────────────── */
 .og-alert-status {
     padding: 6px 10px;
@@ -946,7 +851,25 @@ section[data-testid="stSidebar"] .og-zone-legend {
     border: 1px solid #BBF7D0;
 }
 
-/* ── Sidebar connection status ─────────────────────────────────────────── */
+/* ── Sidebar connection status (sticky footer) ─────────────────────────── */
+/* Sticky must sit on the fragment's layout wrapper — a direct child of the tall
+   scroll block. Applying it to .og-sidebar-footer fails: its markdown container
+   hugs it, leaving no room for the element to travel. */
+section[data-testid="stSidebar"] [data-testid="stLayoutWrapper"]:has(.og-sidebar-footer) {
+    position: sticky !important;
+    bottom: 0 !important;
+    z-index: 20 !important;
+    background: #f7f9fc !important;
+}
+.og-sidebar-footer {
+    margin-top: 12px;
+    padding-top: 4px;
+}
+.og-sidebar-footer-hr {
+    margin: 0 0 8px;
+    border: none;
+    border-top: 1px solid #d8e0ec;
+}
 .og-conn {
     font-size: 11px;
     padding: 4px 8px;
@@ -960,15 +883,6 @@ section[data-testid="stSidebar"] .og-zone-legend {
     color: #b42318;
     background: #fdecec;
     font-weight: 600;
-}
-
-/* ── Alert card coordinate line ─────────────────────────────────────────── */
-.og-alert-card-coord {
-    font-size: 10px;
-    color: #6B7280;
-    font-family: monospace;
-    margin-top: 2px;
-    margin-bottom: 1px;
 }
 
 /* ── Violation history modal ───────────────────────────────────────────── */
@@ -1165,67 +1079,249 @@ div[data-baseweb="modal"] [data-testid="stHorizontalBlock"] > div,
 }
 
 /* ── Sidebar multipage nav (Trang) ─────────────────────────────────────────── */
-/* Streamlit tự sinh danh sách trang từ tên file; mặc định chưa được style và
-   hiển thị tên file thô (main / Lich su Ngu truong). Style + đổi nhãn tiếng Việt. */
+/* v4.2 — theo vị trí DOM (Streamlit sort A→Z: Lich su trước main). */
 section[data-testid="stSidebar"] [data-testid="stSidebarNav"] {
-    margin-bottom: 6px !important;
+    margin: 0 0 14px !important;
+    padding: 14px 14px 0 !important;
+    border-bottom: none !important;
 }
-/* Tiêu đề nhóm "Trang" (giống trọng lượng các expander summary) */
 section[data-testid="stSidebar"] [data-testid="stSidebarNavItems"]::before {
-    content: "Trang";
-    display: block;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.6px;
-    text-transform: uppercase;
-    color: #94a3b8;
-    padding: 2px 4px 6px;
+    display: none;
 }
 section[data-testid="stSidebar"] [data-testid="stSidebarNavItems"] {
-    padding-top: 4px !important;
+    position: relative !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: stretch !important;
+    gap: 0 !important;
+    padding: 4px !important;
+    margin: 0 !important;
+    background: #e4eaf3 !important;
+    border-radius: 11px !important;
+    border: 1px solid #d5deeb !important;
+    contain: layout style;
 }
-/* Link cơ bản */
-section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"] {
+section[data-testid="stSidebar"] [data-testid="stSidebarNavItems"]::after {
+    content: "";
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    width: calc((100% - 8px) / 2);
+    height: calc(100% - 8px);
+    border-radius: 8px;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1), 0 0 0 1px rgba(15, 23, 42, 0.04);
+    transform: translate3d(0, 0, 0);
+    transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    will-change: transform;
+    pointer-events: none;
+    z-index: 0;
+}
+/* Tab phải (main) active → thumb sang phải */
+section[data-testid="stSidebar"] [data-testid="stSidebarNavItems"]:has(
+    > [data-testid="stSidebarNavLink"]:last-of-type[aria-current="page"]
+)::after {
+    transform: translate3d(100%, 0, 0);
+}
+section[data-testid="stSidebar"] [data-testid="stSidebarNavSeparator"] {
+    display: none !important;
+    width: 0 !important;
+    min-width: 0 !important;
+    flex: 0 0 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+}
+section[data-testid="stSidebar"] [data-testid="stSidebarNavItems"] > [data-testid="stSidebarNavLink"] {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    max-width: 50% !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
     border-radius: 8px !important;
-    padding: 7px 10px !important;
-    margin: 1px 0 !important;
-    border-left: 3px solid transparent !important;
-    transition: background 0.12s ease !important;
+    padding: 8px 4px !important;
+    margin: 0 !important;
+    min-height: 44px !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    position: relative !important;
+    z-index: 1 !important;
+    overflow: visible !important;
 }
-section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"]:hover {
-    background: #f0f4fb !important;
+section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"] [data-testid="stMarkdownContainer"],
+section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"] [data-testid="stMarkdownContainer"] p {
+    width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    min-height: 0 !important;
+    text-align: center !important;
+    overflow: visible !important;
 }
-section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"] span p {
-    color: #475569 !important;
+section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"]:hover,
+section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"][aria-current="page"] {
+    background: transparent !important;
+    box-shadow: none !important;
+}
+section[data-testid="stSidebar"] [data-testid="stSidebarNavItems"] > [data-testid="stSidebarNavLink"] p {
+    font-size: 0 !important;
+    line-height: 0 !important;
+    margin: 0 !important;
+}
+section[data-testid="stSidebar"] [data-testid="stSidebarNavItems"] > [data-testid="stSidebarNavLink"] p::after {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 28px;
+    font-size: 12px;
+    line-height: 1.25;
+    font-weight: 600;
+    color: #64748b;
+    letter-spacing: -0.01em;
+    white-space: pre;
+    text-align: center;
+    transition: color 0.15s ease;
+}
+/* Trái = Lịch sử, phải = Bản đồ (thứ tự alphabet Streamlit) */
+section[data-testid="stSidebar"] [data-testid="stSidebarNavItems"] > [data-testid="stSidebarNavLink"]:first-of-type p::after {
+    content: "Lịch sử\A ngư trường";
+}
+section[data-testid="stSidebar"] [data-testid="stSidebarNavItems"] > [data-testid="stSidebarNavLink"]:last-of-type p::after {
+    content: "Bản đồ\A giám sát";
+}
+section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"]:hover p::after {
+    color: #334155;
+}
+section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"][aria-current="page"] p::after {
+    font-weight: 700;
+    color: #0f172a;
+}
+@media (prefers-reduced-motion: reduce) {
+    section[data-testid="stSidebar"] [data-testid="stSidebarNavItems"]::after,
+    section[data-testid="stSidebar"] [data-testid="stSidebarNavItems"] > [data-testid="stSidebarNavLink"] p::after {
+        transition: none;
+    }
+}
+
+/* ── Historical page (Lịch sử ngư trường) ───────────────────────────────── */
+section[data-testid="stMain"]:has(div[class*="st-key-hist_page"])
+[data-testid="stMainBlockContainer"] {
+    padding: 20px 24px 32px !important;
+    max-width: 1100px !important;
+}
+
+.og-hist-header {
+    margin-bottom: 16px;
+}
+.og-hist-header h1 {
+    margin: 0 0 4px;
+    font-size: 1.55rem;
+    font-weight: 800;
+    color: #0f172a;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+}
+.og-hist-subtitle {
+    margin: 0;
+    font-size: 13px;
+    color: #64748b;
+    line-height: 1.4;
+}
+
+.og-hist-filter-note {
+    font-size: 11px;
+    color: #64748b;
+    line-height: 1.35;
+    padding: 8px 10px;
+    margin-top: 4px;
+    border-radius: 8px;
+    background: #ffffff;
+    border: 1px solid #e6edf7;
+}
+.og-hist-filter-note b {
+    color: #334155;
+    font-weight: 600;
+}
+
+.og-hist-meta {
+    font-size: 11px;
+    color: #64748b;
+    margin: 4px 0 18px;
+    line-height: 1.4;
+}
+
+.og-hist-section-title {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: #475569;
+    margin: 0 0 10px;
+}
+.og-hist-section-title-secondary {
+    margin-top: 20px;
+}
+
+div[class*="st-key-hist_metrics"] [data-testid="stMetric"] {
+    background: #ffffff !important;
+    border: 1px solid #e6edf7 !important;
+    border-radius: 10px !important;
+    padding: 10px 12px !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+}
+div[class*="st-key-hist_metrics"] [data-testid="stMetric"] label,
+div[class*="st-key-hist_metrics"] [data-testid="stMetric"] label * {
+    font-size: 11px !important;
+    color: #64748b !important;
+    font-weight: 600 !important;
+}
+div[class*="st-key-hist_metrics"] [data-testid="stMetricValue"] {
+    font-size: 1.45rem !important;
+    color: #0f172a !important;
+    font-weight: 700 !important;
+    line-height: 1.1 !important;
+}
+
+div[class*="st-key-hist_table"] [data-testid="stDataFrame"],
+div[class*="st-key-hist_table"] .stDataFrame {
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 10px !important;
+    background: #ffffff !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+    overflow: hidden !important;
+}
+div[class*="st-key-hist_table"] [data-testid="stDataFrame"] table {
     font-size: 13px !important;
 }
-/* Trang đang mở */
-section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"][aria-current="page"] {
-    background: #eaf1fd !important;
-    border-left-color: #2563eb !important;
-}
-section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"][aria-current="page"] span p {
-    color: #1d4ed8 !important;
+div[class*="st-key-hist_table"] [data-testid="stDataFrame"] thead th {
+    background: #f8fafc !important;
+    color: #475569 !important;
     font-weight: 700 !important;
+    font-size: 11px !important;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
 }
-/* Đổi nhãn từ tên file → tiếng Việt (chỉ chữ, không icon).
-   Ẩn text gốc (font-size:0) rồi chèn nhãn mới qua ::after — bám theo attribute
-   `label` ổn định trên span của mỗi link. */
-section[data-testid="stSidebar"] [data-testid="stSidebarNav"] span[label="main"] p,
-section[data-testid="stSidebar"] [data-testid="stSidebarNav"] span[label="Lich su Ngu truong"] p {
-    font-size: 0 !important;
+div[class*="st-key-hist_table"] [data-testid="stDataFrame"] tbody tr:hover {
+    background-color: #f8fafc !important;
 }
-section[data-testid="stSidebar"] [data-testid="stSidebarNav"] span[label="main"] p::after {
-    content: "Bản đồ giám sát";
+
+div[class*="st-key-hist_chart"] {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 12px 14px 8px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.og-hist-empty {
+    padding: 14px 16px;
+    border-radius: 10px;
     font-size: 13px;
-}
-section[data-testid="stSidebar"] [data-testid="stSidebarNav"] span[label="Lich su Ngu truong"] p::after {
-    content: "Lịch sử ngư trường";
-    font-size: 13px;
-}
-/* Separator dịu hơn */
-section[data-testid="stSidebar"] [data-testid="stSidebarNavSeparator"] {
-    border-color: #e6edf7 !important;
-    margin: 8px 0 4px !important;
+    color: #475569;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    margin-bottom: 8px;
 }
 

@@ -1,0 +1,29 @@
+{
+  "name": "get_docs_section_tool",
+  "description": "Get a specific section from the LLM-optimized documentation reference.\n\nReturns only the requested section content for minimal token usage.\nUse this before answering any user question about the plugin.\n\nAvailable sections: usage, review-delta, review-pr, commands, legal,\nwatch, embeddings, languages, troubleshooting.",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "section_name": {
+        "type": "string",
+        "description": "The section to retrieve (e.g. \"review-delta\", \"usage\")."
+      },
+      "repo_root": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Repository root path. Auto-detected if omitted."
+      }
+    },
+    "required": [
+      "section_name"
+    ],
+    "type": "object"
+  }
+}

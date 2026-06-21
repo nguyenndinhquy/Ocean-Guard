@@ -1,0 +1,62 @@
+{
+  "name": "get_review_context_tool",
+  "description": "Generate a focused, token-efficient review context for code changes.\n\nCombines impact analysis with source snippets and review guidance.\nUse this for comprehensive code reviews.",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "changed_files": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Files to review. Auto-detected from git diff if omitted."
+      },
+      "max_depth": {
+        "default": 2,
+        "type": "integer",
+        "description": "Impact radius depth. Default: 2."
+      },
+      "include_source": {
+        "default": true,
+        "type": "boolean",
+        "description": "Include source code snippets. Default: True."
+      },
+      "max_lines_per_file": {
+        "default": 200,
+        "type": "integer",
+        "description": "Max source lines per file. Default: 200."
+      },
+      "repo_root": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Repository root path. Auto-detected if omitted."
+      },
+      "base": {
+        "default": "HEAD~1",
+        "type": "string",
+        "description": "Git ref for change detection. Default: HEAD~1."
+      },
+      "detail_level": {
+        "default": "standard",
+        "type": "string",
+        "description": "\"standard\" for full output, \"minimal\" for\ntoken-efficient summary. Default: standard."
+      }
+    },
+    "type": "object"
+  }
+}

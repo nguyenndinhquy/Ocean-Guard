@@ -163,12 +163,14 @@ def run_resources(
     duration: float = DEFAULT_DURATION_SECS,
     interval: float = DEFAULT_INTERVAL_SECS,
     verbose: bool = True,
+    run_dir: Path | None = None,
 ) -> list[dict]:
     """
     Giám sát processor và simulator song song.
     Trả danh sách summary dict (1 phần tử mỗi tiến trình).
     """
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    out_dir = run_dir or RESULTS_DIR
+    out_dir.mkdir(parents=True, exist_ok=True)
 
     proc_py = _find_processor()
     proc_sim = _find_simulator()
@@ -207,7 +209,7 @@ def run_resources(
         th.join()
 
     # Lưu timeseries CSV
-    ts_path = RESULTS_DIR / "resources_timeseries.csv"
+    ts_path = out_dir / "resources_timeseries.csv"
     if timeseries:
         with open(ts_path, "w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=timeseries[0].keys())
@@ -215,7 +217,7 @@ def run_resources(
             w.writerows(timeseries)
 
     # Lưu summary CSV
-    summary_path = RESULTS_DIR / "resources.csv"
+    summary_path = out_dir / "resources.csv"
     if results:
         cols = ["label", "pid", "n_samples", "cpu_avg_pct", "cpu_peak_pct",
                 "mem_avg_mb", "mem_peak_mb"]

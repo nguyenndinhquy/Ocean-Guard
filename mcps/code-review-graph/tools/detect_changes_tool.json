@@ -1,0 +1,57 @@
+{
+  "name": "detect_changes_tool",
+  "description": "Detect changes and produce risk-scored, priority-ordered review guidance.\n\nPrimary tool for code review. Maps git diffs to affected functions,\nflows, communities, and test coverage gaps. Returns risk scores and\nprioritized review items. Replaces get_review_context for change-aware reviews.\n\nOffloaded to a thread via ``asyncio.to_thread`` — runs `git diff`\nsubprocesses and BFS traversals that can take several seconds on\nlarge repos. See: #46, #136.",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "base": {
+        "default": "HEAD~1",
+        "type": "string",
+        "description": "Git ref to diff against. Default: HEAD~1."
+      },
+      "changed_files": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "List of changed file paths (relative to repo root). Auto-detected if omitted."
+      },
+      "include_source": {
+        "default": false,
+        "type": "boolean",
+        "description": "Include source code snippets for changed functions. Default: False."
+      },
+      "max_depth": {
+        "default": 2,
+        "type": "integer",
+        "description": "Impact radius depth for BFS traversal. Default: 2."
+      },
+      "repo_root": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Repository root path. Auto-detected if omitted."
+      },
+      "detail_level": {
+        "default": "standard",
+        "type": "string",
+        "description": "\"standard\" for full output, \"minimal\" for\ntoken-efficient summary. Default: standard."
+      }
+    },
+    "type": "object"
+  }
+}

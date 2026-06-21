@@ -184,27 +184,6 @@ def risk_badge_class(risk_level) -> str:
 
 # ── Render helpers ────────────────────────────────────────────────────────────
 
-def render_alert_rows(
-    rows: list[dict],
-    empty_message: str,
-    detail_key: str,
-    item_class: str = "og-violation-item",
-) -> None:
-    if not rows:
-        st.caption(empty_message)
-        return
-    for row in rows:
-        timestamp = fmt_alert_time(row.get("timestamp"))
-        st.markdown(
-            f"<div class='{_html.escape(item_class)}'>"
-            f"<span><b>{_html.escape(fmt_alert_mmsi(row.get('mmsi')))}</b></span>"
-            f"<span>{_html.escape(str(row.get(detail_key, 'N/A')))}</span>"
-            f"<span style='font-size:10px;'>{_html.escape(timestamp)}</span>"
-            f"</div>",
-            unsafe_allow_html=True,
-        )
-
-
 def render_info_rows(rows: list[tuple[str, str]]) -> None:
     rendered = []
     for label, value in rows:

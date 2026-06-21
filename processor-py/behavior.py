@@ -6,9 +6,10 @@ claim legal certainty that a vessel is fishing.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
-from math import asin, cos, radians, sin, sqrt
+from datetime import timedelta
 from typing import Any
+
+from geo_utils import as_float, haversine_nm, parse_ts
 
 
 WINDOW_MINUTES = 15
@@ -22,50 +23,9 @@ ACTIVITY_LABEL_VI = {
 }
 
 
-def _as_float(value: Any) -> float | None:
-    if value is None:
-        return None
-    try:
-        return float(value)
-    except (TypeError, ValueError):
-        return None
-
-
-def _as_datetime(value: Any) -> datetime | None:
-    if isinstance(value, datetime):
-        return value.replace(tzinfo=None)
-    if not isinstance(value, str):
-        return None
-    for fmt in ("%Y-%m-%dT%H:%M:%SZ", "%Y-%m-%dT%H:%M:%S"):
-        try:
-            return datetime.strptime(value, fmt)
-        except ValueError:
-            continue
-    return None
-
-
-def _haversine_nm(a: dict, b: dict) -> float:
-    lat1 = _as_float(a.get("lat"))
-    lon1 = _as_float(a.get("lon"))
-    lat2 = _as_float(b.get("lat"))
-    lon2 = _as_float(b.get("lon"))
-    if None in (lat1, lon1, lat2, lon2):
-        return 0.0
-
-    r_km = 6371.0
-    d_lat = radians(lat2 - lat1)
-    d_lon = radians(lon2 - lon1)
-    s = (
-        sin(d_lat / 2) ** 2
-        + cos(radians(lat1)) * cos(radians(lat2)) * sin(d_lon / 2) ** 2
-    )
-    km = 2 * r_km * asin(sqrt(s))
-    return km / 1.852
-
-
 def _course_delta(a: Any, b: Any) -> float | None:
-    ca = _as_float(a)
-    cb = _as_float(b)
+    ca = as_float(a)
+    cb = as_float(b)
     if ca is None or cb is None:
         return None
     delta = abs((cb - ca + 180.0) % 360.0 - 180.0)
@@ -75,9 +35,9 @@ def _course_delta(a: Any, b: Any) -> float | None:
 def _window(history: list[dict], minutes: int) -> list[dict]:
     timed: list[dict] = []
     for row in history:
-        ts = _as_datetime(row.get("timestamp"))
-        lat = _as_float(row.get("lat"))
-        lon = _as_float(row.get("lon"))
+        ts = parse_ts(row.get("timestamp"))
+        lat = as_float(row.get("lat"))
+        lon = as_float(row.get("lon"))
         if ts is None or lat is None or lon is None:
             continue
         if not (-90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0):
@@ -117,7 +77,7 @@ def analyze_fishing_behavior(
             "activity_reason": "Không đủ dữ liệu trong cửa sổ 15 phút",
         }
 
-    speeds = [_as_float(r.get("speed")) for r in rows]
+    speeds = [as_float(r.get("speed")) for r in rows]
     speeds = [s for s in speeds if s is not None]
     avg_speed = sum(speeds) / len(speeds) if speeds else 0.0
     speed_std = (
@@ -126,9 +86,9 @@ def analyze_fishing_behavior(
         else 0.0
     )
 
-    segments = [_haversine_nm(a, b) for a, b in zip(rows, rows[1:])]
+    segments = [haversine_nm(a, b) for a, b in zip(rows, rows[1:])]
     path_nm = sum(segments)
-    straight_nm = _haversine_nm(rows[0], rows[-1])
+    straight_nm = haversine_nm(rows[0], rows[-1])
     sinuosity = path_nm / max(straight_nm, 0.05)
 
     turns = [

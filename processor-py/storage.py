@@ -2,7 +2,7 @@
 # storage.py — Tầng Load của pipeline ELT
 # =============================================================================
 
-from datetime import datetime
+from datetime import datetime, timezone
 
 import duckdb
 import polars as pl
@@ -57,7 +57,9 @@ class DuckDBWriter:
                     risk_label_vi        VARCHAR,
                     risk_reason          VARCHAR,
                     is_seeded       BOOLEAN    DEFAULT FALSE,
-                    ingest_time     TIMESTAMP  DEFAULT CURRENT_TIMESTAMP
+                    ingest_time     TIMESTAMP  DEFAULT CURRENT_TIMESTAMP,
+                    sent_at_utc     TIMESTAMP,
+                    ingest_time_utc TIMESTAMP
                 )
             """)
 
@@ -147,6 +149,8 @@ class DuckDBWriter:
                 ("risk_label_vi",              "VARCHAR"),
                 ("risk_reason",                "VARCHAR"),
                 ("is_seeded",                  "BOOLEAN"),
+                ("sent_at_utc",                "TIMESTAMP"),
+                ("ingest_time_utc",            "TIMESTAMP"),
             ]
             for col, col_type in new_cols:
                 if col not in existing:
@@ -177,7 +181,22 @@ class DuckDBWriter:
             "location_method", "position_quality", "position_quality_label_vi",
             "location_warning", "zone_status", "zone_status_label_vi",
             "risk_level", "risk_label_vi", "risk_reason",
+            "sent_at_utc", "ingest_time_utc",
         }
+        utc_now = datetime.now(timezone.utc).replace(tzinfo=None)
+        df = df.with_columns(pl.lit(utc_now).alias("ingest_time_utc"))
+        if "sent_at_utc" in df.columns:
+            df = df.with_columns(
+                pl.col("sent_at_utc")
+                .cast(pl.Utf8, strict=False)
+                .str.to_datetime(format="%Y-%m-%dT%H:%M:%SZ", strict=False)
+                .fill_null(
+                    pl.col("sent_at_utc").cast(pl.Utf8, strict=False).str.to_datetime(
+                        format="%Y-%m-%dT%H:%M:%S", strict=False
+                    )
+                )
+                .alias("sent_at_utc")
+            )
         cols_to_insert = [c for c in df.columns if c in table_cols]
         df_insert = df.select(cols_to_insert)
 
