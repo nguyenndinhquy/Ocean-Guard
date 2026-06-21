@@ -1,3 +1,6 @@
+> **Scope:** Cross-agent workflow protocol — read by all LLMs (Claude, Grok, Codex).
+> Project tech spec (commands, coding rules, docs index): `.claude/CLAUDE.md` (Claude Code only).
+
 # Agent Roles
 
 | Agent           | Role                                                       | When to use                                                       |
@@ -19,15 +22,15 @@ Load theo thứ tự này trước khi viết bất kỳ dòng code nào:
 2. `context/RULES.md` — coding rules, scope constraints, business logic
 3. Load thêm theo loại task:
 
-| Task type                | Also read                                                           |
-| ------------------------ | ------------------------------------------------------------------- |
-| Rust simulator           | `docs/implementation/sim-rust-state.md`, `context/SPEC.md`         |
-| Python processor         | `docs/implementation/processor-py-state.md`, `context/SPEC.md`     |
-| Dashboard                | `docs/implementation/dashboard-state.md`, `context/SPEC.md`        |
-| Data / seeds / geo       | `context/SPEC.md`, `processor-py/config.py`                        |
-| Architecture / decisions | `docs/adr/`, `context/RULES.md`                                    |
-| Thesis / defense         | `context/THESIS.md`, `docs/thesis/`                                |
-| Review Grok/Codex diff   | `docs/ai-handoff.md` (latest entry) + `git diff HEAD`              |
+| Task type                | Also read                                                                                                         |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| Rust simulator           | `docs/implementation/sim-rust-state.md` (sim decisions + state), `context/SPEC.md` (protocol + schema)           |
+| Python processor         | `docs/implementation/processor-py-state.md` (ingest/transform state), `context/SPEC.md` (protocol + schema)     |
+| Dashboard                | `docs/implementation/dashboard-state.md` (UI component state + layer config), `context/SPEC.md` (query schema)  |
+| Data / seeds / geo       | `context/SPEC.md` (DuckDB schema + field definitions), `processor-py/config.py` (runtime constants)             |
+| Architecture / decisions | `docs/adr/` (decision records), `context/RULES.md` (scope constraints)                                          |
+| Thesis / defense         | `context/THESIS.md` (defense requirements), `docs/thesis/` (source material)                                    |
+| Review Grok/Codex diff   | `docs/ai-handoff.md` (latest handoff entry) + `git diff HEAD`                                                   |
 
 ---
 
