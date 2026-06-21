@@ -5,7 +5,42 @@
 | Agent | Primary role |
 |-------|-------------|
 | **Claude Code** | Plan Mode + core implementation + deep review before merge |
-| **Codex** | Parallel small tasks with isolated file scope (docs, tests, UI, scripts) |
+| **Grok Build**  | Parallel execution via subagents + worktree isolation (safe files only) |
+| **Codex** | Single-file implementation + mandatory verify loop (safe files only) |
+
+---
+
+## Grok Build Protocol
+
+> Follow this when running as Grok Build.
+
+### 1 — Find your task plan
+Plans are saved by Claude Code in `docs/plans/`. Load the assigned plan file:
+```
+/plan @docs/plans/YYYY-MM-DD-<task-slug>.md
+```
+Do not start implementing until you have confirmed the plan and the owner has approved.
+
+### 2 — Safe files only
+Grok Build is restricted to the same safe files as Codex (see list below).
+**Never touch core files** — if your task requires them, stop and flag to Claude Code.
+
+### 3 — Recommended execution flags
+```bash
+# Sandbox to prevent writes outside project directory
+grok --sandbox workspace
+
+# For parallel exploration
+# Use spawn_subagent with capability_mode="read-write" + isolation="worktree"
+# Assign one subagent per independent file/module
+```
+
+### 4 — Verification before handoff
+Run the exact `verify` command from the plan file before marking done.
+Show diff output and verification result to the owner.
+
+### 5 — Handoff
+Append entry to `docs/ai-handoff.md`. Mark task `[x]` in `context/TASK_BOARD.md`.
 
 ---
 
@@ -19,7 +54,7 @@
 - Check the **Allowed files** and **Do NOT touch** columns — these are your hard boundaries.
 
 ### 2 — Core file protection rule
-The following files are **Claude-only**. Do not edit them without flagging first:
+The following files are **Claude-only** (applies to Codex AND Grok Build). Do not edit them without flagging first:
 
 ```
 processor-py/transformer.py    processor-py/ingestor.py
@@ -28,7 +63,20 @@ sim-rust/src/main.rs           sim-rust/src/scenario.rs
 dashboard/main.py              dashboard/queries.py
 ```
 
-If your task turns out to require one of these files → **stop**, add a note to
+Safe files (Codex and Grok Build may edit freely):
+```
+docs/                          context/TASK_BOARD.md
+README.md  DEMO_RUNBOOK.md     docs/ai-handoff.md
+scripts/  (non-pipeline)       processor-py/test_*.py
+dashboard/formatters.py        dashboard/styles.css
+dashboard/sidebar.py           dashboard/state.py
+dashboard/vessel_panel.py      dashboard/data_loaders.py
+dashboard/layers.py            dashboard/config.py
+dashboard/geo_layers.py        dashboard/pages/
+benchmarks/                    docs/plans/
+```
+
+If your task requires a core file → **stop**, add a note to
 `docs/ai-handoff.md` requesting Claude review, and mark the thread `[!]` in TASK_BOARD.md.
 
 ### 3 — Implement (stay in scope)

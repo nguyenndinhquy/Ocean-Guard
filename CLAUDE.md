@@ -1,11 +1,12 @@
 # Agent Roles
 
-| Agent | Role | When to use |
-|-------|------|-------------|
+| Agent           | Role                                                       | When to use                                                       |
+| --------------- | ---------------------------------------------------------- | ----------------------------------------------------------------- |
 | **Claude Code** | Plan Mode + core implementation + deep review before merge | Hard features, multi-file refactors, business logic, architecture |
-| **Codex** | Parallel small tasks with isolated file scope | Docs, tests, UI tweaks, seed scripts, verification SQL |
+| **Grok Build**  | Parallel execution via subagents + worktree isolation      | Safe-file tasks from approved plan.md, UI iteration, scaffolding  |
+| **Codex**       | Single-file implementation + mandatory verify loop         | Bounded safe-file tasks, test generation, script fixes            |
 
-> **Scope rule:** Codex stays in its assigned files. Claude reviews before anything merges into core files.
+> **Scope rule:** Grok and Codex stay in safe files only. Claude reviews all diffs before merge into core files.
 > See `context/TASK_BOARD.md` for active thread assignments and `docs/ai-handoff.md` for thread summaries.
 
 ---
@@ -20,28 +21,34 @@
 
 **Context router — load only what the task needs:**
 
-| Task type | Also read |
-|-----------|-----------|
-| Rust simulator | `docs/implementation/sim-rust-state.md`, `context/SPEC.md` (wire protocol section) |
-| Python processor | `docs/implementation/processor-py-state.md`, `context/SPEC.md` (compliance + schema) |
-| Dashboard | `docs/implementation/dashboard-state.md`, `context/SPEC.md` (schema section) |
-| Data / seeds / geo | `context/SPEC.md`, `processor-py/config.py` |
-| Architecture / decisions | `docs/adr/`, `context/RULES.md` (decisions table) |
-| Thesis / defense | `context/THESIS.md`, `docs/thesis/` |
-| Review Codex diff | `docs/ai-handoff.md` (latest entry) + run `git diff HEAD` |
+| Task type                | Also read                                                                            |
+| ------------------------ | ------------------------------------------------------------------------------------ |
+| Rust simulator           | `docs/implementation/sim-rust-state.md`, `context/SPEC.md` (wire protocol section)   |
+| Python processor         | `docs/implementation/processor-py-state.md`, `context/SPEC.md` (compliance + schema) |
+| Dashboard                | `docs/implementation/dashboard-state.md`, `context/SPEC.md` (schema section)         |
+| Data / seeds / geo       | `context/SPEC.md`, `processor-py/config.py`                                          |
+| Architecture / decisions | `docs/adr/`, `context/RULES.md` (decisions table)                                    |
+| Thesis / defense         | `context/THESIS.md`, `docs/thesis/`                                                  |
+| Review Codex diff        | `docs/ai-handoff.md` (latest entry) + run `git diff HEAD`                            |
 
 **Before implementing or refactoring:**
+
 1. Run `git status` to check working tree state
 2. If **clean** → proceed with implementation
 3. If **dirty** (uncommitted changes exist) → stop and ask owner what to do with them. Only create a checkpoint commit if owner explicitly says to. Do not blindly stage unknown changes.
 4. `git push` only when owner explicitly requests it
 
 **Before writing any code — enter Plan Mode:**
+
 1. Mô tả sơ bộ từng phần sẽ thay đổi: file nào, logic nào, tại sao
 2. Nếu có điểm chưa rõ (behavior, edge case, scope) → hỏi owner trước, không tự giả định
 3. Chờ owner trả lời và xác nhận plan trước khi exit Plan Mode và viết code
+4. **Nếu task sẽ được giao cho Grok Build hoặc Codex:** lưu plan ra file trước khi exit:
+   `docs/plans/YYYY-MM-DD-<task-slug>.md` theo template tại `docs/plans/_template.md`.
+   Grok Build đọc file này qua `/plan @docs/plans/<file>.md` — không đọc được conversation.
 
 **After finishing work in a session — mandatory:**
+
 1. Mark task `[x]` (done) or `[v]` (verified) in `context/STATE.md`
 2. Update "Last updated" date in `context/STATE.md`
 3. Update `docs/implementation/<component>-state.md` if behavior changed
@@ -70,6 +77,9 @@ scanning cannot.
 - **Architecture questions**: `get_architecture_overview` + `list_communities`
 
 Fall back to Grep/Glob/Read **only** when the graph doesn't cover what you need.
+
+First inspect only. Do not modify files.
+Explain the root cause and propose a minimal patch.
 
 ### Key Tools
 
