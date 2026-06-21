@@ -44,16 +44,6 @@ def _max_ingest_utc(db_path: Path) -> datetime | None:
         conn.close()
 
 
-def _wait_new_row(db_path: Path, after: datetime | None, timeout: float) -> float | None:
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        current = _max_ingest_utc(db_path)
-        if current is not None and (after is None or current > after):
-            return None  # caller measures elapsed externally
-        time.sleep(0.5)
-    return None
-
-
 def run_reconnect(
     *,
     n_trials: int = DEFAULT_TRIALS,

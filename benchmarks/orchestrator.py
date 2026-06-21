@@ -121,14 +121,6 @@ def wait_for_port(host: str, port: int, timeout: float = 60.0) -> bool:
     return False
 
 
-def port_is_listening(host: str, port: int) -> bool:
-    try:
-        with socket.create_connection((host, port), timeout=1.0):
-            return True
-    except OSError:
-        return False
-
-
 def clean_db(db_path: Path = DEFAULT_DB_PATH) -> None:
     for suffix in ("", ".wal", ".tmp"):
         p = Path(str(db_path) + suffix) if suffix else db_path
