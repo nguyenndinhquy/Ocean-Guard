@@ -268,6 +268,10 @@ workspace/llms/
 # Workspace runtime (đã xóa, giữ ignore phòng trường hợp tái tạo)
 workspace/
 
+# Script output artifacts (real_ais_evidence, survey dumps)
+out_*.json
+out_*.txt
+
 # Docs build artifacts only — source docs + context/ đều được track
 # context/, docs/, CLAUDE.md, AGENTS.md, DEMO_RUNBOOK.md → tracked in git (repo is private)
 docs/_build/
