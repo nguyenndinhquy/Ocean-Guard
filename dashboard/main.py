@@ -282,7 +282,7 @@ violation_history = [
 ]
 
 # ── Sidebar (overview + alerts là fragment tự refresh bên trong) ─────────────
-render_sidebar(fleet_summary, _db_status_cached, _live_bundle["ok"])
+render_sidebar(fleet_summary)
 
 # ── Violation history modal ───────────────────────────────────────────────────
 _modal_mmsi = st.session_state.get("modal_open_mmsi")

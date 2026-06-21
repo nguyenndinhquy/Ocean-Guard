@@ -1,0 +1,56 @@
+{
+  "name": "find_large_functions_tool",
+  "description": "Find functions, classes, or files exceeding a line-count threshold.\n\nUseful for decomposition audits, code quality checks, and enforcing\nsize limits during code review. Results are ordered by line count.",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "min_lines": {
+        "default": 50,
+        "type": "integer",
+        "description": "Minimum line count to flag. Default: 50."
+      },
+      "kind": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Optional filter: Function, Class, File, or Test."
+      },
+      "file_path_pattern": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Filter by file path substring (e.g. \"components/\")."
+      },
+      "limit": {
+        "default": 50,
+        "type": "integer",
+        "description": "Maximum results. Default: 50."
+      },
+      "repo_root": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Repository root path. Auto-detected if omitted."
+      }
+    },
+    "type": "object"
+  }
+}

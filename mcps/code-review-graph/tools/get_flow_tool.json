@@ -1,0 +1,51 @@
+{
+  "name": "get_flow_tool",
+  "description": "Get detailed information about a single execution flow.\n\nReturns the full call path with each step's function name, file, and\nline numbers. Optionally includes source code snippets for each step.\n\nProvide either flow_id (from list_flows_tool) or flow_name to search by name.",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "flow_id": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Database ID of the flow."
+      },
+      "flow_name": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Name to search for (partial match). Ignored if flow_id given."
+      },
+      "include_source": {
+        "default": false,
+        "type": "boolean",
+        "description": "Include source code snippets for each step. Default: False."
+      },
+      "repo_root": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Repository root path. Auto-detected if omitted."
+      }
+    },
+    "type": "object"
+  }
+}

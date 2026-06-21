@@ -1,4 +1,6 @@
 """
+DEPRECATED — use benchmarks/run_all.py (benchmark v2).
+
 benchmarks/run_all_benchmarks.py — Chạy tất cả 5 benchmark, in bảng tổng hợp.
 
 Thứ tự chạy:

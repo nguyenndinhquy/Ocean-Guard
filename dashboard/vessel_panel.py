@@ -8,8 +8,11 @@ import pandas as pd
 import streamlit as st
 
 import config
-import queries
-from data_loaders import load_vessel_trip, load_vessel_violation_events
+from data_loaders import (
+    load_vessel_trail,
+    load_vessel_trip,
+    load_vessel_violation_events,
+)
 from formatters import (
     fmt_count,
     fmt_panel_float,
@@ -223,7 +226,7 @@ def render_selected_vessel_overlay(sel_vessel_data: dict | None) -> None:
         return
 
     mmsi        = int(sel_vessel_data["mmsi"])
-    trip        = queries.load_vessel_trip(mmsi)
+    trip        = load_vessel_trip(mmsi)
     vessel_reg  = sel_vessel_data.get("vessel_reg") or mmsi_to_vessel_reg(mmsi)
     ais_name    = sel_vessel_data.get("static_vessel_name")
     display_name = vessel_display_name(mmsi, ais_name)
@@ -326,7 +329,7 @@ def render_selected_vessel_overlay(sel_vessel_data: dict | None) -> None:
                     st.session_state["layer_track_fragment"] = False
                     st.session_state["track_data_fragment"]  = None
                 else:
-                    _df = queries.load_vessel_trail(mmsi, limit=300)
+                    _df = load_vessel_trail(mmsi, limit=300)
                     st.session_state["track_data_fragment"]  = _df
                     st.session_state["layer_track_fragment"] = True
                 st.rerun(scope="fragment")

@@ -6,6 +6,7 @@
 // write_line           : ghi JSON Line lên TcpStream
 // =============================================================================
 
+use crate::bench_metrics::{record_reconnect, record_sent};
 use crate::config::{RECONNECT_BASE_SECS, RECONNECT_CAP_SECS};
 use crate::vessel::VesselState;
 use crate::water_mask::WaterMask;
@@ -19,6 +20,7 @@ use tokio::time::sleep;
 
 fn record_successful_write(mmsi: u32, msgs_sent: &mut u64, reconnect_count: u32) {
     *msgs_sent += 1;
+    record_sent();
     if (*msgs_sent).is_multiple_of(60) {
         info!(
             "MMSI={} metrics: sent={} msgs total, reconnects={}",
@@ -77,6 +79,7 @@ pub async fn simulate_vessel(
                 backoff_secs = RECONNECT_BASE_SECS;
                 if msgs_sent > 0 {
                     reconnect_count += 1;
+                    record_reconnect();
                 }
                 info!("MMSI={} connected to {}", mmsi, server_addr);
                 s
@@ -198,6 +201,7 @@ pub async fn simulate_violator_vessel(
                 backoff_secs = RECONNECT_BASE_SECS;
                 if msgs_sent > 0 {
                     reconnect_count += 1;
+                    record_reconnect();
                 }
                 info!(
                     "Violator MMSI={} connected to {}",
@@ -327,6 +331,7 @@ pub async fn simulate_outside_eez_vessel(
                 backoff_secs = RECONNECT_BASE_SECS;
                 if msgs_sent > 0 {
                     reconnect_count += 1;
+                    record_reconnect();
                 }
                 info!(
                     "V2-OutsideEEZ MMSI={} connected to {}",
@@ -441,6 +446,7 @@ pub async fn simulate_ais_gap_vessel(
                 backoff_secs = RECONNECT_BASE_SECS;
                 if msgs_sent > 0 {
                     reconnect_count += 1;
+                    record_reconnect();
                 }
                 info!(
                     "V3-AisGap MMSI={} connected to {}",

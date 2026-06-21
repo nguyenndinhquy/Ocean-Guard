@@ -16,6 +16,7 @@
 //    5% Patrol    — Class A, transit 15–20 knots, nav=0 (giám sát)
 // =============================================================================
 
+mod bench_metrics;
 mod config;
 mod messages;
 mod scenario;
@@ -225,6 +226,8 @@ async fn main() {
         initial_spread_deg,
         tick_interval_scale
     );
+
+    let _bench_metrics = bench_metrics::spawn_metrics_writer();
 
     // Spawn 1 Tokio task cho mỗi tàu — dùng MMSI thật từ CSV nếu có, fallback sequential
     let mut handles = Vec::new();

@@ -3,13 +3,14 @@
 > Purpose: Record the current behavior of the Python ingest/transform/storage module.
 > Use when: You are changing or reviewing `processor-py/`.
 
-Status: implemented. Last updated: 2026-06-09
+Status: implemented. Last updated: 2026-06-16
 
 ## File Summary
 
 | File | Summary |
 |---|---|
 | `processor-py/config.py` | Central runtime config: TCP host/port, DuckDB path, seed paths, batch size, H3 resolution, restricted zones, water cells, trip gap. |
+| `processor-py/geo_utils.py` | Shared geospatial helpers: `as_float`, `parse_ts`, `haversine_nm`, `project_position`, `bearing_deg`, `valid_lat_lon`. Used by `behavior.py`, `location.py`, `transformer.py`. |
 | `processor-py/run_ingest.py` | Entry point that wires config, transformer, writer, and TCP ingestor together. |
 | `processor-py/ingestor.py` | TCP server: accepts clients, reads NDJSON, batches records, handles timeout flush, and serializes transform/write. |
 | `processor-py/transformer.py` | Polars transform layer: validates position reports, computes H3, flags violation/outside-zone, assigns trip IDs. |
@@ -34,7 +35,7 @@ Status: implemented. Last updated: 2026-06-09
 2. Cast required fields with non-strict conversion.
 3. Drop invalid rows instead of failing the full batch.
 4. Compute `h3_index` using `config.H3_RESOLUTION`.
-5. Set preliminary zone membership (`is_violation = h3_index IN RESTRICTED_ZONES`).
+5. Set `in_restricted_zone = h3_index IN RESTRICTED_ZONES` (intermediate column, not persisted).
 6. Set `is_outside_zone` by water-mask/restricted-zone membership.
 7. Assign `trip_id` with `config.TRIP_GAP_HOURS`.
 8. Infer activity state and fishing score from recent movement history.
@@ -64,6 +65,7 @@ Current config values:
 | Variable | Default | Accepted values | Description |
 |---|---|---|---|
 | `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` | Verbosity cho console + file log. Case-insensitive. Giá trị không hợp lệ fallback về `INFO`. |
+| `AUTO_SEED` | `1` | `1`/`true`/`yes`/`on` hoặc `0`/`false`/`no`/`off` | Chạy `scripts/seed_history.py` trước khi listen TCP. Default bật (giữ demo); `AUTO_SEED=0` để bỏ qua. |
 
 Log output targets:
 - **Console** — `stdout`, format: `YYYY-MM-DD HH:MM:SS [LEVEL] module — message`

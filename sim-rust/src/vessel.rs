@@ -827,12 +827,18 @@ impl VesselState {
 
     pub fn build_position_report(&self) -> Result<(String, u8), serde_json::Error> {
         let ts = current_timestamp();
+        let sent_at = if crate::bench_metrics::bench_mode_enabled() {
+            Some(ts.clone())
+        } else {
+            None
+        };
         match self.class {
             VesselClass::A => {
                 let msg = PositionReportA {
                     msg_type: 1,
                     mmsi: self.mmsi,
                     timestamp: ts,
+                    sent_at_utc: sent_at,
                     lat: round5(self.lat),
                     lon: round5(self.lon),
                     speed: round1(self.speed),
@@ -847,6 +853,7 @@ impl VesselState {
                     msg_type: 18,
                     mmsi: self.mmsi,
                     timestamp: ts,
+                    sent_at_utc: sent_at,
                     lat: round5(self.lat),
                     lon: round5(self.lon),
                     speed: round1(self.speed),

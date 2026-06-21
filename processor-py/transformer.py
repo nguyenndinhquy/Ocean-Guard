@@ -3,7 +3,6 @@
 # =============================================================================
 
 from datetime import datetime, timezone, timedelta
-from math import asin, atan2, cos, degrees, radians, sin
 from typing import Any
 
 import h3
@@ -11,19 +10,8 @@ import polars as pl
 
 import config
 from behavior import analyze_fishing_behavior
+from geo_utils import as_float, parse_ts, project_position
 from location import estimate_trusted_location
-
-
-def _parse_ts(ts: Any) -> datetime | None:
-    """Parse AIS timestamp ('...Z' từ simulator hoặc '...' từ seed) → datetime."""
-    if not isinstance(ts, str):
-        return None
-    for fmt in ("%Y-%m-%dT%H:%M:%SZ", "%Y-%m-%dT%H:%M:%S"):
-        try:
-            return datetime.strptime(ts, fmt)
-        except ValueError:
-            continue
-    return None
 
 
 class VmsTransformer:
@@ -45,7 +33,7 @@ class VmsTransformer:
         if df is None or df.is_empty():
             return None
         df = self._compute_h3(df)
-        df = self._check_violation(df)
+        df = self._mark_restricted_zone(df)
         df = self._check_outside_zone(df)
         df = self._assign_trip_id(df)
         df = self._apply_analytics(df)
@@ -66,7 +54,7 @@ class VmsTransformer:
             if mt not in (5, 24):
                 continue
             mmsi = r.get("mmsi")
-            ts = _parse_ts(r.get("timestamp"))
+            ts = parse_ts(r.get("timestamp"))
             if mmsi is None or ts is None:
                 continue
 
@@ -110,7 +98,7 @@ class VmsTransformer:
                 continue
             if any(r.get(f) is None for f in required):
                 continue
-            ts = _parse_ts(r.get("timestamp"))
+            ts = parse_ts(r.get("timestamp"))
             if ts is None:
                 continue
             try:
@@ -196,20 +184,20 @@ class VmsTransformer:
 
     # ── Bước 3: Kiểm tra vùng cấm ────────────────────────────────────────────
 
-    def _check_violation(self, df: pl.DataFrame) -> pl.DataFrame:
-        """Thêm cột is_violation = True nếu h3_index nằm trong restricted_zones."""
+    def _mark_restricted_zone(self, df: pl.DataFrame) -> pl.DataFrame:
+        """Thêm cột in_restricted_zone = True nếu h3_index nằm trong restricted_zones."""
         if self._restricted_zones:
             flag = pl.col("h3_index").is_in(list(self._restricted_zones))
         else:
             flag = pl.lit(False)
-        return df.with_columns(flag.alias("is_violation"))
+        return df.with_columns(flag.alias("in_restricted_zone"))
 
     # ── Bước 3b: Kiểm tra ngoài vùng giám sát ───────────────────────────────
 
     def _check_outside_zone(self, df: pl.DataFrame) -> pl.DataFrame:
         """is_outside_zone = không trong water_cells VÀ không trong restricted_zones.
 
-        Restricted cells được ưu tiên thành is_violation; chỉ khi ngoài cả hai
+        Restricted cells được ưu tiên (in_restricted_zone); chỉ khi ngoài cả hai
         mask mới đánh dấu outside_zone (tàu thực sự ngoài vùng giám sát VN).
         """
         if self._water_cells:
@@ -275,7 +263,7 @@ class VmsTransformer:
             # Fishing-aware is_violation:
             #   is_fishing = (nav_status == 7) OR (activity_state == "suspected_fishing")
             #   is_violation = is_fishing AND h3_index IN RESTRICTED_ZONES
-            in_restricted = bool(row.get("is_violation"))
+            in_restricted = bool(row.get("in_restricted_zone"))
             nav_status = row.get("nav_status")
             is_fishing = (nav_status == 7) or (
                 behavior.get("activity_state") == "suspected_fishing"
@@ -382,48 +370,16 @@ class VmsTransformer:
 
     def _predict_h3_cell(self, row: dict[str, Any], minutes: int) -> str | None:
         """Dự phóng ngắn hạn bằng speed/course để kiểm tra hướng vào vùng cấm."""
-        lat = _to_float(row.get("lat"))
-        lon = _to_float(row.get("lon"))
-        speed = _to_float(row.get("speed")) or 0.0
-        course = _to_float(row.get("course"))
+        lat = as_float(row.get("lat"))
+        lon = as_float(row.get("lon"))
+        speed = as_float(row.get("speed")) or 0.0
+        course = as_float(row.get("course"))
         if lat is None or lon is None or course is None or speed <= 0.1:
             return None
-        pred_lat, pred_lon = _project_position(lat, lon, speed, course, minutes * 60)
+        pred_lat, pred_lon = project_position(lat, lon, speed, course, minutes * 60)
         try:
             return h3.latlng_to_cell(pred_lat, pred_lon, config.H3_RESOLUTION)
         except Exception:
             return None
 
 
-def _to_float(value: Any) -> float | None:
-    if value is None:
-        return None
-    try:
-        return float(value)
-    except (TypeError, ValueError):
-        return None
-
-
-def _project_position(
-    lat: float,
-    lon: float,
-    speed_kn: float,
-    course_deg: float,
-    elapsed_seconds: float,
-) -> tuple[float, float]:
-    distance_nm = max(speed_kn, 0.0) * max(elapsed_seconds, 0.0) / 3600.0
-    distance_km = distance_nm * 1.852
-    radius_km = 6371.0
-    bearing = radians(course_deg)
-    lat1 = radians(lat)
-    lon1 = radians(lon)
-    ang_dist = distance_km / radius_km
-    lat2 = asin(
-        sin(lat1) * cos(ang_dist)
-        + cos(lat1) * sin(ang_dist) * cos(bearing)
-    )
-    lon2 = lon1 + atan2(
-        sin(bearing) * sin(ang_dist) * cos(lat1),
-        cos(ang_dist) - sin(lat1) * sin(lat2),
-    )
-    return degrees(lat2), ((degrees(lon2) + 540.0) % 360.0) - 180.0

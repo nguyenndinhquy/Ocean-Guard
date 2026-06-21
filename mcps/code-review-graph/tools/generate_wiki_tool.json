@@ -1,0 +1,27 @@
+{
+  "name": "generate_wiki_tool",
+  "description": "Generate a markdown wiki from the code community structure.\n\nCreates a wiki page for each detected community and an index page.\nPages are written to .code-review-graph/wiki/ inside the repository.\nOnly regenerates pages whose content has changed unless force=True.\n\nOffloaded to a thread via ``asyncio.to_thread`` — on large graphs\nthe page-generation loop touches every community and issues many\nSQLite reads, which would block the MCP event loop. See: #46, #136.",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "repo_root": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Repository root path. Auto-detected if omitted."
+      },
+      "force": {
+        "default": false,
+        "type": "boolean",
+        "description": "If True, regenerate all pages even if content unchanged. Default: False."
+      }
+    },
+    "type": "object"
+  }
+}
