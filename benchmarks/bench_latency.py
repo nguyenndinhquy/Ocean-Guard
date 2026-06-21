@@ -45,9 +45,7 @@ except ImportError:
     print("[ERROR] duckdb not found. Install: pip install duckdb")
     sys.exit(1)
 
-PROJ_ROOT = Path(__file__).parent.parent
-DB_PATH = PROJ_ROOT / "data" / "db" / "ocean_guard.db"
-RESULTS_DIR = Path(__file__).parent / "results"
+from config import DEFAULT_DB_PATH as DB_PATH, PROJ_ROOT, RESULTS_DIR
 
 BATCH_TIMEOUT_SECS = 5          # cấu hình processor (config.BATCH_TIMEOUT_SECS)
 DASHBOARD_POLL_SECS = 5         # Streamlit re-run interval ước tính

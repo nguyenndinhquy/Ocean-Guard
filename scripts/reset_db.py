@@ -15,9 +15,9 @@ from pathlib import Path
 import duckdb
 
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+from _paths import ROOT as PROJECT_ROOT, DEFAULT_DB
+
 PROCESSOR_DIR = PROJECT_ROOT / "processor-py"
-DEFAULT_DB = PROJECT_ROOT / "data" / "db" / "ocean_guard.db"
 RESET_TABLES = ("raw_vms", "vessel_static", "zone_events")
 
 
@@ -41,14 +41,11 @@ def reset_runtime_tables(db_path: Path) -> dict[str, int]:
     _ensure_schema(db_path)
 
     deleted: dict[str, int] = {}
-    conn = duckdb.connect(str(db_path))
-    try:
+    with duckdb.connect(str(db_path)) as conn:
         for table in RESET_TABLES:
             before = _table_count(conn, table)
             conn.execute(f"DELETE FROM {table}")
             deleted[table] = before
-    finally:
-        conn.close()
     return deleted
 
 

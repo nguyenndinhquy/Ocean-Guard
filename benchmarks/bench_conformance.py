@@ -49,7 +49,7 @@ except ImportError:
     sys.exit(1)
 
 # Thêm processor-py vào path để import transformer
-PROJ_ROOT = Path(__file__).parent.parent
+from config import PROJ_ROOT, RESULTS_DIR
 sys.path.insert(0, str(PROJ_ROOT / "processor-py"))
 
 try:
@@ -59,7 +59,6 @@ except ImportError as exc:
     print("  Chạy từ thư mục gốc dự án: python benchmarks/bench_conformance.py")
     sys.exit(1)
 
-RESULTS_DIR = Path(__file__).parent / "results"
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Mock restricted + water zones (tự chứa, không cần seed file)

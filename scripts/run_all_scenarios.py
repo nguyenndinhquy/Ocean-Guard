@@ -28,14 +28,12 @@ import sys
 import time
 from pathlib import Path
 
-# ── Đường dẫn (tương đối từ project root) ─────────────────────────────────────
+from _paths import ROOT as REPO_ROOT, DEFAULT_DB as DB_PATH
 
-REPO_ROOT = Path(__file__).parent.parent
 SIM_RUST_DIR = REPO_ROOT / "sim-rust"
 SCENARIOS_DIR = SIM_RUST_DIR / "scenarios"
 GT_DIR = REPO_ROOT / "logs" / "ground-truth"
 MERGED_GT = GT_DIR / "ground_truth.jsonl"
-DB_PATH = REPO_ROOT / "data" / "db" / "ocean_guard.db"
 
 PROCESSOR_HOST = "127.0.0.1"
 PROCESSOR_PORT = 5000

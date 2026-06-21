@@ -21,8 +21,7 @@ from pathlib import Path
 import duckdb
 
 
-ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_DB = ROOT / "data" / "db" / "ocean_guard.db"
+from _paths import DEFAULT_DB, ROOT
 
 COLUMNS = [
     "mmsi",
@@ -63,17 +62,15 @@ def export_violations(db_path: Path, out_path: Path, since: datetime | None) -> 
         params.append(since)
     sql += " ORDER BY timestamp DESC"
 
-    conn = duckdb.connect(str(db_path), read_only=True)
     try:
-        rows = conn.execute(sql, params).fetchall()
+        with duckdb.connect(str(db_path), read_only=True) as conn:
+            rows = conn.execute(sql, params).fetchall()
     except duckdb.CatalogException:
         print("[ERROR] Table raw_vms not found - run processor first.", file=sys.stderr)
         return 1
     except duckdb.Error as exc:
         print(f"[ERROR] DuckDB query failed: {exc}", file=sys.stderr)
         return 1
-    finally:
-        conn.close()
 
     with out_path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)

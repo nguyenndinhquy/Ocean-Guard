@@ -32,16 +32,11 @@ TRIAL_TIMEOUT = 60.0
 
 
 def _max_ingest_utc(db_path: Path) -> datetime | None:
-    conn = duckdb.connect(str(db_path), read_only=True)
-    try:
+    with duckdb.connect(str(db_path), read_only=True) as conn:
         row = conn.execute(
             "SELECT MAX(ingest_time_utc) FROM raw_vms WHERE ingest_time_utc IS NOT NULL"
         ).fetchone()
-        if not row or row[0] is None:
-            return None
-        return row[0]
-    finally:
-        conn.close()
+    return row[0] if row and row[0] is not None else None
 
 
 def run_reconnect(

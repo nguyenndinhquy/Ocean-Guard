@@ -37,9 +37,9 @@ from pathlib import Path
 from socket import AF_INET, SO_REUSEADDR, SOCK_STREAM, SOL_SOCKET
 from socket import socket as Socket
 
-PROJ_ROOT = Path(__file__).parent.parent
+from config import PROJ_ROOT, RESULTS_DIR
+
 SIM_DIR = PROJ_ROOT / "sim-rust"
-RESULTS_DIR = Path(__file__).parent / "results"
 
 MOCK_PORT = 5001          # dùng port khác để không xung đột processor :5000
 WARMUP_SECS = 5           # bỏ qua giai đoạn kết nối đầu tiên

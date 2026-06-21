@@ -19,8 +19,7 @@ from pathlib import Path
 import duckdb
 
 
-ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_DB = ROOT / "data" / "db" / "ocean_guard.db"
+from _paths import DEFAULT_DB, ROOT
 
 
 def _run_script(script_path: Path) -> tuple[int, str]:
@@ -54,8 +53,7 @@ def _check_db() -> tuple[int, str]:
         return 2, f"DB not found: {DEFAULT_DB} - run processor first"
 
     try:
-        conn = duckdb.connect(str(DEFAULT_DB), read_only=True)
-        try:
+        with duckdb.connect(str(DEFAULT_DB), read_only=True) as conn:
             row = conn.execute(
                 """
                 SELECT
@@ -64,8 +62,6 @@ def _check_db() -> tuple[int, str]:
                 FROM raw_vms
                 """
             ).fetchone()
-        finally:
-            conn.close()
     except duckdb.CatalogException:
         return 1, "DB exists but raw_vms table missing - run processor first"
     except duckdb.Error as exc:

@@ -36,8 +36,7 @@ except AttributeError:
     pass
 from pathlib import Path
 
-PROJ_ROOT = Path(__file__).parent.parent
-RESULTS_DIR = Path(__file__).parent / "results"
+from config import PROJ_ROOT, RESULTS_DIR
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Targets

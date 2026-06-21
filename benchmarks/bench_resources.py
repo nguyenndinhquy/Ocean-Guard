@@ -37,7 +37,7 @@ except ImportError:
     print("[ERROR] psutil not found. Install: pip install psutil")
     sys.exit(1)
 
-RESULTS_DIR = Path(__file__).parent / "results"
+from config import RESULTS_DIR
 
 DEFAULT_DURATION_SECS = 60
 DEFAULT_INTERVAL_SECS = 0.5

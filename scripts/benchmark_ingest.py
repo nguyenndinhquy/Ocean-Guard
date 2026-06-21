@@ -19,7 +19,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 
-ROOT = Path(__file__).resolve().parent.parent
+from _paths import ROOT
+
 PROCESSOR_DIR = ROOT / "processor-py"
 if str(PROCESSOR_DIR) not in sys.path:
     sys.path.insert(0, str(PROCESSOR_DIR))

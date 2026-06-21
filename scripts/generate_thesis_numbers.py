@@ -17,10 +17,10 @@ from datetime import datetime
 from pathlib import Path
 
 
-ROOT = Path(__file__).resolve().parent.parent
+from _paths import ROOT, DEFAULT_DB as DEFAULT_DB_PATH
+
 SCRIPTS_DIR = ROOT / "scripts"
 RESULTS_DIR = ROOT / "benchmarks" / "results"
-DEFAULT_DB_PATH = ROOT / "data" / "db" / "ocean_guard.db"
 
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))

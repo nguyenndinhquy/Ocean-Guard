@@ -100,8 +100,7 @@ def load_historical_metadata() -> dict:
 
     ais_ref = _parquet_ref(config.AIS_2024_PARQUET)
     vessels_ref = _parquet_ref(config.VESSELS_VN_PARQUET)
-    conn = duckdb.connect()
-    try:
+    with duckdb.connect() as conn:
         row = conn.execute(f"""
             SELECT
                 MIN(CAST(date AS DATE)) AS min_date,
@@ -127,8 +126,6 @@ def load_historical_metadata() -> dict:
             "vessels": int(row[3] or 0) if row else 0,
             "vessel_classes": classes,
         }
-    finally:
-        conn.close()
 
 
 def _latest_vessels_cte() -> str:
@@ -178,8 +175,7 @@ def load_historical_summary(
     if has_vessels:
         cte_sql = "WITH " + _latest_vessels_cte()
         join_sql = "LEFT JOIN latest_vessels v ON ais.mmsi = v.mmsi"
-    conn = duckdb.connect()
-    try:
+    with duckdb.connect() as conn:
         row = conn.execute(f"""
             {cte_sql}
             SELECT
@@ -199,8 +195,6 @@ def load_historical_summary(
             "hours": float(row[2] or 0),
             "fishing_hours": float(row[3] or 0),
         }
-    finally:
-        conn.close()
 
 
 def load_historical_top_vessels(
@@ -230,8 +224,7 @@ def load_historical_top_vessels(
         join_sql = "LEFT JOIN latest_vessels v ON ais.mmsi = v.mmsi"
         select_class = "MAX(v.vessel_class) AS vessel_class"
 
-    conn = duckdb.connect()
-    try:
+    with duckdb.connect() as conn:
         return conn.execute(f"""
             {cte_sql}
             SELECT
@@ -247,8 +240,6 @@ def load_historical_top_vessels(
             ORDER BY SUM(ais.fishing_hours) DESC, SUM(ais.hours) DESC
             LIMIT ?
         """, params).fetchdf()
-    finally:
-        conn.close()
 
 
 def load_live_dashboard_bundle(time_window_minutes: int) -> dict:

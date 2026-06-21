@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 
-ROOT = Path(__file__).resolve().parent.parent
+from _paths import ROOT
 
 CRITICAL_PACKAGES = ["polars", "duckdb", "h3"]
 WARN_PACKAGES = ["streamlit", "pandas", "geopandas", "shapely", "pydeck"]
