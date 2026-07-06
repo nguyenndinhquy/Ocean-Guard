@@ -2,7 +2,7 @@
 
 > Load this file when: changing message fields, DuckDB schema, compliance logic, or wire protocol.
 > Full specs live in `docs/spec/` — this file is a quick-reference index.
-> Last updated: 2026-06-08 (session-h — dashboard display layer)
+> Last updated: 2026-07-06 (ETL labeling + raw_vms naming note)
 
 ---
 
@@ -46,6 +46,10 @@
 
 **`is_seeded` flag:** `FALSE` for live processor rows, `TRUE` for `scripts/seed_history.py` rows.
 Backend separation: `WHERE NOT COALESCE(is_seeded, FALSE)` selects only real data.
+
+**`raw_vms` naming:** the table holds *validated + enriched* rows (H3, trip_id, behavior/risk
+columns computed by the processor before insert) — "raw" means message-level, not unprocessed.
+Pipeline is **micro-batch ETL**, not ELT. See `docs/spec/system-spec.md` for rationale.
 
 **Key config in `processor-py/config.py`:** DB path, `H3_RESOLUTION = 9`, batch size, seed paths.
 

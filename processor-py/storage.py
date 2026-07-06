@@ -1,5 +1,5 @@
 # =============================================================================
-# storage.py — Tầng Load của pipeline ELT
+# storage.py — Tầng Load của pipeline ETL
 # =============================================================================
 
 from datetime import datetime, timezone

@@ -1,5 +1,5 @@
 # =============================================================================
-# ingestor.py — Tầng Extract của pipeline ELT
+# ingestor.py — Tầng Extract của pipeline ETL (micro-batch)
 # =============================================================================
 
 import json

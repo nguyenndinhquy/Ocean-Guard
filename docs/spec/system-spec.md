@@ -7,6 +7,12 @@
 
 Ocean Guard stores enriched AIS position records in DuckDB and uses those records for dashboard monitoring.
 
+The pipeline is **streaming micro-batch ETL** (not ELT): records are validated and enriched
+in-process by `processor-py` (Polars) *before* being loaded into DuckDB. Rationale: transforms are
+stateful and real-time (`trip_id` spans batches; behavior detection needs a 30-minute per-MMSI
+history), and DuckDB's single-writer constraint favors one enriched insert per batch over repeated
+in-DB transform passes.
+
 Database path:
 
 ```text
@@ -24,6 +30,11 @@ data/db/ocean_guard.db
 | `dashboard/config.py` | Defines dashboard DB/seed/Parquet paths. |
 
 ## Table: `raw_vms`
+
+> **Naming note:** despite the name, `raw_vms` holds *validated + enriched* records — the
+> `derived` columns below are computed by the processor before insert. "Raw" means
+> *message-level* (one row per position report, no aggregation), not *unprocessed*. The name is
+> kept for backward compatibility (referenced across the dashboard, seed scripts, and benchmarks).
 
 | Column | Type | Source | Notes |
 |---|---|---|---|

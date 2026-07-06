@@ -1,5 +1,5 @@
 # =============================================================================
-# transformer.py — Tầng Transform của pipeline ELT
+# transformer.py — Tầng Transform của pipeline ETL (in-memory, trước khi load vào DuckDB)
 # =============================================================================
 
 from datetime import datetime, timezone, timedelta
