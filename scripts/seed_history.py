@@ -20,7 +20,7 @@ import random
 import sys
 import time
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import duckdb
@@ -558,7 +558,8 @@ def _get_start_timestamp(db_path: str) -> datetime:
             return ts.replace(tzinfo=None) if hasattr(ts, "replace") else ts
     except Exception:
         pass
-    return datetime.now() - timedelta(hours=FALLBACK_HOURS)
+    # UTC-naive (không dùng giờ local) — khớp convention timestamp của raw_vms
+    return datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=FALLBACK_HOURS)
 
 
 def _load_mmsis(db_path: str, count: int) -> list[int]:
@@ -760,7 +761,9 @@ Examples:
     else:
         start_ts = _get_start_timestamp(db_path)
 
-    end_ts   = datetime.now()
+    # UTC-naive: seed bằng giờ local (UTC+7) sẽ chạy TRƯỚC dữ liệu live 7 tiếng,
+    # khiến dashboard (neo theo MAX(timestamp)) không bao giờ hiển thị tàu live.
+    end_ts   = datetime.now(timezone.utc).replace(tzinfo=None)
     duration = end_ts - start_ts
 
     if duration.total_seconds() <= 0:

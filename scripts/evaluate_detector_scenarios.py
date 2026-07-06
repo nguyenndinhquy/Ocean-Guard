@@ -26,6 +26,13 @@ from typing import Any
 
 import duckdb
 
+# Console Windows mặc định cp1252 không in được tiếng Việt → ép UTF-8
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except AttributeError:
+    pass
+
 
 # ── Ngưỡng sai số & giới hạn ─────────────────────────────────────────────────
 

@@ -301,9 +301,22 @@ TIÊU CHÍ CHẤP NHẬN KỊCH BẢN
 
 ### 6.3 Chạy Từng Kịch Bản Riêng
 
+> **Bắt buộc khi muốn thấy tàu kịch bản trên bản đồ live:** set `SIM_START_TIME` = giờ **UTC**
+> hiện tại. File JSON có `start_time` cố định trong quá khứ — thiếu override này, dữ liệu kịch bản
+> rơi ngoài cửa sổ live (bản đồ neo theo `MAX(timestamp)`) và không bao giờ hiện lên map.
+
 ```bash
 cd sim-rust
-SIM_MODE=scenario SCENARIO_FILE=scenarios/restricted_fishing.json cargo run --release
+SIM_MODE=scenario SCENARIO_FILE=scenarios/restricted_fishing.json \
+  SIM_START_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ) cargo run --release
+```
+
+```powershell
+# PowerShell
+cd sim-rust
+$env:SIM_MODE="scenario"; $env:SCENARIO_FILE="scenarios/restricted_fishing.json"
+$env:SIM_START_TIME=(Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+cargo run --release
 ```
 
 ```python
@@ -323,6 +336,7 @@ c.close()
 ```bash
 cd sim-rust
 SIM_MODE=scenario SCENARIO_FILE=scenarios/restricted_fishing.json \
+  SIM_START_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ) \
   TICK_INTERVAL_SCALE=0.05 cargo run --release
 ```
 
@@ -421,13 +435,16 @@ cd dashboard && streamlit run main.py            # T3
 
 ```bash
 # Dừng random simulator (Ctrl+C T2) → chạy kịch bản
+# SIM_START_TIME (UTC!) bắt buộc để tàu kịch bản hiện trên bản đồ live
 cd sim-rust
 SIM_MODE=scenario \
   SCENARIO_FILE=scenarios/approach_restricted_then_enter.json \
-  TICK_INTERVAL_SCALE=0.05 cargo run --release
+  SIM_START_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ) \
+  TICK_INTERVAL_SCALE=0.1 cargo run --release
 ```
 
 Quan sát: risk chuyển `normal → watch → warning → critical` khi tàu vào vùng cấm.
+Bản đồ tự refresh mỗi 60s — bấm nút **↺** trên sidebar để cập nhật ngay khi thuyết trình.
 
 ### Màn 3 — Demo Phát Hiện Tắt AIS (3:30–5:00)
 
