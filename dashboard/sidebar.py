@@ -24,12 +24,12 @@ def render_sidebar(fleet_summary: dict) -> None:
     """Render sidebar một cột: tổng quan, cảnh báo, lớp bản đồ, bộ lọc."""
 
     with st.sidebar:
-        _render_live_status()              # fragment: tổng quan + cảnh báo (tự refresh 60s)
+        _render_live_status()             
         _render_layer_controls()
         _live_fleet = st.session_state.get("_fleet_live", fleet_summary)
         _render_live_filters(_live_fleet)
         _render_legend()
-        _render_connection_footer()        # fragment: footer sticky cuối sidebar (tự refresh 60s)
+        _render_connection_footer()     
 
 
 # ── Live status fragment (tự refresh, không cần full-page rerun) ───────────────
@@ -89,6 +89,11 @@ _ALERT_TITLE: dict[str, str] = {
     "outside_zone": "Tàu ra ngoài vùng khai thác hợp lệ",
     "both":         "Vi phạm IUU kết hợp vượt ranh giới EEZ",
 }
+_ALERT_SHORT: dict[str, str] = {
+    "violation":    "Vùng cấm",
+    "outside_zone": "Ngoài EEZ",
+    "both":         "IUU",
+}
 # Phân mức độ nghiêm trọng cho feed cảnh báo (nhóm theo header).
 _SEVERITY_OF: dict[str, str] = {
     "violation":    "critical",
@@ -100,7 +105,7 @@ _SEVERITY_HEADER: dict[str, str] = {
     "critical": "Nghiêm trọng",
     "warning":  "Cảnh báo",
 }
-_MAX_HOT_CARDS = 5
+_MAX_HOT_CARDS = 8
 
 
 def _alert_key_part(value) -> str:
@@ -127,42 +132,30 @@ def _open_history_modal(mmsi: int) -> None:
     st.rerun()
 
 
-def _render_alert_card(
+def _render_alert_row(
     row: dict,
     sev: str,
     button_key: str | None = None,
     btn_container_key: str | None = None,
 ) -> None:
-    """Thẻ cảnh báo: bấm cả thẻ để mở lịch sử tàu, nút → để focus bản đồ."""
-    atype = row.get("alert_type", "violation")
-    reg = fmt_alert_mmsi(row.get("mmsi"))
-    title = _ALERT_TITLE.get(atype, "Vi phạm phát hiện")
-    speed = fmt_alert_speed(row.get("speed"))
-    ts = fmt_alert_time(row.get("timestamp"))
-    lat = row.get("lat")
-    lon = row.get("lon")
-    coord_str = (
-        f"{float(lat):.4f}°N · {float(lon):.4f}°E"
-        if lat is not None and lon is not None
-        else ""
-    )
+    """Dòng list cảnh báo compact: bấm để mở lịch sử tàu, nút → để focus bản đồ."""
+    atype    = row.get("alert_type", "violation")
+    reg      = fmt_alert_mmsi(row.get("mmsi"))
+    short    = _ALERT_SHORT.get(atype, "Vi phạm")
+    speed    = fmt_alert_speed(row.get("speed"))
+    ts_raw   = row.get("timestamp")
+    hhmm     = str(ts_raw)[11:16] if ts_raw else "N/A"
     mmsi_val = row.get("mmsi")
-    _bkey = button_key or _alert_focus_key("card", id(row), row)
-    _wrap = btn_container_key or f"afbtn_{_bkey[-12:]}"
+    _bkey    = button_key or _alert_focus_key("row", id(row), row)
+    _wrap    = btn_container_key or f"afbtn_{_bkey[-12:]}"
 
-    col_card, col_focus = st.columns([6, 1], vertical_alignment="center")
-    with col_card:
-        # Card-as-button: viền severity gắn qua CSS theo class st-key-ogcard-<sev>-…
-        with st.container(key=f"ogcard-{sev}-{_bkey}"):
-            label = (
-                f"**{title}**  \n"
-                f"{reg} · {speed}"
-                + (f"  \n{coord_str}" if coord_str else "")
-                + f"  \n{ts}"
-            )
+    label = f"{short}  {reg}  ·  {speed}  ·  {hhmm}"
+    col_row, col_focus = st.columns([5, 1], vertical_alignment="center")
+    with col_row:
+        with st.container(key=f"ogrow-{sev}-{_bkey}"):
             if st.button(
                 label,
-                key=f"card_open_{_bkey}",
+                key=f"row_open_{_bkey}",
                 width="stretch",
                 help="Mở lịch sử vi phạm của tàu này",
             ) and mmsi_val is not None:
@@ -180,56 +173,53 @@ def _render_alerts(alert_data: dict[str, list[dict]]) -> None:
     history = alert_data.get("violation_history", [])
     n_recent = len(recent)
 
-    if n_recent == 0:
-        st.markdown(
-            "<div class='og-alert-status og-alert-status-ok'>"
-            "Không có vi phạm mới</div>",
-            unsafe_allow_html=True,
-        )
-    else:
-        buckets: dict[str, list[dict]] = {"critical": [], "warning": []}
-        for row in recent:
-            sev = _SEVERITY_OF.get(row.get("alert_type", "violation"), "critical")
-            buckets[sev].append(row)
-
-        shown = 0
-        for sev in _SEVERITY_ORDER:
-            rows = buckets[sev]
-            if not rows:
-                continue
+    with st.expander(f"Cảnh báo ({n_recent})", expanded=True):
+        if n_recent == 0:
             st.markdown(
-                f"<div class='og-alert-group-header og-sev-{sev}'>"
-                f"{_SEVERITY_HEADER[sev]} ({len(rows)})</div>",
+                "<div class='og-alert-status og-alert-status-ok'>"
+                "Không có vi phạm mới</div>",
                 unsafe_allow_html=True,
             )
-            for idx, row in enumerate(rows):
-                if shown >= _MAX_HOT_CARDS:
-                    break
-                _render_alert_card(
-                    row, sev,
-                    button_key=_alert_focus_key(f"recent_{sev}", idx, row),
-                    btn_container_key=f"afbtn_{sev}_{idx}",
-                )
-                shown += 1
-            if shown >= _MAX_HOT_CARDS:
-                break
+        else:
+            buckets: dict[str, list[dict]] = {"critical": [], "warning": []}
+            for row in recent:
+                sev = _SEVERITY_OF.get(row.get("alert_type", "violation"), "critical")
+                buckets[sev].append(row)
 
-        overflow = n_recent - shown
-        if overflow > 0:
-            st.caption(f"+{overflow} vi phạm nữa — xem trong Lịch sử vi phạm")
+            with st.container(key="og-alert-list"):
+                shown = 0
+                for sev in _SEVERITY_ORDER:
+                    rows = buckets[sev]
+                    if not rows:
+                        continue
+                    for idx, row in enumerate(rows):
+                        if shown >= _MAX_HOT_CARDS:
+                            break
+                        _render_alert_row(
+                            row, sev,
+                            button_key=_alert_focus_key(f"recent_{sev}", idx, row),
+                            btn_container_key=f"afbtn_{sev}_{idx}",
+                        )
+                        shown += 1
+                    if shown >= _MAX_HOT_CARDS:
+                        break
 
-    # Lối vào DUY NHẤT tới bảng lịch sử vi phạm đầy đủ (modal tìm kiếm).
-    if history:
-        total_hist = len(history)
-        if st.button(
-            f"Lịch sử vi phạm ({total_hist} tàu)",
-            key="btn_open_full_violation_history",
-            width="stretch",
-            help="Mở bảng lịch sử vi phạm (tìm kiếm theo biển số + lọc loại) và xem chi tiết tàu/lỗi/tình trạng",
-        ):
-            first_mmsi = history[0].get("mmsi")
-            if first_mmsi is not None:
-                _open_history_modal(int(first_mmsi))
+            overflow = n_recent - shown
+            if overflow > 0:
+                st.caption(f"+{overflow} vi phạm nữa — xem trong Lịch sử vi phạm")
+
+        # Lối vào DUY NHẤT tới bảng lịch sử vi phạm đầy đủ (modal tìm kiếm).
+        if history:
+            total_hist = len(history)
+            if st.button(
+                f"Lịch sử vi phạm ({total_hist} tàu)",
+                key="btn_open_full_violation_history",
+                width="stretch",
+                help="Mở bảng lịch sử vi phạm (tìm kiếm theo biển số + lọc loại) và xem chi tiết tàu/lỗi/tình trạng",
+            ):
+                first_mmsi = history[0].get("mmsi")
+                if first_mmsi is not None:
+                    _open_history_modal(int(first_mmsi))
 
 
 def _render_layer_controls() -> None:
@@ -294,13 +284,13 @@ def _render_connection_status(db_status: dict, bundle_ok: bool) -> None:
         last = db_status.get("last_update") or "N/A"
         body = (
             f"<div class='og-conn og-conn-ok'>"
-            f"🟢 Live · cập nhật {_html.escape(str(last))}</div>"
+            f"Live · cập nhật {_html.escape(str(last))}</div>"
         )
     else:
         err = db_status.get("error") or "DB chưa sẵn sàng"
         body = (
             f"<div class='og-conn og-conn-err'>"
-            f"🔴 Mất kết nối - {_html.escape(str(err))}</div>"
+            f"Mất kết nối - {_html.escape(str(err))}</div>"
         )
     st.markdown(
         "<div class='og-sidebar-footer'>"

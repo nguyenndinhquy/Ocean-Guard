@@ -105,7 +105,7 @@ section[data-testid="stSidebar"] .stSelectbox label p {
 section[data-testid="stSidebar"] [data-testid="stExpander"] {
     border: 1px solid #dde5f0 !important;
     border-radius: 10px !important;
-    margin-bottom: 8px !important;
+    margin-bottom: 4px !important;
     background: #ffffff !important;
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03) !important;
 }
@@ -137,7 +137,7 @@ section[data-testid="stSidebar"] details summary:hover {
     border-radius: 9px !important;
 }
 section[data-testid="stSidebar"] details > div > div {
-    padding: 8px 12px 10px !important;
+    padding: 6px 10px 8px !important;
 }
 
 /* ── Sidebar metrics ─────────────────────────────────────────────────────── */
@@ -943,89 +943,83 @@ section[data-testid="stSidebar"] [data-testid="stLayoutWrapper"]:has(.og-sidebar
     display: inline-block;
 }
 
-/* ── Alert focus buttons (→) — ghost / icon style ───────────────────────── */
-/* Ghi đè CSS sidebar button toàn cục chỉ trong wrapper afbtn_* */
+/* ── Alert focus buttons (→) — thuần icon, không border/background ─────── */
 [class*="st-key-afbtn_"] [data-testid="stButton"] > button {
-    background: rgba(255, 255, 255, 0.7) !important;
-    border: 1px solid #d1d5db !important;
-    color: #6b7280 !important;
-    min-height: 28px !important;
-    height: 28px !important;
-    width: auto !important;
-    padding: 0 8px !important;
-    font-size: 14px !important;
-    font-weight: 400 !important;
-    border-radius: 6px !important;
-    line-height: 1 !important;
+    background: transparent !important;
+    border: none !important;
     box-shadow: none !important;
+    color: #9ca3af !important;
+    min-height: 26px !important;
+    height: 26px !important;
+    width: auto !important;
+    padding: 0 4px !important;
+    font-size: 13px !important;
+    font-weight: 400 !important;
+    border-radius: 4px !important;
+    line-height: 1 !important;
 }
 [class*="st-key-afbtn_"] [data-testid="stButton"] > button:hover {
-    background: #eff6ff !important;
-    border-color: #3b82f6 !important;
-    color: #1d4ed8 !important;
+    background: transparent !important;
+    border: none !important;
+    color: #2563eb !important;
     box-shadow: none !important;
 }
 
-/* ── Alert feed: severity group headers ─────────────────────────────────── */
-.og-alert-group-header {
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.3px;
-    margin: 10px 0 4px;
-    padding: 2px 0;
+/* ── Alert list container — zero vertical gap giữa các rows ─────────────── */
+/* Chỉ collapse gap dọc (giữa các hàng), không đụng gap ngang (giữa các cột). */
+/* st-key-og-alert-list chính là stVerticalBlock — target trực tiếp, không dùng descendant */
+section[data-testid="stSidebar"] [data-testid="stVerticalBlock"][class*="st-key-og-alert-list"] {
+    gap: 0 !important;
 }
-.og-alert-group-header.og-sev-critical { color: #b91c1c; }
-.og-alert-group-header.og-sev-warning  { color: #ea580c; }
+[class*="st-key-og-alert-list"] [data-testid="stHorizontalBlock"] {
+    margin-bottom: 0 !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+}
+[class*="st-key-ogrow-"],
+[class*="st-key-afbtn_"] {
+    padding: 0 !important;
+    margin: 0 !important;
+}
 
-/* ── Alert card-as-button (bấm cả thẻ → lịch sử vi phạm) ─────────────────── */
-/* Nút có help= nên bị bọc thêm span tooltip → dùng descendant, không dùng '>'. */
-[class*="st-key-ogcard-"] [data-testid="stButton"] button {
+/* ── Alert list row (compact) ───────────────────────────────────────────── */
+[class*="st-key-ogrow-"] [data-testid="stButton"] button {
     width: 100% !important;
     text-align: left !important;
-    white-space: normal !important;
-    height: auto !important;
-    min-height: 0 !important;
-    padding: 8px 10px !important;
-    border: 1px solid #e5e7eb !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    height: 26px !important;
+    min-height: 26px !important;
+    padding: 0 8px !important;
+    border: none !important;
     border-left: 3px solid #9ca3af !important;
-    border-radius: 8px !important;
-    background: #f8f9fc !important;
+    border-bottom: 1px solid #f1f5f9 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
     box-shadow: none !important;
-    font-weight: 400 !important;
+    font-size: 11px !important;
     color: #374151 !important;
-    line-height: 1.35 !important;
+    font-weight: 400 !important;
+    line-height: 26px !important;
 }
-[class*="st-key-ogcard-"] [data-testid="stButton"] button p {
-    text-align: left !important;
+[class*="st-key-ogrow-"] [data-testid="stButton"] button p {
     font-size: 11px !important;
     margin: 0 !important;
-    color: #64748b !important;   /* meta (biển số · tốc độ · toạ độ · giờ) — dịu */
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
 }
-/* Tiêu đề (markdown **bold**) đậm + tối hơn để tạo phân cấp khi đã bỏ icon */
-[class*="st-key-ogcard-"] [data-testid="stButton"] button p strong {
-    font-size: 12px !important;
-    font-weight: 700 !important;
-    color: #1f2937 !important;
+[class*="st-key-ogrow-"] [data-testid="stButton"] button:hover {
+    background: #f0f4ff !important;
+    color: #1d4ed8 !important;
+    border-bottom-color: #c7d2fe !important;
 }
-[class*="st-key-ogcard-"] [data-testid="stButton"] button:hover {
-    background: #eef2ff !important;
-    border-color: #c7d2fe !important;
-}
-[class*="st-key-ogcard-critical-"] [data-testid="stButton"] button {
+[class*="st-key-ogrow-critical-"] [data-testid="stButton"] button {
     border-left-color: #dc2626 !important;
-    background: #fef2f2 !important;
 }
-[class*="st-key-ogcard-critical-"] [data-testid="stButton"] button:hover {
-    background: #fee2e2 !important;
-    border-color: #fca5a5 !important;
-}
-[class*="st-key-ogcard-warning-"] [data-testid="stButton"] button {
+[class*="st-key-ogrow-warning-"] [data-testid="stButton"] button {
     border-left-color: #ea580c !important;
-    background: #fff7ed !important;
-}
-[class*="st-key-ogcard-warning-"] [data-testid="stButton"] button:hover {
-    background: #ffedd5 !important;
-    border-color: #fdba74 !important;
 }
 
 /* ── Violation History Modal (centered @st.dialog) ─────────────────────────── */

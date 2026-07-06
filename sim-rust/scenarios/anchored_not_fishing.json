@@ -4,7 +4,7 @@
   "tick_seconds": 30,
   "vessels": [
     {
-      "mmsi": 574100003,
+      "mmsi": 999100003,
       "class": "B",
       "ship_type": "fishing",
       "vessel_name": "CA MAU NEO 03",
@@ -12,8 +12,14 @@
       "segments": [
         {
           "type": "transit",
-          "from": [8.60, 104.90],
-          "to": [9.20, 105.50],
+          "from": [
+            8.6,
+            104.9
+          ],
+          "to": [
+            9.2,
+            105.5
+          ],
           "duration_min": 30,
           "speed_kn": 8.5,
           "nav_status": 0,
@@ -23,7 +29,10 @@
         },
         {
           "type": "stationary",
-          "position": [9.20, 105.50],
+          "position": [
+            9.2,
+            105.5
+          ],
           "duration_min": 120,
           "nav_status": 1,
           "truth_activity": "anchored",
@@ -32,7 +41,10 @@
         },
         {
           "type": "stationary",
-          "position": [9.22, 105.51],
+          "position": [
+            9.22,
+            105.51
+          ],
           "duration_min": 60,
           "nav_status": 1,
           "truth_activity": "anchored",

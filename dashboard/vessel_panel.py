@@ -18,6 +18,7 @@ from formatters import (
     fmt_panel_float,
     fmt_panel_percent,
     fmt_panel_value,
+    fmt_vessel_class,
     mmsi_to_vessel_reg,
     render_info_rows,
     risk_badge_class,
@@ -177,7 +178,7 @@ def show_violation_history_modal(
         dcol2.metric("Sự kiện", fmt_count(len(events)))
 
         render_info_rows([
-            ("Loại tàu", fmt_panel_value(vessel_live.get("vessel_class") or vessel_live.get("static_ship_type"))),
+            ("Loại tàu", fmt_vessel_class(vessel_live.get("vessel_class") or vessel_live.get("static_ship_type"))),
             ("Vị trí", _modal_coord(lat_val, lon_val)),
             ("Trạng thái vùng", fmt_panel_value(vessel_live.get("zone_status_label_vi"))),
             ("Chuyến hiện tại", fmt_panel_value(trip.get("trip_id")) if trip else "N/A"),
@@ -290,7 +291,7 @@ def render_selected_vessel_overlay(sel_vessel_data: dict | None) -> None:
             # Note: raw MMSI is backend-only — never surfaced here (Dashboard Display Rule).
             render_info_rows([
                 ("Biển số",   vessel_reg),
-                ("Loại tàu",  fmt_panel_value(sel_vessel_data.get("vessel_class") or sel_vessel_data.get("static_ship_type"))),
+                ("Loại tàu",  fmt_vessel_class(sel_vessel_data.get("vessel_class") or sel_vessel_data.get("static_ship_type"))),
                 ("Hô hiệu",   fmt_panel_value(sel_vessel_data.get("static_call_sign"))),
                 ("Chiều dài", fmt_panel_float(sel_vessel_data.get("length_m"), " m")),
                 ("Công suất", fmt_panel_float(sel_vessel_data.get("engine_power_kw"), " kW", 0)),
@@ -342,23 +343,22 @@ def render_selected_vessel_overlay(sel_vessel_data: dict | None) -> None:
 
 
 def _focus_vessel(vessels_all: list[dict], mmsi: int) -> None:
-    """Chọn tàu: set query param, reset trail, dời viewport (nếu chưa khoá)."""
+    """Chọn tàu: set query param, reset trail, dời viewport đến vị trí tàu."""
     st.query_params["mmsi"] = str(mmsi)
     st.session_state["layer_track_fragment"] = False
     st.session_state["track_data_fragment"]  = None
-    if not st.session_state.get("lock_view_state"):
-        found = next((v for v in vessels_all if v["mmsi"] == mmsi), None)
-        if found:
-            st.session_state["view_override_fragment"] = {
-                "lat": found["lat"], "lon": found["lon"], "zoom": 11,
-            }
+    found = next((v for v in vessels_all if v["mmsi"] == mmsi), None)
+    if found:
+        st.session_state["view_override_fragment"] = {
+            "lat": found["lat"], "lon": found["lon"], "zoom": 11,
+        }
     st.rerun()
 
 
 def render_map_search(vessels_all: list[dict]) -> None:
-    """Thanh nổi trên bản đồ — chọn khu vực, tìm tàu, khoá viewport."""
+    """Thanh nổi trên bản đồ — chọn khu vực, tìm tàu."""
     with st.container(key="map_search_overlay"):
-        col_reg, col_search, col_lock = st.columns([2, 3, 1.4], vertical_alignment="center")
+        col_reg, col_search = st.columns([2, 3], vertical_alignment="center")
 
         # 1. Chọn khu vực
         with col_reg:
@@ -370,10 +370,9 @@ def render_map_search(vessels_all: list[dict]) -> None:
             )
             if st.session_state.get("selected_region_last") != _sel_region:
                 st.session_state["selected_region_last"] = _sel_region
-                if not st.session_state.get("lock_view_state"):
-                    _r = REGIONS[_sel_region]
-                    st.session_state.pop("view_override_fragment", None)
-                    st.session_state["_vs"] = (_r["lat"], _r["lon"], _r["zoom"])
+                _r = REGIONS[_sel_region]
+                st.session_state.pop("view_override_fragment", None)
+                st.session_state["_vs"] = (_r["lat"], _r["lon"], _r["zoom"])
                 st.rerun()
 
         # 2. Tìm tàu — lọc bằng text (tránh dựng selectbox 500+ mục mỗi rerun)
@@ -421,10 +420,3 @@ def render_map_search(vessels_all: list[dict]) -> None:
                         if chosen_mmsi != curr_selected:
                             _focus_vessel(vessels_all, chosen_mmsi)
 
-        # 3. Khoá viewport
-        with col_lock:
-            st.toggle(
-                "Khóa bản đồ",
-                key="lock_view_state",
-                help="Khóa góc nhìn và tắt thao tác kéo bản đồ sang khu vực khác",
-            )

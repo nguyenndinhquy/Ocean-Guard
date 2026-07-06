@@ -4,7 +4,7 @@
   "tick_seconds": 30,
   "vessels": [
     {
-      "mmsi": 574100004,
+      "mmsi": 999100004,
       "class": "B",
       "ship_type": "fishing",
       "vessel_name": "BINH THUAN 04",
@@ -12,8 +12,14 @@
       "segments": [
         {
           "type": "transit",
-          "from": [10.70, 108.20],
-          "to": [11.00, 108.50],
+          "from": [
+            10.7,
+            108.2
+          ],
+          "to": [
+            11.0,
+            108.5
+          ],
           "duration_min": 60,
           "speed_kn": 4.5,
           "nav_status": 0,
@@ -23,8 +29,14 @@
         },
         {
           "type": "transit",
-          "from": [11.00, 108.50],
-          "to": [11.40, 108.80],
+          "from": [
+            11.0,
+            108.5
+          ],
+          "to": [
+            11.4,
+            108.8
+          ],
           "duration_min": 60,
           "speed_kn": 5.0,
           "nav_status": 0,
@@ -34,8 +46,14 @@
         },
         {
           "type": "transit",
-          "from": [11.40, 108.80],
-          "to": [10.70, 108.20],
+          "from": [
+            11.4,
+            108.8
+          ],
+          "to": [
+            10.7,
+            108.2
+          ],
           "duration_min": 80,
           "speed_kn": 5.0,
           "nav_status": 0,

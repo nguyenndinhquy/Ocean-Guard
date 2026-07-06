@@ -87,8 +87,8 @@ def load_live_zone_events(_bust: int = 0) -> list[dict]:
 
 @st.cache_data(ttl=5, show_spinner=False)
 def load_recent_alerts(_bust: int = 0) -> list[dict]:
-    """Vi phạm vừa phát hiện — tối đa 5 distinct MMSI trong 3 phút gần nhất."""
-    df = queries.load_recent_alerts(limit=5)
+    """Vi phạm vừa phát hiện — tối đa 8 distinct MMSI trong 3 phút gần nhất."""
+    df = queries.load_recent_alerts(limit=8)
     return df.to_dict("records") if not df.empty else []
 
 

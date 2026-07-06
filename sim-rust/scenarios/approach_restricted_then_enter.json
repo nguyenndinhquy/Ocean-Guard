@@ -4,7 +4,7 @@
   "tick_seconds": 30,
   "vessels": [
     {
-      "mmsi": 574100005,
+      "mmsi": 999100005,
       "class": "B",
       "ship_type": "fishing",
       "vessel_name": "TAU CA TIEN DEN",
@@ -12,8 +12,14 @@
       "segments": [
         {
           "type": "transit",
-          "from": [20.28, 108.24],
-          "to": [20.50, 109.00],
+          "from": [
+            20.28,
+            108.24
+          ],
+          "to": [
+            20.45,
+            108.85
+          ],
           "duration_min": 30,
           "speed_kn": 10.0,
           "nav_status": 0,
@@ -23,8 +29,14 @@
         },
         {
           "type": "transit",
-          "from": [20.50, 109.00],
-          "to": [20.70, 109.40],
+          "from": [
+            20.45,
+            108.85
+          ],
+          "to": [
+            20.52,
+            109.05
+          ],
           "duration_min": 20,
           "speed_kn": 10.0,
           "nav_status": 0,
@@ -34,8 +46,14 @@
         },
         {
           "type": "transit",
-          "from": [20.70, 109.40],
-          "to": [20.80, 109.60],
+          "from": [
+            20.52,
+            109.05
+          ],
+          "to": [
+            20.54,
+            109.13
+          ],
           "duration_min": 10,
           "speed_kn": 8.0,
           "nav_status": 0,
@@ -45,7 +63,10 @@
         },
         {
           "type": "circle",
-          "center": [20.80, 110.00],
+          "center": [
+            20.55,
+            109.15
+          ],
           "radius_nm": 2.0,
           "duration_min": 60,
           "speed_kn": 3.0,

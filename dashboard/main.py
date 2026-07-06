@@ -162,17 +162,14 @@ def map_section() -> None:
 
     # ── Resolve view state ─────────────────────────────────────────────────────
     _view_override = st.session_state.get("view_override_fragment")
-    _locked_view   = bool(st.session_state.get("lock_view_state"))
+    _locked_view   = True  # dragPan luôn tắt — bản đồ cố định tại vùng biển VN
 
-    if _locked_view and st.session_state.get("_vs"):
-        view_lat, view_lon, view_zoom = st.session_state["_vs"]
-        view_zoom = clamp_map_zoom(view_zoom)
-    elif not _locked_view and _view_override:
+    if _view_override:
+        # Region selector hoặc click tàu luôn được ưu tiên, kể cả khi đang lock.
+        # Lock chỉ ngăn người dùng kéo tay — không ngăn điều hướng có chủ đích.
         view_lat  = _view_override["lat"]
         view_lon  = _view_override["lon"]
         view_zoom = clamp_map_zoom(_view_override["zoom"])
-        # Consume-and-clear: chỉ áp dụng một lần (region/focus). Tick 60s kế tiếp
-        # dùng _vs ổn định → deck.gl giữ nguyên pan/zoom user, không nhảy lại.
         st.session_state.pop("view_override_fragment", None)
     elif st.session_state.get("_vs"):
         view_lat, view_lon, view_zoom = st.session_state["_vs"]

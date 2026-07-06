@@ -4,7 +4,7 @@
   "tick_seconds": 30,
   "vessels": [
     {
-      "mmsi": 574000099,
+      "mmsi": 999100001,
       "class": "B",
       "ship_type": "fishing",
       "vessel_name": "TAU CA VI PHAM",
@@ -12,8 +12,14 @@
       "segments": [
         {
           "type": "transit",
-          "from": [20.28, 108.24],
-          "to": [20.70, 109.45],
+          "from": [
+            20.28,
+            108.24
+          ],
+          "to": [
+            20.6,
+            109.2
+          ],
           "duration_min": 25,
           "speed_kn": 10.0,
           "nav_status": 0,
@@ -23,8 +29,14 @@
         },
         {
           "type": "transit",
-          "from": [20.70, 109.45],
-          "to": [20.80, 109.60],
+          "from": [
+            20.6,
+            109.2
+          ],
+          "to": [
+            20.56,
+            109.16
+          ],
           "duration_min": 8,
           "speed_kn": 8.0,
           "nav_status": 0,
@@ -34,7 +46,10 @@
         },
         {
           "type": "circle",
-          "center": [20.80, 110.00],
+          "center": [
+            20.55,
+            109.15
+          ],
           "radius_nm": 2.0,
           "duration_min": 30,
           "speed_kn": 3.0,
@@ -45,7 +60,10 @@
         },
         {
           "type": "circle",
-          "center": [20.82, 110.02],
+          "center": [
+            20.555,
+            109.155
+          ],
           "radius_nm": 2.0,
           "duration_min": 30,
           "speed_kn": 3.0,
@@ -56,8 +74,14 @@
         },
         {
           "type": "transit",
-          "from": [20.80, 110.00],
-          "to": [20.28, 108.24],
+          "from": [
+            20.555,
+            109.155
+          ],
+          "to": [
+            20.28,
+            108.24
+          ],
           "duration_min": 40,
           "speed_kn": 10.0,
           "nav_status": 0,

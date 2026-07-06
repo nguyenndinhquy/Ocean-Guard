@@ -11,7 +11,7 @@ sim-rust ──(TCP :5000)──► processor-py ──► DuckDB ──► dash
 | Component      | Công nghệ          | Vai trò                                                            |
 | -------------- | ------------------ | ------------------------------------------------------------------ |
 | `sim-rust`     | Rust + Tokio       | Giả lập tín hiệu AIS từ nhiều tàu qua TCP                          |
-| `processor-py` | Python + Polars    | ELT: validate → H3 geofencing → outside-zone → trip logic → DuckDB |
+| `processor-py` | Python + Polars    | ETL: validate → H3 geofencing → outside-zone → trip logic → DuckDB |
 | `data/`        | DuckDB             | Lưu trữ columnar, đọc/ghi tách biệt                                |
 | `dashboard`    | Streamlit + PyDeck | Live map, vi phạm, ngoài vùng giám sát, lịch sử AIS 2024           |
 

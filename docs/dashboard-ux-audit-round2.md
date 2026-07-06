@@ -105,7 +105,7 @@ Thứ tự: Tổng quan → Cảnh báo → Lớp bản đồ → Bộ lọc →
 
 [pages/1_Lich_su_Ngu_truong.py](dashboard/pages/1_Lich_su_Ngu_truong.py): 4 KPI + bảng top tàu + bar chart, lọc Quý + loại tàu.
 
-**Phản biện:** dữ liệu AIS 2024 tốt cho **luận văn** (chứng minh ELT thật), nhưng trang hiện **rời rạc** — vài KPI + 1 bảng + 1 chart, không kể được "câu chuyện". Owner thấy "không cần thiết" — đúng ở dạng này.
+**Phản biện:** dữ liệu AIS 2024 tốt cho **luận văn** (chứng minh ETL thật), nhưng trang hiện **rời rạc** — vài KPI + 1 bảng + 1 chart, không kể được "câu chuyện". Owner thấy "không cần thiết" — đúng ở dạng này.
 
 **Chọn 1:**
 - **(A) Nâng thành bảng drill-down** (khuyến nghị, hợp ý "đổi thành bảng chi tiết hơn"): bảng top tàu click được → lộ trình/giờ đánh bắt theo tháng; thêm cột **% giờ trong vùng cấm**, **số ngày ngoài EEZ**. Đây mới là phân tích IUU có giá trị, và là nơi hợp lý cho **Mật độ H3** (mục 2).

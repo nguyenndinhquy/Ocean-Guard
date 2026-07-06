@@ -4,7 +4,7 @@
   "tick_seconds": 30,
   "vessels": [
     {
-      "mmsi": 574100002,
+      "mmsi": 999100002,
       "class": "B",
       "ship_type": "fishing",
       "vessel_name": "QUANG NGAI 07",
@@ -12,8 +12,14 @@
       "segments": [
         {
           "type": "transit",
-          "from": [14.20, 110.80],
-          "to": [14.50, 111.00],
+          "from": [
+            14.2,
+            110.8
+          ],
+          "to": [
+            14.5,
+            111.0
+          ],
           "duration_min": 20,
           "speed_kn": 9.0,
           "nav_status": 0,
@@ -23,7 +29,10 @@
         },
         {
           "type": "zigzag",
-          "from": [14.50, 111.00],
+          "from": [
+            14.5,
+            111.0
+          ],
           "bearing_deg": 45.0,
           "amplitude_nm": 1.5,
           "duration_min": 60,
@@ -35,7 +44,10 @@
         },
         {
           "type": "zigzag",
-          "from": [14.60, 111.10],
+          "from": [
+            14.6,
+            111.1
+          ],
           "bearing_deg": 225.0,
           "amplitude_nm": 1.5,
           "duration_min": 60,
@@ -47,8 +59,14 @@
         },
         {
           "type": "transit",
-          "from": [14.50, 111.00],
-          "to": [14.20, 110.80],
+          "from": [
+            14.5,
+            111.0
+          ],
+          "to": [
+            14.2,
+            110.8
+          ],
           "duration_min": 20,
           "speed_kn": 9.0,
           "nav_status": 0,

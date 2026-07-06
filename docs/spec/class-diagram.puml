@@ -1,0 +1,370 @@
+@startuml OceanGuard-ClassDiagram
+!theme plain
+skinparam backgroundColor White
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam linetype ortho
+
+title Ocean Guard — Class Diagram (sim-rust -> processor-py -> dashboard)
+
+package "sim-rust" {
+
+  package "vessel.rs" {
+    enum VesselClass {
+      A
+      B
+    }
+
+    enum ShipType {
+      Fishing = 30
+      Patrol = 55
+      +as_u8()
+    }
+
+    enum FishingStyle {
+      Trawler
+      Gillnet
+      SquidBoat
+      Patrol
+    }
+
+    enum NavStatus {
+      Underway = 0
+      Anchor = 1
+      Moored = 5
+      Fishing = 7
+      Undefined = 15
+      +as_u8()
+    }
+
+    enum ZoneType {
+      Restricted
+      TerritorialSea
+      Eez
+      OpenSea
+      +as_str()
+    }
+
+    enum VesselPhase {
+      AtPort(duration_ticks)
+      TransitToGround(target_lat, target_lon, speed)
+      Fishing(center_lat, center_lon, loop_radius_deg, loop_angle, duration_ticks, ticks_elapsed)
+      TransitToPort(home_lat, home_lon, speed)
+    }
+
+    class ZoneEvent {
+      + event: &str
+      + zone_type: ZoneType
+    }
+
+    class VesselState {
+      + mmsi: u32
+      + class: VesselClass
+      + ship_type: ShipType
+      + fishing_style: FishingStyle
+      + imo: u32
+      + vessel_name: String
+      + call_sign: String
+      + destination: String
+      + draught: f32
+      + lat: f64
+      + lon: f64
+      + speed: f32
+      + course: f32
+      + nav_status: NavStatus
+      + phase: VesselPhase
+      + home_lat: f64
+      + home_lon: f64
+      + ground_idx: usize
+      + position_count: u32
+      + prev_zone: ZoneType
+      + drift_bearing: f64
+      --
+      + new()
+      + new_violator()
+      + new_outside_eez_violator()
+      + new_ais_gap_violator()
+      + tick()
+      + step()
+      + snap_if_land()
+      + build_position_report(): PositionReportA/B
+      + build_static_reports(): StaticVoyageData
+      + should_send_static(): bool
+      + send_interval_ms(): u64
+      + style_label(): String
+      + classify_zone(): ZoneType
+      + build_zone_alert(): ZoneAlert
+    }
+
+    VesselState *-- VesselClass
+    VesselState *-- ShipType
+    VesselState *-- FishingStyle
+    VesselState *-- NavStatus
+    VesselState *-- VesselPhase
+    VesselState *-- ZoneType : prev_zone
+  }
+
+  package "messages.rs" {
+    class PositionReportA {
+      + msg_type: u8
+      + mmsi: u32
+      + timestamp: String
+      + sent_at_utc: Option<String>
+      + lat: f64
+      + lon: f64
+      + speed: f32
+      + course: f32
+      + heading: u16
+      + nav_status: u8
+    }
+
+    class PositionReportB {
+      + msg_type: u8
+      + mmsi: u32
+      + timestamp: String
+      + sent_at_utc: Option<String>
+      + lat: f64
+      + lon: f64
+      + speed: f32
+      + course: f32
+      + heading: u16
+      + nav_status: u8
+    }
+
+    class StaticVoyageData {
+      + msg_type: u8
+      + mmsi: u32
+      + timestamp: String
+      + imo: u32
+      + call_sign: String
+      + vessel_name: String
+      + ship_type: u8
+      + destination: String
+      + draught: f32
+      + eta: String
+    }
+
+    class StaticDataBPartA {
+      + msg_type: u8
+      + part: u8
+      + mmsi: u32
+      + timestamp: String
+      + vessel_name: String
+    }
+
+    class StaticDataBPartB {
+      + msg_type: u8
+      + part: u8
+      + mmsi: u32
+      + timestamp: String
+      + ship_type: u8
+      + call_sign: String
+    }
+
+    class ZoneAlert {
+      + msg_type: u8
+      + mmsi: u32
+      + timestamp: String
+      + lat: f64
+      + lon: f64
+      + event: String
+      + zone_type: String
+    }
+  }
+
+  VesselState ..> PositionReportA : builds
+  VesselState ..> PositionReportB : builds
+  VesselState ..> StaticVoyageData : builds
+  VesselState ..> StaticDataBPartA : builds
+  VesselState ..> StaticDataBPartB : builds
+  VesselState ..> ZoneAlert : builds
+
+  package "scenario.rs" {
+    class Scenario {
+      + name: String
+      + start_time: String
+      + tick_seconds: u32
+      + vessels: Vec<ScenarioVessel>
+    }
+
+    class ScenarioVessel {
+      + mmsi: u32
+      + class: String
+      + ship_type: String
+      + vessel_name: String
+      + call_sign: String
+      + segments: Vec<Segment>
+    }
+
+    enum Segment {
+      Transit
+      Circle
+      Zigzag
+      Stationary
+      Jump
+      Gap
+    }
+
+    class GroundTruthRecord {
+      + scenario: String
+      + timestamp: String
+      + mmsi: u32
+      + truth_activity: String
+      + truth_violation: bool
+      + truth_zone: String
+      + truth_anomaly: String
+      + expected_activity_state: String
+      + expected_risk_level: String
+      + expected_position_quality: String
+    }
+
+    Scenario *-- "many" ScenarioVessel
+    ScenarioVessel *-- "many" Segment
+    ScenarioVessel ..> GroundTruthRecord : generates
+    ScenarioVessel ..> PositionReportA : builds
+    ScenarioVessel ..> ZoneAlert : builds
+  }
+
+  package "water_mask.rs" {
+    class WaterMask {
+      + cells: HashSet<u64>
+      --
+      + load()
+      + is_water(): bool
+      + snap_to_nearest_water()
+    }
+  }
+
+  VesselState ..> WaterMask : uses
+}
+
+package "processor-py" {
+
+  class VmsTransformer {
+    - _vessel_state: dict
+    - _position_history: dict
+    - _restricted_zones: set
+    - _water_cells: set
+    - _near_restricted_zones: set
+    --
+    + process()
+    + process_static()
+    + process_zone_events()
+    - _validate()
+    - _compute_h3()
+    - _mark_restricted_zone()
+    - _check_outside_zone()
+    - _assign_trip_id()
+    - _apply_analytics()
+    - _remember_position()
+    - _build_near_restricted_zones()
+    - _analyze_spatial_risk()
+    - _predict_h3_cell()
+  }
+
+  class DuckDBWriter {
+    - _db_path: str
+    --
+    + init_schema()
+    + write_batch()
+    + write_static_batch()
+    + write_zone_events()
+  }
+
+  class TcpIngestor {
+    - _transformer: VmsTransformer
+    - _writer: DuckDBWriter
+    - _flush_lock
+    - _bench_mode
+    - _metrics_path
+    - _metrics_lock
+    - _metrics: dict
+    --
+    + run()
+    - _handle_connection()
+    - _flush()
+    + get_metrics()
+    - _bump_metric()
+    - _write_metrics_snapshot()
+  }
+
+  class "raw_vms (table)" as RawVms {
+    mmsi, timestamp, lat, lon
+    speed, course, heading, nav_status
+    h3_cell, trip_id, risk_level, ...
+  }
+
+  class "vessel_static (table)" as VesselStatic {
+    mmsi, imo, call_sign, vessel_name
+    ship_type, destination, draught
+  }
+
+  class "zone_events (table)" as ZoneEvents {
+    mmsi, timestamp, lat, lon
+    event, zone_type
+  }
+
+  class "vessels_registry (table)" as VesselsRegistry {
+    mmsi, vessel_class, length_m
+    engine_power_kw, tonnage_gt, vessel_reg
+  }
+
+  TcpIngestor *-- VmsTransformer
+  TcpIngestor *-- DuckDBWriter
+  VmsTransformer ..> RawVms : writes
+  VmsTransformer ..> VesselStatic : writes
+  VmsTransformer ..> ZoneEvents : writes
+  DuckDBWriter ..> RawVms
+  DuckDBWriter ..> VesselStatic
+  DuckDBWriter ..> ZoneEvents
+  DuckDBWriter ..> VesselsRegistry
+}
+
+package "dashboard" {
+  class "vessel record (dict)" as VesselRecord {
+    mmsi, lat, lon, speed, heading
+    status, risk_level, risk_label_vi
+    zone_status_label_vi, activity_label_vi
+    activity_reason, fishing_score
+    location_confidence, location_method
+    static_vessel_name, static_call_sign
+    static_ship_type, static_draught
+    vessel_class, length_m, tonnage_gt
+  }
+
+  class "fleet_summary (dict)" as FleetSummary {
+    total, active, fishing
+    violation, outside_zone, last_updated
+  }
+
+  class "trip (dict)" as TripRecord {
+    trip_id, points, violations
+    start_time, end_time
+  }
+
+  class "db_status (dict)" as DbStatus {
+    ok, last_update, error
+  }
+}
+
+RawVms ..> VesselRecord : loaded by data_loaders.py
+VesselStatic ..> VesselRecord : joined by data_loaders.py
+ZoneEvents ..> VesselRecord
+VesselsRegistry ..> VesselRecord
+VesselRecord ..> FleetSummary : aggregated into
+RawVms ..> TripRecord : grouped by trip_id
+
+note bottom of VesselPhase
+  State-machine enum driving
+  VesselState.tick()/step()
+end note
+
+note right of VesselRecord
+  dashboard/*.py has no classes —
+  plain dict / pandas.DataFrame /
+  st.session_state shapes shown here
+  for documentation purposes only.
+end note
+
+@enduml

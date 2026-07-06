@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-run_all_scenarios.py — Chạy tuần tự tất cả 8 kịch bản sim-rust, merge ground truth.
+run_all_scenarios.py — Chạy tuần tự tất cả 8 kịch bản sim-rust, tổng hợp kết quả chuẩn.
 
 Cách dùng:
     python scripts/run_all_scenarios.py [--tick-scale 0.01]
@@ -10,8 +10,8 @@ Yêu cầu:
     - Đang chạy từ thư mục gốc của dự án (ocean-guard/)
 
 Kết quả:
-    - logs/ground-truth/ground_truth.jsonl  — ground truth merged từ 8 kịch bản
-    - In lệnh chạy evaluator sau khi hoàn thành
+    - logs/ground-truth/ground_truth.jsonl  — kết quả chuẩn tổng hợp từ 8 kịch bản
+    - In lệnh chạy bộ kiểm tra sau khi hoàn thành
 
 Exit codes:
     0 — tất cả 8 kịch bản chạy thành công
@@ -64,7 +64,7 @@ def run_scenario(
     Chạy một kịch bản sim-rust.
 
     Returns:
-        Số bản ghi ground truth được ghi ra nếu thành công, -1 nếu lỗi.
+        Số bản ghi kết quả chuẩn được ghi ra nếu thành công, -1 nếu lỗi.
     """
     env = {
         **os.environ,
@@ -96,7 +96,7 @@ def run_scenario(
 
     # Đếm bản ghi trong file GT tạm
     if not gt_out.exists():
-        print(f"[WARN] Ground truth không được ghi: {gt_out}", file=sys.stderr)
+        print(f"[WARN] Kết quả chuẩn không được ghi: {gt_out}", file=sys.stderr)
         return 0
 
     count = sum(1 for line in gt_out.read_text(encoding="utf-8").splitlines() if line.strip())
@@ -107,7 +107,7 @@ def run_scenario(
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Chạy tất cả 8 kịch bản sim-rust và merge ground truth."
+        description="Chạy tất cả 8 kịch bản sim-rust và tổng hợp kết quả chuẩn."
     )
     parser.add_argument(
         "--tick-scale",
@@ -141,7 +141,7 @@ def main() -> int:
 
     total = len(scenario_files)
     print(f"Tìm thấy {total} kịch bản trong {SCENARIOS_DIR.relative_to(REPO_ROOT)}")
-    print(f"Tick scale: {tick_scale}x  |  Ground truth → {MERGED_GT.relative_to(REPO_ROOT)}\n")
+    print(f"Hệ số tốc độ: {tick_scale}x  |  Kết quả chuẩn → {MERGED_GT.relative_to(REPO_ROOT)}\n")
 
     # ── Chuẩn bị thư mục output ───────────────────────────────────────────────
     GT_DIR.mkdir(parents=True, exist_ok=True)
@@ -166,7 +166,7 @@ def main() -> int:
             return 1
 
         elapsed = time.time() - t0
-        print(f" {count} bản ghi GT ({elapsed:.1f}s)")
+        print(f" {count} bản ghi kết quả chuẩn ({elapsed:.1f}s)")
         total_records += count
 
         # Append vào merged file
@@ -179,9 +179,9 @@ def main() -> int:
     elapsed_total = time.time() - t_start
     print(f"\n{'='*60}")
     print(f"Hoàn thành {total}/{total} kịch bản trong {elapsed_total:.1f}s")
-    print(f"Tổng ground truth: {total_records} bản ghi → {MERGED_GT.relative_to(REPO_ROOT)}")
+    print(f"Tổng kết quả chuẩn: {total_records} bản ghi → {MERGED_GT.relative_to(REPO_ROOT)}")
     print(f"{'='*60}")
-    print("\nBước tiếp theo — chạy evaluator:")
+    print("\nBước tiếp theo — chạy bộ kiểm tra:")
     print(
         f"  python scripts/evaluate_detector_scenarios.py \\\n"
         f"      --db {DB_PATH.relative_to(REPO_ROOT)} \\\n"

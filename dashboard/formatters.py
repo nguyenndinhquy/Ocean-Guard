@@ -8,6 +8,7 @@ import html as _html
 import pandas as pd
 import streamlit as st
 
+import config
 from state import MAP_MIN_ZOOM, MAP_MAX_ZOOM
 
 # ── Biển số đăng ký tàu cá VN (Thông tư 23/2018/TT-BNNPTNT) ─────────────────
@@ -54,15 +55,11 @@ def clamp_map_zoom(zoom) -> float:
     return min(max(zoom_f, MAP_MIN_ZOOM), MAP_MAX_ZOOM)
 
 
-def map_controller_options(lock_view: bool) -> dict:
-    if lock_view:
-        return {
-            "dragPan": False, "dragRotate": False, "keyboard": False,
-            "scrollZoom": True, "doubleClickZoom": True,
-            "touchZoom": True, "touchRotate": False,
-        }
+def map_controller_options(_lock_view: bool = True) -> dict:
+    # dragPan luôn tắt — bản đồ cố định tại vùng biển VN, không kéo sang nước khác.
+    # Zoom (scroll/pinch/double-click) vẫn hoạt động bình thường.
     return {
-        "dragPan": True, "dragRotate": False, "keyboard": True,
+        "dragPan": False, "dragRotate": False, "keyboard": False,
         "scrollZoom": True, "doubleClickZoom": True,
         "touchZoom": True, "touchRotate": False,
     }
@@ -155,6 +152,66 @@ def fmt_panel_value(value, suffix: str = "") -> str:
     except (TypeError, ValueError):
         pass
     return f"{value}{suffix}"
+
+
+_AIS_SHIP_TYPE_LABEL_VI: dict[int, str] = {
+    30: "Tàu cá",       # fishing — phổ biến nhất trong fleet VN
+    35: "Tàu quân sự",  # military/coast guard
+    55: "Tàu tuần tra", # law enforcement — xuất hiện thực tế trong DB
+    70: "Tàu hàng",     # cargo
+    80: "Tàu chở dầu",  # tanker
+}
+
+
+_VESSEL_CLASS_FALLBACK_LABEL_VI: dict[str, str] = {
+    # 13 GFW fishing subtypes xuất hiện trong seed 500 tàu VN
+    "fishing":           "Tàu cá",
+    "trawlers":          "Tàu lưới kéo",
+    "trawler":           "Tàu lưới kéo",
+    "drifting_longlines":"Nghề câu giăng",
+    "set_longlines":     "Nghề câu cố định",
+    "tuna_purse_seines": "Tàu lưới vây cá ngừ",
+    "other_purse_seines":"Lưới vây",
+    "squid_jigger":      "Tàu câu mực",
+    "pole_and_line":     "Câu cần",
+    "fixed_gear":        "Ngư cụ cố định",
+    "pots_and_traps":    "Lồng bẫy",
+    "dredge_fishing":    "Đánh bắt cào",
+    "set_gillnets":      "Lưới rê cố định",
+    "trollers":          "Tàu câu kéo",
+    "other_fishing":     "Tàu cá khác",
+    "unknown":           "Không rõ",
+}
+
+
+def fmt_vessel_class(value) -> str:
+    """Format vessel class / AIS ship type as a Vietnamese UI label."""
+    if value is None:
+        return "N/A"
+    try:
+        if pd.isna(value):
+            return "N/A"
+    except (TypeError, ValueError):
+        pass
+
+    raw = str(value).strip()
+    if not raw:
+        return "N/A"
+
+    try:
+        ship_type = int(float(raw))
+    except (TypeError, ValueError):
+        ship_type = None
+    if ship_type is not None and ship_type in _AIS_SHIP_TYPE_LABEL_VI:
+        return _AIS_SHIP_TYPE_LABEL_VI[ship_type]
+
+    key = raw.lower().replace("-", "_").replace(" ", "_")
+    return (
+        config.VESSEL_CLASS_LABEL_VI.get(raw)
+        or config.VESSEL_CLASS_LABEL_VI.get(key)
+        or _VESSEL_CLASS_FALLBACK_LABEL_VI.get(key)
+        or "Loại tàu khác"
+    )
 
 
 def fmt_panel_float(value, suffix: str = "", digits: int = 1) -> str:

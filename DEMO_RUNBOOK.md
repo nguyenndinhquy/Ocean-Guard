@@ -240,7 +240,7 @@ python scripts/reset_db.py && python scripts/seed_history.py --vessels 500 --tic
 
 ---
 
-## 6. Scenario Mode (Thesis Evaluation)
+## 6. Chế Độ Kịch Bản (Đánh Giá Luận Văn)
 
 ### 6.1 Các Kịch Bản Có Sẵn (`sim-rust/scenarios/`)
 
@@ -255,13 +255,13 @@ python scripts/reset_db.py && python scripts/seed_history.py --vessels 500 --tic
 | 7 | `slow_transit_not_fishing.json` | Transit chậm, false-positive ≤10% | false positive thấp |
 | 8 | `anchored_not_fishing.json` | Neo đậu hợp pháp | không vi phạm |
 
-### 6.2 Chạy Tất Cả 8 Kịch Bản + Evaluator
+### 6.2 Chạy Tất Cả 8 Kịch Bản + Bộ Kiểm Tra
 
 ```bash
 # Terminal 1 — processor phải đang chạy
 # Terminal 2:
 python scripts/run_all_scenarios.py --tick-scale 0.01
-# → ~20 phút, ground truth ghi vào logs/ground-truth/ground_truth.jsonl
+# → ~20 phút, kết quả chuẩn ghi vào logs/ground-truth/ground_truth.jsonl
 
 python scripts/evaluate_detector_scenarios.py \
     --db data/db/ocean_guard.db \
@@ -270,26 +270,33 @@ python scripts/evaluate_detector_scenarios.py \
 
 **Kết quả cần thấy (citable trong thesis):**
 ```
-=== Detector Evaluation ===
-Ground truth records : 2367
-Matched (±45 s)      : 2367 / 2367  (100.0%)
+Kết quả chuẩn: tải 2367 bản ghi từ logs/ground-truth/ground_truth.jsonl
+Kết quả bộ phát hiện: 2367 hàng trong raw_vms cho 8 MMSI
 
-Field accuracy
-  activity_state     : 100.0%
-  risk_level         : 100.0%
-  position_quality   : 100.0%
+============================================================
+TÓM TẮT ĐỘ CHÍNH XÁC THEO TRƯỜNG
+============================================================
+Trường                     Đúng     Sai    Tổng  Độ chính xác
+------------------------------------------------------------
+activity_state             2367        0    2367        100.0%
+risk_level                 2367        0    2367        100.0%
+position_quality           2367        0    2367        100.0%
 
-Scenario results
-  restricted_fishing                 : PASS
-  position_jump                      : PASS
-  approach_restricted_then_enter     : PASS
-  near_restricted_turn_away          : PASS
-  legal_trawler_zigzag               : PASS
-  legal_purse_seine_circle           : PASS
-  slow_transit_not_fishing           : PASS
-  anchored_not_fishing               : PASS
+Tỉ lệ khớp bản ghi: 2367/2367 (100.0%) trong ±45s  |  0 không khớp
 
-Overall: 8/8 PASS
+============================================================
+TIÊU CHÍ CHẤP NHẬN KỊCH BẢN
+============================================================
+  [PASS]   restricted_fishing                OK (...)
+  [PASS]   position_jump                     OK (...)
+  [PASS]   approach_restricted_then_enter    OK
+  [PASS]   near_restricted_turn_away         OK (không có điểm nào đạt mức nguy hiểm)
+  [PASS]   legal_trawler_zigzag              OK (... điểm zigzag nghi ngờ đánh bắt; không có điểm nguy hiểm)
+  [PASS]   legal_purse_seine_circle          OK (không có điểm nào đạt mức nguy hiểm)
+  [PASS]   slow_transit_not_fishing          OK (tỉ lệ nhận định sai nghi ngờ đánh bắt 0.0%)
+  [PASS]   anchored_not_fishing              OK (không có điểm neo đậu nào bị nhận dạng nghi ngờ đánh bắt)
+
+[PASS] Tất cả kịch bản bắt buộc đã vượt qua.
 ```
 
 ### 6.3 Chạy Từng Kịch Bản Riêng
@@ -433,7 +440,7 @@ SIM_MODE=scenario \
 
 Quan sát: Tàu 574100008 nhảy ~10° trong 1 tick → `position_quality=unreliable`.
 
-### Màn 4 — Kết Quả Evaluator (5:00–6:30)
+### Màn 4 — Kết Quả Bộ Kiểm Tra (5:00–6:30)
 
 ```bash
 python scripts/evaluate_detector_scenarios.py \
@@ -441,7 +448,7 @@ python scripts/evaluate_detector_scenarios.py \
     --truth logs/ground-truth/ground_truth.jsonl
 ```
 
-Show terminal output: **8/8 PASS, 100% match rate**.
+Show terminal output: **8/8 PASS, tỉ lệ khớp 100%**.
 
 ### Timeline Gợi Ý
 
@@ -450,7 +457,7 @@ Show terminal output: **8/8 PASS, 100% match rate**.
 1:30–3:30   Dashboard live: map, violation panel, vessel detail
 3:30–5:00   Scenario restricted_fishing: realtime alert
 5:00–6:30   Scenario position_jump: AIS spoof detection
-6:30–7:30   Evaluator: 8/8 PASS, 100% match rate
+6:30–7:30   Bộ kiểm tra: 8/8 PASS, tỉ lệ khớp 100%
 7:30–8:00   Q&A mở đầu
 ```
 
@@ -506,7 +513,7 @@ cd sim-rust && cargo build --release   # Build một lần
 VESSEL_COUNT=500 ./target/release/sim-rust   # Chạy binary trực tiếp
 ```
 
-### Scenario không sinh ground truth
+### Kịch bản không sinh kết quả chuẩn
 
 ```bash
 ls logs/ground-truth/              # Kiểm tra thư mục
@@ -561,7 +568,7 @@ cd sim-rust
 SIM_MODE=scenario SCENARIO_FILE=scenarios/restricted_fishing.json \
   TICK_INTERVAL_SCALE=0.05 cargo run --release
 
-# === ĐÁNH GIÁ DETECTOR ===
+# === CHẠY BỘ KIỂM TRA ===
 python scripts/run_all_scenarios.py --tick-scale 0.01
 python scripts/evaluate_detector_scenarios.py \
     --db data/db/ocean_guard.db \

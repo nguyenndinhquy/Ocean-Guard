@@ -67,7 +67,6 @@ def init_session_state() -> None:
         # ── Lớp bản đồ ────────────────────────────────────────────────────
         "layer_boundaries_and_zones": True,
         "layer_zone_alerts":          True,   # chấm vào/ra vùng (tách khỏi lộ trình)
-        "lock_view_state":            False,
         # ── Region navigation ─────────────────────────────────────────────
         "selected_region":      DEFAULT_REGION_KEY,
         "selected_region_last": DEFAULT_REGION_KEY,

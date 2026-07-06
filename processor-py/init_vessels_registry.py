@@ -37,8 +37,10 @@ def load_vessels_registry() -> None:
         return
 
     # Đọc CSV, chọn cột cần thiết, lấy bản ghi mới nhất theo year mỗi MMSI
+    raw = pl.read_csv(VESSELS_CSV, infer_schema_length=500)
+    raw = raw.rename({col: col.strip() for col in raw.columns})
     df = (
-        pl.read_csv(VESSELS_CSV, infer_schema_length=500)
+        raw
         .select([
             "mmsi",
             "year",

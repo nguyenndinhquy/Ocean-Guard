@@ -4,7 +4,7 @@
   "tick_seconds": 30,
   "vessels": [
     {
-      "mmsi": 574100001,
+      "mmsi": 999100007,
       "class": "B",
       "ship_type": "fishing",
       "vessel_name": "BIEN DONG LEGAL 01",
@@ -12,8 +12,14 @@
       "segments": [
         {
           "type": "transit",
-          "from": [12.20, 109.30],
-          "to": [12.50, 109.50],
+          "from": [
+            12.2,
+            109.3
+          ],
+          "to": [
+            12.5,
+            109.5
+          ],
           "duration_min": 25,
           "speed_kn": 10.0,
           "nav_status": 0,
@@ -23,7 +29,10 @@
         },
         {
           "type": "circle",
-          "center": [12.50, 109.50],
+          "center": [
+            12.5,
+            109.5
+          ],
           "radius_nm": 2.0,
           "duration_min": 60,
           "speed_kn": 3.0,
@@ -34,7 +43,10 @@
         },
         {
           "type": "circle",
-          "center": [12.52, 109.48],
+          "center": [
+            12.52,
+            109.48
+          ],
           "radius_nm": 2.0,
           "duration_min": 60,
           "speed_kn": 3.0,
@@ -45,8 +57,14 @@
         },
         {
           "type": "transit",
-          "from": [12.52, 109.48],
-          "to": [12.20, 109.30],
+          "from": [
+            12.52,
+            109.48
+          ],
+          "to": [
+            12.2,
+            109.3
+          ],
           "duration_min": 25,
           "speed_kn": 10.0,
           "nav_status": 0,
