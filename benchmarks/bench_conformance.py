@@ -48,8 +48,13 @@ except ImportError:
     print("[LỖI] Cần cài h3: pip install h3")
     sys.exit(1)
 
-# Thêm processor-py vào path để import transformer
-from config import PROJ_ROOT, RESULTS_DIR
+# Thêm processor-py vào path để import transformer.
+# Import tường minh benchmarks.config trước — import trần `config` bị resolve nhầm
+# sang processor-py/config.py khi module này được import từ test trong processor-py/.
+try:
+    from benchmarks.config import PROJ_ROOT, RESULTS_DIR
+except ImportError:
+    from config import PROJ_ROOT, RESULTS_DIR  # chạy trực tiếp: python benchmarks/bench_conformance.py
 sys.path.insert(0, str(PROJ_ROOT / "processor-py"))
 
 try:
