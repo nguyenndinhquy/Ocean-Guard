@@ -258,7 +258,11 @@ python scripts/reset_db.py && python scripts/seed_history.py --vessels 500 --tic
 ### 6.2 Chạy Tất Cả 8 Kịch Bản + Bộ Kiểm Tra
 
 ```bash
-# Terminal 1 — processor phải đang chạy
+# Bước 0 — dọn dữ liệu kịch bản cũ (processor TẮT khi chạy — DuckDB single-writer)
+# Evaluator gom mọi dòng theo MMSI kịch bản, dòng cũ sẽ làm sai accuracy.
+python scripts/clean_scenario_rows.py
+
+# Terminal 1 — bật processor
 # Terminal 2:
 python scripts/run_all_scenarios.py --tick-scale 0.01
 # → ~20 phút, kết quả chuẩn ghi vào logs/ground-truth/ground_truth.jsonl
@@ -338,6 +342,18 @@ cd sim-rust
 SIM_MODE=scenario SCENARIO_FILE=scenarios/restricted_fishing.json \
   SIM_START_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ) \
   TICK_INTERVAL_SCALE=0.05 cargo run --release
+```
+
+### 6.5 Dọn Dữ Liệu Kịch Bản Sau Demo (bắt buộc trước khi quay lại live)
+
+> Tick-scale nhỏ dồn nhiều giờ mô phỏng vào vài phút → timestamp cuối của kịch bản
+> **vượt giờ thực vài tiếng**. Bản đồ live neo theo `MAX(timestamp)`, nên nếu không dọn,
+> tàu live (random sim) sẽ vô hình cho đến khi giờ thực đuổi kịp.
+
+```bash
+# Processor phải TẮT (Ctrl+C) trước khi chạy
+python scripts/clean_scenario_rows.py
+# → xóa MMSI 999100001-999100008 khỏi raw_vms/zone_events, xác nhận MAX(timestamp) về thực tại
 ```
 
 ---
@@ -446,12 +462,17 @@ SIM_MODE=scenario \
 Quan sát: risk chuyển `normal → watch → warning → critical` khi tàu vào vùng cấm.
 Bản đồ tự refresh mỗi 60s — bấm nút **↺** trên sidebar để cập nhật ngay khi thuyết trình.
 
+> Kịch bản đẩy `MAX(timestamp)` vượt giờ thực — sau Màn 2/3, nếu muốn quay lại bản đồ
+> live 500 tàu: tắt processor → `python scripts/clean_scenario_rows.py` → bật lại (xem §6.5).
+> Trình tự demo gợi ý đã xếp Màn live TRƯỚC Màn kịch bản để không cần dọn giữa buổi.
+
 ### Màn 3 — Demo Phát Hiện Tắt AIS (3:30–5:00)
 
 ```bash
 cd sim-rust
 SIM_MODE=scenario \
   SCENARIO_FILE=scenarios/position_jump.json \
+  SIM_START_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ) \
   TICK_INTERVAL_SCALE=0.05 cargo run --release
 ```
 
