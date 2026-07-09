@@ -9,8 +9,9 @@ import pandas as pd
 
 import config
 
-_MAX_RETRIES = 15
-_RETRY_DELAY = 0.3
+# Writer (processor) giành khóa file DuckDB mỗi lần flush; đợi đủ lâu để qua cơn.
+_MAX_RETRIES = 40
+_RETRY_DELAY = 0.25
 
 logger = logging.getLogger(__name__)
 

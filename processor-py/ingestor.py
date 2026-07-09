@@ -27,6 +27,12 @@ class TcpIngestor:
         self._transformer = transformer
         self._writer      = writer
         self._flush_lock  = threading.Lock()
+        # Buffer chung cho MỌI kết nối. sim-rust mở 1 socket/tàu (~500 kết nối);
+        # nếu mỗi kết nối tự gom batch thì batch luôn tí hon và mỗi lần flush lại
+        # giành khóa file DuckDB độc quyền -> dashboard không mở nổi read_only.
+        self._buffer: list[dict] = []
+        self._buffer_lock = threading.Lock()
+        self._stop = threading.Event()
         self._bench_mode  = os.environ.get("BENCH_MODE", "").strip() == "1"
         self._metrics_path = os.environ.get("BENCH_METRICS_PATH", "").strip()
         self._metrics_lock = threading.Lock()
@@ -70,8 +76,10 @@ class TcpIngestor:
         server = socket(AF_INET, SOCK_STREAM)
         server.setsockopt(SOL_SOCKET, SO_REUSEADDR, 1)
         server.bind((config.HOST, config.PORT))
-        server.listen(5)
+        server.listen(64)
         logger.info("Listening on %s:%s", config.HOST, config.PORT)
+
+        threading.Thread(target=self._writer_loop, daemon=True).start()
 
         while True:
             conn_sock, addr = server.accept()
@@ -86,88 +94,78 @@ class TcpIngestor:
 
     def _handle_connection(self, conn_sock: socket, addr: tuple) -> None:
         """
-        Đọc byte stream, tách JSON Lines, gom batch.
-        Flush khi đủ BATCH_SIZE hoặc hết BATCH_TIMEOUT_SECS.
+        Đọc byte stream, tách JSON Lines, đẩy vào buffer chung.
+        Việc ghi DuckDB do _writer_loop đảm nhiệm — handler không bao giờ chạm DB.
         Chạy trong daemon thread riêng — tự đóng socket khi xong.
         """
-        batch: list[dict] = []
-        last_flush = time.monotonic()
         buf = ""
         conn_sock.settimeout(0.5)
 
         try:
             while True:
-                timed_out = False
                 try:
                     data = conn_sock.recv(8192)
                 except TimeoutError:
-                    timed_out = True
-                    data = b""
+                    continue
                 except OSError:
                     break
 
-                if data:
-                    buf += data.decode("utf-8", errors="replace")
+                if not data:
+                    break  # Peer đóng kết nối
 
-                    # Tách từng JSON Lines
-                    while "\n" in buf:
-                        line, buf = buf.split("\n", 1)
-                        line = line.strip()
-                        if not line:
-                            continue
-                        try:
-                            batch.append(json.loads(line))
-                            self._bump_metric("rx_total")
-                        except json.JSONDecodeError:
-                            self._bump_metric("parse_dropped")
-                            logger.warning(
-                                "Dropped invalid JSON line from %s: %r",
-                                addr,
-                                line[:120],
-                            )
-                elif timed_out:
-                    # Socket timeout: kiểm tra timeout flush trước khi tiếp tục recv
-                    now = time.monotonic()
-                    if batch and (now - last_flush) >= config.BATCH_TIMEOUT_SECS:
-                        self._flush(batch)
-                        batch = []
-                        last_flush = now
-                    continue
-                else:
-                    # Peer đóng kết nối
-                    break
+                buf += data.decode("utf-8", errors="replace")
 
-                now = time.monotonic()
-                if (
-                    len(batch) >= config.BATCH_SIZE
-                    or (now - last_flush) >= config.BATCH_TIMEOUT_SECS
-                ) and batch:
-                    self._flush(batch)
-                    batch = []
-                    last_flush = now
+                # Tách từng JSON Lines
+                while "\n" in buf:
+                    line, buf = buf.split("\n", 1)
+                    line = line.strip()
+                    if not line:
+                        continue
+                    self._parse_and_enqueue(line, addr)
 
             # Parse nốt dòng JSON cuối không có newline
             tail = buf.strip()
             if tail:
-                try:
-                    batch.append(json.loads(tail))
-                    self._bump_metric("rx_total")
-                except json.JSONDecodeError:
-                    self._bump_metric("parse_dropped")
-                    logger.warning(
-                        "Dropped invalid JSON tail from %s: %r",
-                        addr,
-                        tail[:120],
-                    )
-
-            # Flush phần còn lại khi client ngắt
-            if batch:
-                self._flush(batch)
+                self._parse_and_enqueue(tail, addr)
         except Exception as exc:
             logger.error("Error from %s: %s", addr, exc)
         finally:
             conn_sock.close()
             logger.info("Disconnected: %s", addr)
+
+    def _parse_and_enqueue(self, line: str, addr: tuple) -> None:
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError:
+            self._bump_metric("parse_dropped")
+            logger.warning("Dropped invalid JSON from %s: %r", addr, line[:120])
+            return
+        with self._buffer_lock:
+            self._buffer.append(record)
+        self._bump_metric("rx_total")
+
+    # ── Writer thread ─────────────────────────────────────────────────────────
+
+    def _writer_loop(self) -> None:
+        """Luồng ghi duy nhất: gom mọi kết nối, flush khi đủ BATCH_SIZE hoặc hết
+        BATCH_TIMEOUT_SECS. Một lần giành khóa DuckDB mỗi chu kỳ, không phải mỗi tàu."""
+        last_flush = time.monotonic()
+        while not self._stop.is_set():
+            self._stop.wait(0.5)
+
+            with self._buffer_lock:
+                pending = len(self._buffer)
+            if not pending:
+                continue
+
+            now = time.monotonic()
+            if pending < config.BATCH_SIZE and (now - last_flush) < config.BATCH_TIMEOUT_SECS:
+                continue
+
+            with self._buffer_lock:
+                records, self._buffer = self._buffer, []
+            last_flush = now
+            self._flush(records)
 
     # ── Batch flush ───────────────────────────────────────────────────────────
 

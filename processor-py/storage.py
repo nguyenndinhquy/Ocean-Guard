@@ -16,7 +16,7 @@ class DuckDBWriter:
         self._db_path = db_path
         self.init_schema()
 
-    def _connect_retry(self, attempts: int = 5, delay: float = 0.2) -> duckdb.DuckDBPyConnection:
+    def _connect_retry(self, attempts: int = 30, delay: float = 0.25) -> duckdb.DuckDBPyConnection:
         """Mở DB read-write, retry khi va chạm lock với reader read_only (dashboard).
 
         DuckDB không cho reader/writer khác process mở cùng lúc; reader của

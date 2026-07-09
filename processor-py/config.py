@@ -28,8 +28,10 @@ ZONES_JSON       = os.path.join(_ROOT, "data", "seeds", "restricted_zones_h3.jso
 WATER_MASK_JSON  = os.path.join(_ROOT, "data", "seeds", "vietnam_water_h3_res9.json")
 
 # ── Batching ──────────────────────────────────────────────────────────────────
-# Ghi vào DB khi đủ BATCH_SIZE bản ghi HOẶC hết BATCH_TIMEOUT_SECS giây
-BATCH_SIZE         = 100
+# Ghi vào DB khi đủ BATCH_SIZE bản ghi HOẶC hết BATCH_TIMEOUT_SECS giây.
+# Buffer là chung cho mọi kết nối (xem ingestor._writer_loop), nên BATCH_SIZE
+# đo tổng bản ghi của cả đội tàu — một tick 500 tàu lấp đầy ngay một batch.
+BATCH_SIZE         = 500
 BATCH_TIMEOUT_SECS = 5
 
 # ── H3 Geofencing ─────────────────────────────────────────────────────────────
