@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -98,13 +99,30 @@ def load_ground_truth(path: Path) -> list[dict[str, Any]]:
 # ── Truy vấn DuckDB ──────────────────────────────────────────────────────────
 
 
+def _connect_read_only(db_path: Path, attempts: int = 80, delay: float = 0.2):
+    """Mở DB read_only, retry khi va chạm lock với processor (writer live).
+
+    Với sim live 500 tàu, writer giữ file gần như liên tục. Một lần open
+    read_only đơn lẻ hay trượt — retry ~10s để evaluator chạy được cả khi
+    processor đang ghi (quan trọng cho demo/quay video, không cần dừng sim).
+    """
+    for i in range(attempts - 1):
+        try:
+            return duckdb.connect(str(db_path), read_only=True)
+        except duckdb.IOException:
+            if i == 0:
+                print("  DB đang bận (processor ghi) — đang thử lại...", file=sys.stderr)
+            time.sleep(delay)
+    return duckdb.connect(str(db_path), read_only=True)
+
+
 def load_detector_output(db_path: Path, mmsis: set[int]) -> list[dict[str, Any]]:
     """Lấy các hàng raw_vms liên quan đến MMSI của các kịch bản."""
     if not db_path.exists():
         raise FileNotFoundError(f"DuckDB not found: {db_path}")
 
     mmsi_list = ", ".join(str(m) for m in mmsis)
-    conn = duckdb.connect(str(db_path), read_only=True)
+    conn = _connect_read_only(db_path)
     try:
         rows = conn.execute(
             f"""
