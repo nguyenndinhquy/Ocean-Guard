@@ -19,11 +19,14 @@ def _b(v) -> bool:
 
 
 def _na(v):
-    """Chuyển NaN/NA (từ LEFT JOIN miss) sang None để dict không chứa float nan."""
+    """Chuyển NaN/NA (từ LEFT JOIN miss) sang None; ép numpy scalar (uint8/int64/bool_)
+    về kiểu Python thuần — pydeck's JSON serializer crash trên numpy scalar (không có __dict__)."""
     try:
-        return None if pd.isna(v) else v
+        if pd.isna(v):
+            return None
     except (TypeError, ValueError):
         return v
+    return v.item() if hasattr(v, "item") else v
 
 
 def _arrow_end(lat: float, lon: float, heading: int) -> list[float]:
