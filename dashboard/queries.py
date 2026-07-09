@@ -9,7 +9,7 @@ import pandas as pd
 
 import config
 
-_MAX_RETRIES = 3
+_MAX_RETRIES = 15
 _RETRY_DELAY = 0.3
 
 logger = logging.getLogger(__name__)
