@@ -172,22 +172,29 @@ class TcpIngestor:
     # ── Batch flush ───────────────────────────────────────────────────────────
 
     def _flush(self, records: list[dict]) -> None:
-        """Tách batch thành 3 nhóm (positions / static / zone events) rồi ghi DuckDB."""
-        with self._flush_lock:
-            pos_df      = self._transformer.process(records)
-            static_recs = self._transformer.process_static(records)
-            zone_recs   = self._transformer.process_zone_events(records)
+        """Tách batch thành 3 nhóm (positions / static / zone events) rồi ghi DuckDB.
 
+        Không được raise: lỗi ghi (vd. lock DB) chỉ mất batch hiện tại,
+        không được giết connection handler — tàu sẽ mất khỏi live feed vĩnh viễn.
+        """
+        with self._flush_lock:
             n_pos = n_static = n_zone = 0
-            if pos_df is not None and not pos_df.is_empty():
-                self._writer.write_batch(pos_df)
-                n_pos = len(pos_df)
-            if static_recs:
-                self._writer.write_static_batch(static_recs)
-                n_static = len(static_recs)
-            if zone_recs:
-                self._writer.write_zone_events(zone_recs)
-                n_zone = len(zone_recs)
+            try:
+                pos_df      = self._transformer.process(records)
+                static_recs = self._transformer.process_static(records)
+                zone_recs   = self._transformer.process_zone_events(records)
+
+                if pos_df is not None and not pos_df.is_empty():
+                    self._writer.write_batch(pos_df)
+                    n_pos = len(pos_df)
+                if static_recs:
+                    self._writer.write_static_batch(static_recs)
+                    n_static = len(static_recs)
+                if zone_recs:
+                    self._writer.write_zone_events(zone_recs)
+                    n_zone = len(zone_recs)
+            except Exception:
+                logger.exception("Flush failed — bỏ %d records, giữ kết nối", len(records))
 
             if n_pos or n_static or n_zone:
                 logger.info("Wrote pos=%s static=%s zone=%s to DuckDB", n_pos, n_static, n_zone)

@@ -2,6 +2,7 @@
 # storage.py — Tầng Load của pipeline ETL
 # =============================================================================
 
+import time
 from datetime import datetime, timezone
 
 import duckdb
@@ -14,6 +15,19 @@ class DuckDBWriter:
     def __init__(self, db_path: str) -> None:
         self._db_path = db_path
         self.init_schema()
+
+    def _connect_retry(self, attempts: int = 5, delay: float = 0.2) -> duckdb.DuckDBPyConnection:
+        """Mở DB read-write, retry khi va chạm lock với reader read_only (dashboard).
+
+        DuckDB không cho reader/writer khác process mở cùng lúc; reader của
+        dashboard chỉ giữ file vài chục ms nên retry ngắn là đủ.
+        """
+        for _ in range(attempts - 1):
+            try:
+                return duckdb.connect(self._db_path)
+            except duckdb.IOException:
+                time.sleep(delay)
+        return duckdb.connect(self._db_path)
 
     # ── Schema ────────────────────────────────────────────────────────────────
 
@@ -200,7 +214,7 @@ class DuckDBWriter:
         cols_to_insert = [c for c in df.columns if c in table_cols]
         df_insert = df.select(cols_to_insert)
 
-        conn = duckdb.connect(self._db_path)
+        conn = self._connect_retry()
         try:
             conn.register("_batch", df_insert)
             col_list = ", ".join(cols_to_insert)
@@ -221,7 +235,7 @@ class DuckDBWriter:
         if not records:
             return
 
-        conn = duckdb.connect(self._db_path)
+        conn = self._connect_retry()
         try:
             now = datetime.now()
             for r in records:
@@ -279,7 +293,7 @@ class DuckDBWriter:
             },
         )
 
-        conn = duckdb.connect(self._db_path)
+        conn = self._connect_retry()
         try:
             conn.register("_zone_batch", df)
             conn.execute(
