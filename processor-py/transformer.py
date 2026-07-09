@@ -185,12 +185,13 @@ class VmsTransformer:
     # ── Bước 3: Kiểm tra vùng cấm ────────────────────────────────────────────
 
     def _mark_restricted_zone(self, df: pl.DataFrame) -> pl.DataFrame:
-        """Thêm cột in_restricted_zone = True nếu h3_index nằm trong restricted_zones."""
-        if self._restricted_zones:
-            flag = pl.col("h3_index").is_in(list(self._restricted_zones))
-        else:
-            flag = pl.lit(False)
-        return df.with_columns(flag.alias("in_restricted_zone"))
+        """Thêm cột in_restricted_zone = True nếu h3_index nằm trong restricted_zones.
+
+        Tra membership bằng Python set (O(1)/row) thay vì pl.is_in(list(...)) —
+        is_in phải chuyển 1.6M cell sang Series MỖI batch (~2.5s), nghẽn flush.
+        """
+        flags = [c in self._restricted_zones for c in df["h3_index"].to_list()]
+        return df.with_columns(pl.Series("in_restricted_zone", flags, dtype=pl.Boolean))
 
     # ── Bước 3b: Kiểm tra ngoài vùng giám sát ───────────────────────────────
 
@@ -200,17 +201,17 @@ class VmsTransformer:
         Restricted cells được ưu tiên (in_restricted_zone); chỉ khi ngoài cả hai
         mask mới đánh dấu outside_zone (tàu thực sự ngoài vùng giám sát VN).
         """
+        # Tra membership bằng Python set (O(1)/row) — pl.is_in(list(...)) chuyển
+        # 6.4M water cell sang Series MỖI batch (~7.5s), là nút nghẽn chính của flush.
         if self._water_cells:
-            in_water = pl.col("h3_index").is_in(list(self._water_cells))
-            if self._restricted_zones:
-                in_restr = pl.col("h3_index").is_in(list(self._restricted_zones))
-            else:
-                in_restr = pl.lit(False)
-            flag = ~in_water & ~in_restr
+            flags = [
+                (c not in self._water_cells) and (c not in self._restricted_zones)
+                for c in df["h3_index"].to_list()
+            ]
         else:
             # Mask chưa được load → không đánh dấu outside (permissive fallback)
-            flag = pl.lit(False)
-        return df.with_columns(flag.alias("is_outside_zone"))
+            flags = [False] * len(df)
+        return df.with_columns(pl.Series("is_outside_zone", flags, dtype=pl.Boolean))
 
     # ── Bước 4: Gán trip_id ───────────────────────────────────────────────────
 
