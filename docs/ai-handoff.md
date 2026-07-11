@@ -37,6 +37,57 @@
 
 ## Handoff Log (newest first)
 
+## 2026-07-11 — Thread grok: vessel track focus mode + time labels
+
+### Status
+[x] Done  [x] Needs Claude review  [ ] Blocked
+
+### Task completed
+Enhanced "Hiện lộ trình": focus map on selected vessel only, draw historical path + points from DB, show subsampled time labels (TextLayer), one-shot viewport fit, panel caption for time range.
+
+### Files changed
+- `dashboard/config.py` — TRAIL_LABEL_* constants
+- `dashboard/layers.py` — prepare_trail_time_labels, build_trail_time_labels_layer, trail_viewport
+- `dashboard/main.py` — track focus mode (solo vessel, hide arrows/zone events, wire labels, fit pending)
+- `dashboard/vessel_panel.py` — empty-trail warning, track_fit_pending, caption N points / range
+- `dashboard/state.py` — track_fit_pending default
+- `docs/implementation/dashboard-state.md` — layer order + focus mode docs
+
+### Files NOT touched (intentionally)
+- `dashboard/queries.py` — kept load_vessel_trail(limit=300) as-is
+- processor / sim-rust — n/a
+
+### How to test
+```bash
+cd dashboard
+python -c "import layers, config, vessel_panel, main; print('ok')"
+python -c "
+import pandas as pd
+from layers import prepare_vessel_trail_data, prepare_trail_time_labels, trail_viewport
+df = pd.DataFrame({
+  'lat':[10.0,10.1,10.2], 'lon':[107.0,107.1,107.2],
+  'speed':[3,4,5], 'heading':[90,90,90], 'nav_status':[0,0,0],
+  'timestamp':['2026-06-01 08:00:00','2026-06-01 09:00:00','2026-06-01 10:00:00'],
+  'trip_id':['t1']*3, 'is_violation':[False,True,False],
+})
+path, pts = prepare_vessel_trail_data(df)
+assert len(path)==1 and len(pts)==3
+labels = prepare_trail_time_labels(pts, max_labels=24)
+assert len(labels)>=2 and all('text' in x for x in labels)
+assert trail_viewport(pts) is not None
+print('trail+labels ok', len(labels))
+"
+# Manual: streamlit run main.py → chọn tàu → Hiện lộ trình
+```
+
+### Known risks / edge cases
+- main.py is Claude-only core — please deep-review focus-mode branch
+- TextLayer label density at high zoom with long trails (capped at 24)
+- Viewport fit is approximate (span→zoom heuristic), not exact bounds fit
+
+### Needs Claude deep review?
+[x] Yes — core file `dashboard/main.py` changed for track focus mode
+
 <!-- Codex: append your entry here after each thread -->
 
 ## 2026-06-13 — Thread codex/plan-01-sidebar-safe: Plan-01 sidebar safe scope

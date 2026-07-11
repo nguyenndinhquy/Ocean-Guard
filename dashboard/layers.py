@@ -266,6 +266,125 @@ def build_trail_points_layer(trail_points: list[dict]) -> pdk.Layer | None:
     )
 
 
+def _format_trail_label_text(timestamp: str, show_date: bool) -> str:
+    """Rút gọn timestamp thành HH:MM hoặc DD/MM HH:MM cho nhãn map.
+
+    Dùng ASCII only — TextLayer characterSet mặc định không render em-dash.
+    Input đã được prepare_vessel_trail_data normalize (space, không còn 'T').
+    """
+    ts = str(timestamp or "").strip()
+    if len(ts) < 16:
+        return ts or "-"
+    # "YYYY-MM-DD HH:MM:SS" → date "YYYY-MM-DD", time "HH:MM"
+    date_part = ts[:10]
+    time_part = ts[11:16]
+    if not show_date:
+        return time_part
+    # YYYY-MM-DD → DD/MM
+    try:
+        y, m, d = date_part.split("-")
+        return f"{d}/{m} {time_part}"
+    except ValueError:
+        return f"{date_part[5:]} {time_part}"
+
+
+def prepare_trail_time_labels(
+    trail_points: list[dict],
+    max_labels: int | None = None,
+) -> list[dict]:
+    """Subsample điểm lộ trình thành nhãn thời gian (luôn gồm đầu + cuối)."""
+    if not trail_points:
+        return []
+
+    n = len(trail_points)
+    cap = max_labels if max_labels is not None else config.TRAIL_LABEL_MAX
+    cap = max(1, int(cap))
+
+    if n <= cap:
+        indices = list(range(n))
+    else:
+        # First + last + evenly spaced interior indices
+        indices_set: set[int] = {0, n - 1}
+        # Need cap total; reserve ends, fill interior
+        interior = cap - 2
+        if interior > 0:
+            for i in range(1, interior + 1):
+                idx = round(i * (n - 1) / (interior + 1))
+                indices_set.add(min(max(idx, 0), n - 1))
+        # If collisions reduced count, pad with more even steps
+        step = max(1, (n - 1) // (cap - 1))
+        k = 0
+        while len(indices_set) < cap and k < n:
+            indices_set.add(min(k, n - 1))
+            k += step
+        indices = sorted(indices_set)
+
+    # Cross-day trail → show DD/MM on labels
+    days = {str(trail_points[i].get("timestamp", ""))[:10] for i in indices}
+    show_date = len(days) > 1
+
+    labels: list[dict] = []
+    for i in indices:
+        p = trail_points[i]
+        ts = str(p.get("timestamp", ""))
+        labels.append({
+            "lon":  float(p["lon"]),
+            "lat":  float(p["lat"]),
+            "text": _format_trail_label_text(ts, show_date),
+        })
+    return labels
+
+
+def build_trail_time_labels_layer(labels: list[dict]) -> pdk.Layer | None:
+    """TextLayer nhãn thời gian trên các điểm lộ trình đã subsample."""
+    if not labels:
+        return None
+    return pdk.Layer(
+        "TextLayer",
+        id="selected_vessel_trail_labels",
+        data=labels,
+        get_position="[lon, lat]",
+        get_text="text",
+        get_size=config.TRAIL_LABEL_SIZE,
+        get_color=config.TRAIL_LABEL_COLOR,
+        get_text_anchor="middle",
+        get_alignment_baseline="bottom",
+        get_pixel_offset=[0, config.TRAIL_LABEL_OFFSET_Y],
+        pickable=False,
+        billboard=True,
+    )
+
+
+def trail_viewport(trail_points: list[dict], padding: float = 1.35) -> dict | None:
+    """Tâm + zoom ước lượng bao quanh bbox lộ trình (1 lần khi bật track)."""
+    if not trail_points:
+        return None
+    lats = [float(p["lat"]) for p in trail_points]
+    lons = [float(p["lon"]) for p in trail_points]
+    lat_min, lat_max = min(lats), max(lats)
+    lon_min, lon_max = min(lons), max(lons)
+    mid_lat = (lat_min + lat_max) / 2.0
+    mid_lon = (lon_min + lon_max) / 2.0
+    # Span degrees (avoid zero for single-point trails)
+    span = max(lat_max - lat_min, lon_max - lon_min, 0.02) * padding
+    # Rough zoom from span: ~180° → z0, ~0.02° → ~z12
+    if span >= 20:
+        zoom = 5.5
+    elif span >= 8:
+        zoom = 6.5
+    elif span >= 3:
+        zoom = 7.5
+    elif span >= 1:
+        zoom = 8.5
+    elif span >= 0.4:
+        zoom = 9.5
+    elif span >= 0.15:
+        zoom = 10.5
+    else:
+        zoom = 11.5
+    return {"lat": mid_lat, "lon": mid_lon, "zoom": zoom}
+
+
 _BOUNDARY_STYLES: dict[str, dict] = {
     "eez": {"width": 2000, "min_px": 2, "max_px": 5},
     "territorial": {"width": 1500, "min_px": 2, "max_px": 4},

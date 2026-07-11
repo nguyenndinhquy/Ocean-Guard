@@ -102,13 +102,42 @@ def map_section() -> None:
     # ── Trail từ fragment-local state ─────────────────────────────────────────
     trail_path:   list[dict] = []
     trail_points: list[dict] = []
+    trail_labels: list[dict] = []
     _track_df = st.session_state.get("track_data_fragment")
-    if (
+    _track_on = bool(
         st.session_state.get("layer_track_fragment")
         and _track_df is not None
-        and not _track_df.empty
-    ):
+        and not getattr(_track_df, "empty", True)
+    )
+    if _track_on:
         trail_path, trail_points = layers.prepare_vessel_trail_data(_track_df)
+        trail_labels = layers.prepare_trail_time_labels(trail_points)
+        # Focus mode: solo vessel + trail; ẩn fleet khác / arrows / zone events.
+        # track_mmsi_fragment giữ identity khi live window drop sel_mmsi.
+        _focus_mmsi = sel_mmsi
+        if _focus_mmsi is None:
+            _raw_tm = st.session_state.get("track_mmsi_fragment")
+            try:
+                _focus_mmsi = int(_raw_tm) if _raw_tm is not None else None
+            except (TypeError, ValueError):
+                _focus_mmsi = None
+        if _focus_mmsi is not None:
+            vessels = [v for v in vessels if v.get("mmsi") == _focus_mmsi]
+            # Prefer live vessel from unfiltered list if status-filter hid it
+            if not vessels and sel_vessel_data:
+                vessels = [sel_vessel_data]
+            if sel_vessel_data:
+                sel_vessel_on_map = sel_vessel_data
+        else:
+            # Trail still on but no known MMSI — trail-only, no fleet markers
+            vessels = []
+        arrow_data = []
+        zone_event_points = []
+        # Fit viewport once when track turns on (vessel_panel sets the flag)
+        if st.session_state.pop("track_fit_pending", False) and trail_points:
+            _vp = layers.trail_viewport(trail_points)
+            if _vp:
+                st.session_state["view_override_fragment"] = _vp
 
     # ── Build map layers ───────────────────────────────────────────────────────
     map_layers: list = []
@@ -151,13 +180,18 @@ def map_section() -> None:
         if lyr:
             map_layers.append(lyr)
 
+    if trail_labels:
+        lyr = layers.build_trail_time_labels_layer(trail_labels)
+        if lyr:
+            map_layers.append(lyr)
+
     if vessels:
         map_layers.append(layers.build_vessel_layer(vessels))
 
     if sel_vessel_on_map:
         map_layers.append(layers.build_selected_ring(sel_vessel_on_map))
 
-    if arrow_data:
+    if arrow_data and not _track_on:
         map_layers.append(layers.build_heading_layer(arrow_data))
 
     # ── Resolve view state ─────────────────────────────────────────────────────
@@ -231,6 +265,8 @@ def map_section() -> None:
             st.query_params["mmsi"] = str(clicked_mmsi)
             st.session_state["layer_track_fragment"] = False
             st.session_state["track_data_fragment"]  = None
+            st.session_state.pop("track_mmsi_fragment", None)
+            st.session_state.pop("track_fit_pending", None)
             st.session_state.pop("view_override_fragment", None)
             st.rerun(scope="fragment")
 

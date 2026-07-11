@@ -57,6 +57,10 @@ TRAIL_ALPHA_MAX      = 185          # độ mờ điểm trail mới nhất
 TRAIL_PATH_WIDTH_M   = 900
 TRAIL_PATH_MIN_PX    = 2
 TRAIL_PATH_MAX_PX    = 4
+TRAIL_LABEL_MAX      = 24           # số nhãn thời gian tối đa trên map (subsample)
+TRAIL_LABEL_SIZE     = 11           # px
+TRAIL_LABEL_COLOR    = [20, 40, 70, 220]
+TRAIL_LABEL_OFFSET_Y = -12          # pixel offset nhãn (lên trên chấm)
 # ── Status behavior (priority + threshold cho phân loại trạng thái) ───────────
 STATUS_PRIORITY: tuple[str, ...] = (
     "Outside Zone",

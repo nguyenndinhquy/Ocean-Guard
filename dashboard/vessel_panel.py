@@ -329,17 +329,43 @@ def render_selected_vessel_overlay(sel_vessel_data: dict | None) -> None:
                 if is_tracking:
                     st.session_state["layer_track_fragment"] = False
                     st.session_state["track_data_fragment"]  = None
+                    st.session_state.pop("track_mmsi_fragment", None)
+                    st.session_state.pop("track_fit_pending", None)
+                    st.rerun(scope="fragment")
                 else:
                     _df = load_vessel_trail(mmsi, limit=300)
-                    st.session_state["track_data_fragment"]  = _df
-                    st.session_state["layer_track_fragment"] = True
-                st.rerun(scope="fragment")
+                    if _df is None or _df.empty:
+                        st.session_state["layer_track_fragment"] = False
+                        st.session_state["track_data_fragment"]  = None
+                        st.session_state.pop("track_mmsi_fragment", None)
+                        st.session_state.pop("track_fit_pending", None)
+                        st.warning("Chưa có lộ trình trong DB cho tàu này.")
+                    else:
+                        st.session_state["track_data_fragment"]  = _df
+                        st.session_state["track_mmsi_fragment"]  = mmsi
+                        st.session_state["layer_track_fragment"] = True
+                        st.session_state["track_fit_pending"]    = True
+                        st.rerun(scope="fragment")
         with col_clear:
             if st.button("Bỏ chọn", key="btn_overlay_clear_sel", width="stretch"):
                 st.query_params.pop("mmsi", None)
                 st.session_state["layer_track_fragment"] = False
                 st.session_state["track_data_fragment"]  = None
+                st.session_state.pop("track_mmsi_fragment", None)
+                st.session_state.pop("track_fit_pending", None)
                 st.rerun(scope="fragment")
+
+        if is_tracking:
+            _tdf = st.session_state.get("track_data_fragment")
+            if _tdf is not None and not getattr(_tdf, "empty", True):
+                _n = len(_tdf)
+                _ts_col = _tdf["timestamp"] if "timestamp" in _tdf.columns else None
+                if _ts_col is not None and _n > 0:
+                    _t0 = str(_ts_col.iloc[0])[:16].replace("T", " ")
+                    _t1 = str(_ts_col.iloc[-1])[:16].replace("T", " ")
+                    st.caption(f"Đang hiện {_n} điểm · từ {_t0} → {_t1}")
+                else:
+                    st.caption(f"Đang hiện {_n} điểm lộ trình")
 
 
 def _focus_vessel(vessels_all: list[dict], mmsi: int) -> None:
@@ -347,6 +373,8 @@ def _focus_vessel(vessels_all: list[dict], mmsi: int) -> None:
     st.query_params["mmsi"] = str(mmsi)
     st.session_state["layer_track_fragment"] = False
     st.session_state["track_data_fragment"]  = None
+    st.session_state.pop("track_mmsi_fragment", None)
+    st.session_state.pop("track_fit_pending", None)
     found = next((v for v in vessels_all if v["mmsi"] == mmsi), None)
     if found:
         st.session_state["view_override_fragment"] = {

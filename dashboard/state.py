@@ -76,6 +76,8 @@ def init_session_state() -> None:
         # ── Fragment-local state (map_section) ────────────────────────────
         "layer_track_fragment":   False,
         "track_data_fragment":    None,
+        "track_mmsi_fragment":    None,   # MMSI of vessel being tracked (survives live-window drop)
+        "track_fit_pending":      False,  # one-shot fit viewport when track opens
         "view_override_fragment": None,
         # ── Modal ─────────────────────────────────────────────────────────
         "modal_open_mmsi":       None,
