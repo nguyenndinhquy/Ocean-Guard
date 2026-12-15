@@ -284,3 +284,6 @@ docs/_build/
 .code-review-graph
 .codegraph
 .codex-runlogs
+# AI-agent local context (not part of the project)
+mcps/
+Context_Claude/
