@@ -1,0 +1,39 @@
+name: Bug report
+description: Something in the pipeline or dashboard does not work as expected
+labels: [bug]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options: [sim-rust, processor-py, dashboard, scripts / benchmarks, docs]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Include the expected behaviour and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. cd processor-py && python run_ingest.py
+        2. VESSEL_COUNT=500 cargo run
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant output from logs/processor, logs/simulator or the terminal.
+      render: shell
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      placeholder: OS, Python version, Rust version

@@ -1,7 +1,7 @@
 # Ocean Guard — Project State & Task List
 
 > **Primary LLM context file.** Read this first every session.
-> Last updated: 2026-06-21 (cleanup: removed all completed tasks — project is MVP Ready)
+> Last updated: 2026-12-15 (repo polish: EN/VI README, MIT license, GitHub CI + templates)
 
 ---
 
