@@ -263,7 +263,9 @@ gha-creds-*.json
 AGENTS.local.md
 llms/
 workspace/llms/
-.github/
+# local Gemini agent workflows (keep untracked); project CI in .github/ is tracked
+.github/commands/
+.github/workflows/gemini-*
 
 # Workspace runtime (đã xóa, giữ ignore phòng trường hợp tái tạo)
 workspace/
